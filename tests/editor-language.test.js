@@ -939,3 +939,21 @@ test('INDENT is four spaces, the examples\' margin', () => {
         for (const line of linesOf(source)) assert.equal(/^ */.exec(line)[0].length % 4, 0, line);
     }
 });
+
+test('the word before the cursor is found at once, however long the line', () => {
+    // A review on Codex found completion taking a second over a name of
+    // 40,000 letters followed by a space: the word was found by a pattern
+    // anchored at the end, tried from every place in the run.
+    const line = 'x = ' + 'a'.repeat(40000) + ' ';
+    const started = process.hrtime.bigint();
+    AmicoLanguage.complete(line, 'x = 1', 'en', true);
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    assert.ok(ms < 100, `${ms.toFixed(1)} ms`);
+    // And it is the same word: the run of a name's characters and dots.
+    for (const [before, word] of [['x = disp', 'disp'], ['x = display.', 'display.'], ['for i in 0..la', 'la'],
+        ['x = a_b', 'a_b'], ['x = ', '']]) {
+        const offered = AmicoLanguage.complete(before, 'const last = 5\na_b9 = 2', 'en', true);
+        assert.ok(offered !== null, before);
+        assert.equal(before.slice(offered.from), word, before);
+    }
+});

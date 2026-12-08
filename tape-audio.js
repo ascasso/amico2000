@@ -266,10 +266,13 @@ const AmicoTapeAudio = (() => {
         return samplesToWav(samples, sampleRate);
     }
 
-    // The longest leader encodeLeaderWav() will make. The size of the file is
-    // the reason: 16-bit mono at 44.1 kHz is 5.3 MB a minute, so ten minutes
-    // is 53 MB, just under the 64 MB the page accepts when it reads a .wav.
-    // Setting a recorder's volume takes seconds, so nobody needs more.
+    // The longest leader encodeLeaderWav() will make, at 44.1 kHz. The size
+    // of the file is the reason: 16-bit mono at 44.1 kHz is 5.3 MB a minute,
+    // so ten minutes is 53 MB, just under the 64 MB the page accepts when it
+    // reads a .wav. At another rate the limit is the same size of file, so
+    // fewer seconds at a higher rate (a review on Codex found 350 seconds at
+    // 96 kHz making 67 MB). Setting a recorder's volume takes seconds, so
+    // nobody needs more.
     const LEADER_MAX_SECONDS = 600;
 
     /**
@@ -295,9 +298,10 @@ const AmicoTapeAudio = (() => {
         if (!Number.isFinite(seconds) || seconds <= 0) {
             throw new Error(`A leader lasts a positive number of seconds, not ${seconds}`);
         }
-        if (seconds > LEADER_MAX_SECONDS) {
+        const longest = Math.floor(LEADER_MAX_SECONDS * 44100 / sampleRate);
+        if (seconds > longest) {
             throw new Error(
-                `A leader of ${seconds} seconds is too long: at most ${LEADER_MAX_SECONDS} seconds, ` +
+                `A leader of ${seconds} seconds is too long: at most ${longest} seconds, ` +
                 'or the file grows past what the page reads'
             );
         }
@@ -308,7 +312,10 @@ const AmicoTapeAudio = (() => {
         // cells pass the length asked for cuts the leader there.
         const all = tapeBytesToPulseTimes(bytes, silence);
         const end = silence + seconds;
-        let count = 0;
+        // At least the first pulse: a length too short to be added to the
+        // half second of silence (2.8e-17 is lost in 0.5) still asks for a
+        // leader, and none at all made a file of no sound.
+        let count = 1;
         while (count < all.length && all[count] < end) count++;
         const times = all.subarray(0, count);
         const duration = times[times.length - 1] + TIMING.bitCell + silence;

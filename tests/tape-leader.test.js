@@ -244,6 +244,16 @@ test('a length that is not a positive number, or is too long, is refused', () =>
     const longest = wavOf({ seconds: 600 });
     assert.ok(longest.length < 64 * 1024 * 1024, `${longest.length} bytes`);
     assert.ok(longest.length > 52e6);
-    // A very short leader is still a leader.
-    assert.ok(AmicoTapeAudio.detectPulses(AmicoTapeAudio.parseWav(wavOf({ seconds: 0.01 })).channel(0), RATE).length >= 1);
+    // A very short leader is still a leader, however short.
+    for (const seconds of [0.01, 1e-9, Number.EPSILON / 8]) {
+        const short = AmicoTapeAudio.parseWav(wavOf({ seconds }));
+        assert.ok(AmicoTapeAudio.detectPulses(short.channel(0), RATE).length >= 1, `seconds: ${seconds}`);
+    }
+
+    // At another rate the limit is the same size of file, so that a leader
+    // the page makes is one the page reads.
+    assert.throws(() => wavOf({ seconds: 276, sampleRate: 96000 }), /at most 275 seconds/);
+    assert.throws(() => wavOf({ seconds: 1200.5, sampleRate: 22050 }), /at most 1200 seconds/);
+    const fast = wavOf({ seconds: 275, sampleRate: 96000 });
+    assert.ok(fast.length < 64 * 1024 * 1024, `${fast.length} bytes at 96 kHz`);
 });

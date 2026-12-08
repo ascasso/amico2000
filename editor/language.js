@@ -399,7 +399,13 @@ const AmicoLanguage = (() => {
         // The word is the run of a name's characters and dots before the
         // cursor, but `..` is a mark between two numbers and no part of
         // either: in `0..la` the word is `la`.
-        const run = /[A-Za-z0-9_$.]*$/.exec(line)[0];
+        // Found by walking back from the cursor: a pattern anchored at the
+        // end is tried from every place in a long run of name characters
+        // that does not reach the end, which took a second over a name of
+        // 40,000 letters (a review on Codex).
+        let start = line.length;
+        while (start > 0 && /[A-Za-z0-9_$.]/.test(line[start - 1])) start--;
+        const run = line.slice(start);
         const word = run.includes('..') ? run.slice(run.lastIndexOf('..') + 2) : run;
         if (!word && !forced) return null;
         const from = line.length - word.length;

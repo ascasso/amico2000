@@ -1159,6 +1159,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Two edges of the leader the Amico page makes, and one of its completion,
+  found by a review on Codex: at a sample rate above 44.1 kHz the
+  longest leader allowed made a file larger than the page reads, and the
+  limit is now the same size of file at any rate; a length too short to
+  count, such as 1e-17 seconds, made a file of no sound, and now makes
+  one pulse; and completion took a second to find the word before the
+  cursor after a name of 40,000 letters, and now takes none.
 - The Italian of the page where Amico is written, read against the manual
   by a review on Claude Fable: "Listing", the manual's word, for the
   listing; the instructions "del 6502"; the keys as the manual writes them,
