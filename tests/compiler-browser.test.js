@@ -27,10 +27,11 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 /** What compiling `source` gives, or the words it is refused with. */
 function outcome(compile, source) {
     try {
-        const { assembly, binary, origin, warnings } = compile(source);
+        const { assembly, binary, origin, warnings, rows } = compile(source);
         // A Uint8Array made in the page's scope is not one of this scope's,
-        // so the bytes are compared as plain numbers.
-        return { assembly, binary: Array.from(binary), origin, warnings: Array.from(warnings) };
+        // and neither is an array or a row, so the bytes are compared as
+        // plain numbers and the rows by what they hold.
+        return { assembly, binary: Array.from(binary), origin, warnings: Array.from(warnings), rows: JSON.parse(JSON.stringify(rows)) };
     } catch (error) {
         return { refused: error.message };
     }

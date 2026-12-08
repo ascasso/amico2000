@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Amico's compiler gives its listing a second time, as `rows`: one record
+  for each line of the text listing, saying what kind of line it is (the
+  origin, a variable, a label, a comment, an instruction, bytes of data),
+  its address, its bytes, and the line of the program it was made from, 0
+  for what the compiler adds of its own. It is for the page where Amico is
+  to be written, which will set a program out as the manual's Tavola A
+  does, each line beside its instructions and its bytes, without reading
+  them back out of text. The text listing, the bytes and `amicoc` are
+  unchanged. `tests/compiler-rows.test.js` writes the text again from the
+  rows alone and holds it to the compiler's own.
 - A test holds `NextSession.md` to 120 lines, to the documents it names,
   and to an entry in `docs/open-work.md` for each open item it lists. The
   file had been cut short once before and grew back in three days.
