@@ -6,18 +6,11 @@ where the rest goes.
 
 ## Next
 
-**Tighter code for Amico.** The owner's word on 2026-11-23: "implement
-the table segments and then tighter code", and on 2026-12-08 that it is
-the next session's. It changes no word of the language. `docs/amico-design.md`, under Tighter code, has what is known to
-tighten, what must be left alone inside a `decimal` block, and how to show
-that no program got longer or computes otherwise. The seven games of
-the supplement on the Amico page's menu are the programs most worth
-measuring: Caccia al numero has 5 bytes to spare. The steps after it are
-asked for one at a time.
-
-**The rest of Appendice 2** comes after, one or two programs at a time,
-as the owner asks, the way Duesette and Caccia al numero went on
-2026-12-08 (the log of that day).
+**The rest of Appendice 2**, one or two programs at a time, as the owner
+asks, the way Duesette and Caccia al numero went on 2026-12-08 (the log
+of that day). Tighter code was done the same day; what it left for
+later, and Caccia's note now counted by four, the owner's to undo, are
+in `docs/amico-design.md`, Tighter Code.
 
 ## Waiting for the Owner
 
@@ -98,7 +91,7 @@ named. No issue is open on GitHub.
   link previews, a favicon.
 - **15. The Amico page's loose ends:** its sounds untried on a board,
   Italian read by no person; the coloured box's small ends.
-- **13. Amico after tighter code** (`docs/amico-design.md`): subroutines, a
+- **13. Amico, not built** (`docs/amico-design.md`): subroutines, a
   routine for HLT, shifts, a key read or a table read as an operand, the
   listing as the manual's Tavola A.
 - **Cassette, secondary:** no real recording has been through the decoder,

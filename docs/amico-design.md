@@ -261,40 +261,77 @@ likely to be changed.
     the test's `printed` in `tests/compiler.test.js`; `SEGMENTS_OF` in the
     reference interpreter; and the generator's string of characters.
 
+## Tighter Code
+
+Built on 2026-12-08, at the owner's word of 2026-11-23 and 2026-12-08. It
+changes no word of the language. What it does, the README has under The
+ROM and the memory budget, and `tests/compiler-tighter.test.js` holds:
+
+- `x = x + 1` and `x = x - 1` are `INC` and `DEC` for a variable, a
+  display field or a byte named in page zero, outside a `decimal` block,
+  when A does not hold the name. Not for a byte named above page zero,
+  which may be a port: `INC` writes its byte twice;
+- a comparison with zero has no `CMP` when the flags are A's, which
+  `emit()` keeps track of instruction by instruction; `> 0` and `>= 1` are
+  `!= 0`, and `<= 0` and `< 1` are `== 0`;
+- an `if` with only a `break`, a `next` or a `stop` in it is one branch to
+  where the jump goes, made again at its `end`;
+- where the ways out of an `if` meet, what A, X and Port A's direction are
+  on every way is kept, not forgotten;
+- X is not loaded with the index it holds, and a table byte read by a
+  number is remembered in A as the number would be;
+- in the back end, a branch that cannot reach goes by a `JMP` to the same
+  place that it can reach, the program's own or the one in a long branch,
+  and only otherwise round a `JMP` of its own. A `stop` in an `if` goes by
+  a `JMP $FE22` so.
+
+What was left alone inside a `decimal` block, and must stay so: `+ 1` is a
+sum, since `INC` and `DEC` count in binary; a comparison after a sum keeps
+its `CMP`, since on this 6502 the flags after a sum in decimal are not
+those of its result; a `break` or a `next` that clears decimal mode on its
+way stays a jump; and a `SED` straight followed by a `CLD` is not taken
+out.
+
+How it was shown. `node tests/helpers/amico-sizes.js <commit>` compiles
+the examples and thousands of generated programs beside the compiler at a
+commit. Against the one before, no program of 6,000 came out longer, in
+code or in page zero, and 4,911 shorter; over those that fit both times,
+5% fewer bytes. The differential test ran 30,000 programs and the test
+of assignment six statements deep, both passing. Defects were planted in a
+copy, one at a time, to see the tests fail (the log of the day).
+
+The games: each changed size is under How to Steer It. Four keep time by
+counting their own steps and had to be set again: Asteroidi's pause
+between digits is four rounds of 106 for two of 213; the slot machine's
+pause after a showing six rounds for three; Duesette's dark spell between
+blinks 87 rounds for 54; Caccia al numero's wait is in page zero,
+counting by four (below). The clock, `leds` and `slide` did not change.
+
+What is left, found while doing it, for a later step if asked:
+
+- whether `x = x + 1` is `INC` or a sum is decided where it stands, by
+  whether A holds `x`. Where it does, the sum is chosen, since `INC` would
+  read `x` from memory and keep a place for it that nothing else may need.
+  Where something else reads `x` anyway, as the top of a loop does, `INC`
+  would be three bytes shorter. Only the back end knows which, and the code
+  after the statement depends on the choice;
+- A is known by one name at a time: after `x = 0`, A holds `x`, and a `0`
+  that follows is loaded again;
+- the foot of a `for` whose count ends at zero, `0..255` or `n..1`, could
+  branch on the `INC` or `DEC` and skip its load and compare; it would
+  change every such loop's time, and the clock's second is one;
+- Caccia al numero counts its showings between squawks in a variable of
+  its own, where the original uses `$01`, "for want of the bytes", as its
+  top says. It now has 115 to spare, and could count at `$01` as the
+  original does.
+
 ## Not Built
 
-### Tighter code
-
-It changes no word of the language. What is known to tighten:
-
-- `INC` and `DEC` for `x = x + 1` and `x = x - 1`;
-- no `CMP #0` after an operation that set the flags;
-- an `if` with only a `break`, a `next` or a `stop` in it is a branch over
-  a jump, five bytes where a hand writes a branch of two;
-- after such an `if` the accumulator still holds what it held, and is
-  loaded again;
-- a store into a row by the index that was just used to read loads X a
-  second time;
-- a table byte read by a literal index is loaded without being remembered,
-  so two of the same in a row are loaded twice, where two of the same
-  number are loaded once.
-
-What must be left alone inside a `decimal` block: `INC` and `DEC` count in
-binary there, and on this 6502 the flags after a sum in decimal are not
-those of its result. Nor is a `SED` straight followed by a `CLD` taken
-out, as a block that ends with a key read has it.
-
-How to do it: run the old compiler beside the new on the examples and on
-random programs. Every program has to compute the same, in fewer bytes or
-the same, never more. The table under How to Steer It is what to measure
-against. The clock's test will say when the clock wants setting again,
-since its second is counted in the cycles of a `for`.
-
-### After that, in no settled order
+### Next, in no settled order
 
 Subroutines, the HLT routine and the listing were agreed with the owner.
-Shifts, operand reads and tighter code are from the agent's recap, which
-the owner liked as a whole and did not take one by one.
+Shifts and operand reads are from the agent's recap, as tighter code was,
+which the owner liked as a whole and did not take one by one.
 
 - **Subroutines** with no parameters: `sub tick ... end`, called as
   `tick()`. The spelling is the agent's proposal.
@@ -336,34 +373,39 @@ bytes, with what a hand wrote where there is something to compare:
 | `word` | 29 | 6, the manual's loop, and its six bytes keyed into page zero by hand |
 | `leds` | 53 | 32, the guide's counter, which waits in a delay loop of two registers |
 | `clock` | 90, and 2 in page zero | 63, and 4 in page zero |
-| `matches` | 182, and 5 in page zero | 148, with other timing and another opponent |
+| `matches` | 176, and 5 in page zero | 148, with other timing and another opponent |
 | `slide` | 87, 31 of them its text | none written yet (`docs/program-shelf.md`) |
 
 They read well. Where there is a like to compare with, they are from a
-tenth to two thirds longer than the hand's, which is what tighter code is
-for.
+tenth to two thirds longer than the hand's. Tighter code, on 2026-12-08,
+took six bytes off `matches` and left the other five as they were: their
+statements are of kinds it does not touch. The games below are where it
+told.
 
 Two of the supplement's games, written again on 2026-12-08, are longer by
-more. The lunar lander is 447 bytes against the original's 218. Most of the
+more. The sizes in these paragraphs are after tighter code; the parts of a
+game measured line by line were measured before it, which took from 21 to
+110 bytes off each game. The lunar lander is 422 bytes against the
+original's 218. Most of the
 difference is its sums of decimal numbers three bytes long: the original
 adds them with the carry going on from byte to byte, which a statement of
 Amico cannot, so each carry is a comparison and a sum of its own. A way to
 add with the carry would bring it near the original. Not put to the owner.
-Battaglia navale is 500 against 334. Its generator of numbers is 118
+Battaglia navale is 468 against 334. Before tighter code, at 500, its generator of numbers was 118
 bytes against 24, for the same reason: three sums in decimal, each with
-its carry worked out. The game, its start and its displays and keys are
+its carry worked out. The game, its start and its displays and keys were
 272 against 185. Laying the ship, with the check of a square's row and
-column that the original's sea makes for it, is 102 bytes, where the
+column that the original's sea makes for it, was 102 bytes, where the
 original's sea and placement are 125. Counted by source line, so near.
-Filetto is the other way: 507 bytes against the original's 614, because
+Filetto is the other way: 471 bytes against the original's 614, because
 it leaves out what did not fit, its forks above all, and keeps the game
 as seen; its top says what it leaves out.
 
-Asteroidi and the slot machine came the same day. Asteroidi is 426 bytes
+Asteroidi and the slot machine came the same day. Asteroidi is 405 bytes
 against 278: a shift of a bit is a table of the six digits' bits, and
 its score of three decimal bytes is a sum with a comparison for each
-carry, as the lander's are. The slot machine is 496 against 209, nearly
-all of the 508 there are. The original calls its display routine from
+carry, as the lander's are. The slot machine is 422 against 209, and was
+496, nearly all of the 508 there are, before tighter code. The original calls its display routine from
 five places; with no subroutines, the Amico version is one loop with a
 step for each place, and that loop, its halving by counting fours and its
 tokens' tens by counting sixteens cost what the original's `JSR`s and
@@ -372,20 +414,28 @@ only when they change, as the original draws them, which a showing that
 always counted sixteens made up to five hundredths slow at 99. Subroutines and shifts (item 13 of `docs/open-work.md`)
 would bring both near their originals.
 
-Duesette came next, 334 bytes against 158. The original makes its moves
+Duesette came next, 272 bytes against 158. The original makes its moves
 with `ASL` and `ORA`, where Amico adds a byte to itself, and counts its
 pause between blinks in the stack pointer, where Amico counts a
 variable; most of the rest is a comparison and a branch for each of the
 original's, the same in number.
 
-Caccia al numero is 503 bytes against 211, near the 508 there are. Its
-note is the tight part. The original waits with `DEX`, five cycles a
-unit. Amico waits by counting a variable a step at a time, 21 cycles a
-step in page zero and 24 outside it, so the wait counts by five in
-`$0100`, and the note is the original's within a fourteenth from 48 up,
-with five numbers in a row alike. In page zero the program is 16 bytes
-smaller, but the note is up to a sixth fast counted by five and a
-seventh slow counted by four. Fitting it found where Amico spends: a
+Caccia al numero is 393 bytes against 211. It was 503, near the 508 there
+are, before tighter code. Its note is the tight part. The original waits
+with `DEX`, five cycles a unit. Amico waits by counting a variable a step
+at a time. Before tighter code that was 21 cycles a step in page zero and
+24 outside it, so the wait counted by five in `$0100`, and the note was
+the original's within a fourteenth from 48 up, with five numbers in a row
+alike; in page zero the program was 16 bytes smaller, but the note up to
+a sixth fast counted by five and a seventh slow counted by four. Tighter
+code made the step 20 cycles in page zero and 23 outside, and the note at
+`$0100` more than a fourteenth fast at the top, 7.3%. So the wait went to
+`$02`, which the original does not use, counting by four: 20 cycles for
+four units, the original's own five a unit. The note is within a
+thirteenth from 48 up, 7.3% at 49, where it was within a fourteenth, and
+within a twenty-fifth from 100 up, with four numbers in a row alike; over
+48 to 255 its mean error is 1.8%, as it was. That was the agent's choice,
+and the owner's to undo. Fitting it found where Amico spends: a
 round's outcome kept in a variable and tested after it cost 18 bytes
 more than leaving the round loop for a flight and going on for a good
 guess, as the original branches.
