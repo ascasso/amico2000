@@ -1198,6 +1198,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A rule of the page marked `!important` could move the coloured text
+  box's own text box away from the colours drawn over it, or make its
+  hidden text show, and nothing noticed. What holds it in place and
+  hides its text is now itself `!important`, which no rule of the page
+  can beat. Found by Codex.
 - Should a browser throw while the coloured text box is made or drawn,
   the program could be left in invisible ink: the text box's own text is
   transparent, and the coloured copy over it was left half made or out

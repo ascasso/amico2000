@@ -566,16 +566,21 @@ const AmicoBox = (() => {
         taken.add(textarea);
 
         // The textarea's own text is invisible and its box is the stack's.
-        // Set in its style attribute, which the page's rules do not override.
+        // Set in its style attribute, and `!important` there, which no rule
+        // of the page can override: an `!important` of the page's beat the
+        // plain inline style, and `#source { left: 20px !important }` moved
+        // the textarea away from its colours with nothing to notice it. What
+        // shapes the glyphs is shared another way, and compared (fit()).
         const OWN = {
             position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', margin: '0',
             'border-style': 'none', 'border-width': '0', 'border-radius': '0', 'box-sizing': 'border-box',
             'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none',
             resize: 'none', overflow: 'hidden', display: 'block', 'z-index': '1',
             background: 'transparent', color: 'transparent', '-webkit-text-fill-color': 'transparent',
-            'text-shadow': 'none', 'box-shadow': 'none', outline: 'none', appearance: 'none', '-webkit-appearance': 'none'
+            'text-shadow': 'none', 'box-shadow': 'none', outline: 'none', appearance: 'none', '-webkit-appearance': 'none',
+            transform: 'none', translate: 'none', rotate: 'none', scale: 'none'
         };
-        for (const [name, value] of Object.entries(OWN)) textarea.style.setProperty(name, value);
+        for (const [name, value] of Object.entries(OWN)) textarea.style.setProperty(name, value, 'important');
         // A line stays a line: the textarea never wraps one, and neither does
         // the layer. And a program is not prose, for the browser to correct,
         // spell or capitalise, which on a phone would make `If` of `if`.
