@@ -298,10 +298,19 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
 - **The Italian is read by no person:** the page, the compiler's seventy
   messages and the hints of the editor. The messages' Italian was read by
   a second model against the manual; the page's and the hints' not yet.
-- **Completion does not know the flow rules.** It offers every name the
-  program declares, also one declared further down, which the compiler
-  then refuses on that line (`slide.amico`, on the line of `const text`,
-  offers `last`).
+- **Completion does not know the flow rules, nor where a block is.** It
+  offers every name the program declares, also one declared further down,
+  which the compiler then refuses on that line (`slide.amico`, on the line
+  of `const text`, offers `last`). At the start of a line it offers every
+  statement word, so `break`, `next`, `else` and `end` where no block is
+  open, and `const` and `byte` after the first statement; the compiler
+  refuses each there (a review on Claude Opus). It offers `keypad.ad` as a
+  fixed index of a row, whose value, 16, is past the end of a short row,
+  and a constant of zero as a row's length (a review on Codex). Each is a
+  word the compiler then names as a mistake, so nothing is lost but a
+  moment. The test that every offer compiles cannot see these: it tries
+  each word in a program built so that the flow rules hold, and only at
+  prefixes of lines that compile; its comment says so.
 - **`guida.html` writes its apostrophes straight,** some 120 between two
   letters, where the home page, `lang.js` and the Amico page use the
   typographic one. Its new paragraph follows the guide.

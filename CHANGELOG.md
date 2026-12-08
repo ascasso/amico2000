@@ -649,6 +649,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- What completion on the Amico page offers that the compiler then
+  refuses is written down under item 15 of `docs/open-work.md`: a
+  statement word where no block is open or after the first statement, a
+  key's code as a fixed index of a short row, and a constant of zero as a
+  row's length, found by reviews on Codex and Claude Opus. Nothing is
+  lost but a moment, since the compiler names each as a mistake.
 - The documents describe the page where Amico is written: `AGENTS.md` has
   a section on it, The Amico Page, and no longer says the compiler is on
   no page of the site; the README and the compiler's README point to it;
