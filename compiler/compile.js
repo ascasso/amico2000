@@ -189,6 +189,10 @@ function compile(source) {
     function element(name, written) {
         const { where, count } = places.get(name);
         if (count === null) fail(name + ' is a single byte and takes no index');
+        // Brackets with nothing between them. Only the left of an `=` lets
+        // them come this far, and what is wrong is what is wrong with a row
+        // named with no brackets at all.
+        if (!written) fail(name + ' is a row of bytes: say which one, as ' + name + '[0]');
         const index = number(written);
         if (index === null) return { mode: where + count <= 0x100 ? 'zpX' : 'absX', where, index: written };
         if (index >= count) fail('Index out of range: ' + name + '[' + written + '], and ' + name + ' has ' + count + (count === 1 ? ' byte' : ' bytes'));
@@ -202,13 +206,24 @@ function compile(source) {
     function mayTurnPortA(where, count) {
         if (where <= 0xfdff && where + count - 1 >= 0xfd00) inputReady = false;
     }
-    function variable(name) {
-        // Three different mistakes, and the reader can only mend the one named.
+    // What a name that the program makes up has to be, whatever it is to
+    // name: a variable, a constant, a table or a location. The message gives
+    // the rule, since `Count` and `my.count` look like names to whoever
+    // wrote them. The language's own names have a dot in them and are not of
+    // this form, so a declaration that asks this first cannot call one of
+    // them "declared twice" when the program has declared it once.
+    function madeUp(name) {
         if (RESERVED.has(name)) fail(name + ' is a word of the language and cannot be a name');
+        if (!NAME.test(name)) {
+            fail(name + ' cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores');
+        }
+    }
+    function variable(name) {
+        // Different mistakes, and the reader can only mend the one named.
         if (tables.has(name)) fail(name + ' is a table, not a variable');
         if (constants.has(name)) fail(name + ' is a constant, not a variable');
         if (places.has(name)) fail(name + ' is a memory name, not a variable');
-        if (!NAME.test(name)) fail('Invalid byte variable: ' + name);
+        madeUp(name);
         return 'var_' + name;
     }
     function operand(text) {
@@ -340,10 +355,10 @@ function compile(source) {
         if (L.term(1) === undefined || !written || /\s/.test(written)) fail('Expected byte name at address, or byte name[count] at address');
         const name = L.term(1);
         const counted = row ? L.slice(3, close) : undefined;
+        madeUp(name);
         if (places.has(name)) fail('Memory name declared twice: ' + name);
         if (tables.has(name)) fail(name + ' is already a table');
         if (constants.has(name)) fail(name + ' is already a constant');
-        variable(name);
         const where = address(written);
         // A row is as long as a byte can index: 256 at most, which is one
         // more than a byte can say, so the count is read as an address is.
@@ -372,21 +387,21 @@ function compile(source) {
         }
         const name = L.term(1);
         const written = L.term(3);
+        madeUp(name);
         if (constants.has(name)) fail('Constant declared twice: ' + name);
         if (tables.has(name)) fail(name + ' is already a table');
         if (places.has(name)) fail(name + ' is already a memory name');
-        variable(name);
         const value = number(written);
         if (value === null) fail('A constant is a byte literal or another constant, not ' + written);
         constants.set(name, value);
     }
-    // The name of a new table: not one that a table or a constant has, and
-    // otherwise by the rules for any name.
+    // The name of a new table: a name by the rules for any name, and not one
+    // that a table, a constant or a location has.
     function tableName(name) {
+        madeUp(name);
         if (tables.has(name)) fail('Table declared twice: ' + name);
         if (constants.has(name)) fail(name + ' is already a constant');
         if (places.has(name)) fail(name + ' is already a memory name');
-        variable(name);
     }
     // A table written out: its bytes, with commas between them. Each is a
     // literal or a constant, as anywhere a byte is written.

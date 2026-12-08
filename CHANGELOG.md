@@ -1048,6 +1048,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Three of the things Amico's compiler says were not true, or not whole. A
+  name that cannot be one was called an "Invalid byte variable" whatever it
+  was to name, a constant or a table too, and was not told why; it is now
+  told the rule: "Max cannot be a name: a name starts with a lowercase
+  letter and may contain lowercase letters, digits and underscores". A
+  name of the language's own, declared by a program, was said to be
+  "declared twice", as `const keypad.run = 5` was, by a program that had
+  declared it once; it is now told the same rule, since no name of a
+  program's own has a dot. And an index left empty on the left of an `=`,
+  `r[] = 1`, got a sentence that ended at "got" with nothing after it; it
+  now gets what a row named with no brackets gets, "r is a row of bytes:
+  say which one, as r[0]". No program that compiled is changed.
 - Amico: a store into a row by a variable index that went past the row's
   end into the 8255 left the compiler taking Port A to be an input, so the
   next key read entered the monitor's key routine with Port A an output,

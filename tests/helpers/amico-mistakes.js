@@ -58,8 +58,10 @@ const MISTAKES = [
     // A memory name is assigned like a variable, but cannot count a for.
     { source: lines('byte count at $80', 'for count in 0..9', 'end'), message: 'Line 2: count is a memory name, not a variable' },
     { source: lines('for display.segment in 0..5', 'end'), message: 'Line 1: display.segment is a memory name, not a variable' },
-    { source: 'Left = 1', message: 'Line 1: Invalid byte variable: Left' },
-    { source: lines('const Max = 9', 'display.data = Max'), message: 'Line 1: Invalid byte variable: Max' },
+    // A name has one form whatever it is to name, and the message gives it.
+    { source: 'Left = 1', message: 'Line 1: Left cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores' },
+    { source: lines('const Max = 9', 'display.data = Max'), message: 'Line 1: Max cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores' },
+    { source: lines('byte my.port at $80', 'my.port = 1'), message: 'Line 1: my.port cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores' },
 
     // ---- Memory names and rows -------------------------------------------
     { source: lines('byte port $fd00', 'port = 1'), message: 'Line 1: Expected byte name at address, or byte name[count] at address' },
@@ -96,6 +98,9 @@ const MISTAKES = [
     // A row read or written whole, a single byte given an index, and an index past the end.
     { source: lines('byte row[6] at $8f', 'display.data = row'), message: 'Line 2: row is a row of bytes: say which one, as row[0]' },
     { source: lines('byte digits[6] at $8f', 'digits = 0'), message: 'Line 2: digits is a row of bytes: say which one, as digits[0]' },
+    // Brackets with nothing between them, which the left of an = lets through.
+    { source: lines('byte line[6] at $8f', 'line[] = $40'), message: 'Line 2: line is a row of bytes: say which one, as line[0]' },
+    { source: 'display.segment[] = $40', message: 'Line 1: display.segment is a row of bytes: say which one, as display.segment[0]' },
     { source: lines('byte sum at $04', 'display.data = sum[0]'), message: 'Line 2: sum is a single byte and takes no index' },
     { source: lines('byte port at $fd00', 'port[1] = 5'), message: 'Line 2: port is a single byte and takes no index' },
     { source: lines('byte row[6] at $8f', 'row[6] = 0'), message: 'Line 2: Index out of range: row[6], and row has 6 bytes' },
@@ -119,8 +124,12 @@ const MISTAKES = [
         message: 'Line 1: Expected const name = byte, or const name = table byte with a formula or with its bytes, or const name = table segments "TEXT"'
     },
     { source: lines('const limit = 9', 'const limit = 10'), message: 'Line 2: Constant declared twice: limit' },
-    // The names of the keys are constants of the language's own.
-    { source: 'const keypad.run = 5', message: 'Line 1: Constant declared twice: keypad.run' },
+    { source: lines('const first = 0', 'const last = 5', 'const first = 1'), message: 'Line 3: Constant declared twice: first' },
+    // The names of the keys are constants of the language's own. A program
+    // that declares one has not declared it twice: it has written a name
+    // with a dot in it, which no name of its own can have.
+    { source: 'const keypad.run = 5', message: 'Line 1: keypad.run cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores' },
+    { source: 'byte display.segment at $80', message: 'Line 1: display.segment cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores' },
     { source: lines('const hello = table segments "CIAO"', 'const hello = 3'), message: 'Line 2: hello is already a table' },
     { source: lines('byte port at $fd00', 'const port = 1'), message: 'Line 2: port is already a memory name' },
     { source: lines('const limit = size', 'display.data = limit'), message: 'Line 1: A constant is a byte literal or another constant, not size' },

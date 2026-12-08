@@ -246,7 +246,25 @@ test('a refusal names the mistake that was made', () => {
         ['const = 1', /^Error: Line 1: const is a word of the language/],
         [table + 't = 1', /^Error: Line 2: t is a table, not a variable/],
         [table + table + 'display.data = t[0]', /^Error: Line 2: Table declared twice: t/],
-        ['Left = 1', /^Error: Line 1: Invalid byte variable: Left/]
+        // A name that cannot be one is told the rule, whatever it was to
+        // name. It was "Invalid byte variable", also of a constant.
+        ['Left = 1', /^Error: Line 1: Left cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores$/],
+        ['const Max = 9\ndisplay.data = Max', /^Error: Line 1: Max cannot be a name: a name starts with/],
+        ['byte my.port at $80\nmy.port = 1', /^Error: Line 1: my\.port cannot be a name: a name starts with/],
+        ['const My_table = table byte = 1, 2\ndisplay.data = My_table[0]', /^Error: Line 1: My_table cannot be a name: a name starts with/],
+        // A name of the language's own, declared by a program, is not
+        // "declared twice": the program has declared it once.
+        ['const keypad.run = 5', /^Error: Line 1: keypad\.run cannot be a name: a name starts with/],
+        ['byte display.segment at $80', /^Error: Line 1: display\.segment cannot be a name: a name starts with/],
+        ['byte keypad.none at $80', /^Error: Line 1: keypad\.none cannot be a name: a name starts with/],
+        ['const display.segment = table byte = 1, 2', /^Error: Line 1: display\.segment cannot be a name: a name starts with/],
+        // Those names are still what they are when a program assigns to one.
+        ['keypad.none = 0', /^Error: Line 1: keypad\.none is a constant, not a variable$/],
+        // An index left empty is a row with no byte chosen. The sentence
+        // once ended at "got", with nothing after it.
+        ['byte r[4] at $90\nr[] = 1', /^Error: Line 2: r is a row of bytes: say which one, as r\[0\]$/],
+        ['byte r[4] at $90\nr[ ] = 1', /^Error: Line 2: r is a row of bytes: say which one, as r\[0\]$/],
+        ['display.segment[] = 1', /^Error: Line 1: display\.segment is a row of bytes: say which one, as display\.segment\[0\]$/]
     ]) assert.throws(() => compile(source), error);
 
     // What the message asks for works: the same three on the left.
@@ -1056,7 +1074,7 @@ test('for counts through a range, up or down, and leaves its name one step past 
         ['for display.data in 0..5\nend', /^Error: Line 1: A for counts in a variable of the program's own, not in display.data/],
         ['byte p at $80\nfor p in 0..5\nend', /^Error: Line 2: p is a memory name, not a variable/],
         ['const c = 1\nfor c in 0..5\nend', /^Error: Line 2: c is a constant, not a variable/],
-        ['for I in 0..5\nend', /^Error: Line 1: Invalid byte variable: I/],
+        ['for I in 0..5\nend', /^Error: Line 1: I cannot be a name: a name starts with/],
         ['for i in 0..256\nend', /^Error: Line 1: Byte literal out of range: 256/],
         ['for i in 0..5\ndisplay.data = i', /^Error: Line 1: Missing end: this for is never closed/],
         ['stop\nfor i in 0..5\nend', /^Error: Line 2: Unreachable statement/],
