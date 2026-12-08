@@ -220,8 +220,9 @@ Machine emulation layer that connects CPU to hardware:
   - $FD03: Control register. A mode word sets the ports' directions: bit 4
     Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. Neither ROM
     makes Port B an input or Port C an output. A reset makes all three
-    inputs, and Port B's floating lines read high to the board, selecting
-    no digit and no key row (`docs/8255-data-sheet.md`)
+    inputs. Port B's floating lines read high to the TTL they drive,
+    selecting no digit and no key row, but for PB5 and PB6, which REG IN's
+    resistors pull low: `$9F` (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
   three places the emulator knowingly differs from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;

@@ -456,15 +456,17 @@ class Amico2000 {
      * Port B's lines as the board sees them.
      *
      * While Port B is an output they carry its latch. Set to input by a mode
-     * word, the 8255 lets them float ("high impedance", in the data sheet),
-     * and every input they go to on the board is TTL, which reads a floating
-     * line as high: the 74LS145, the latch's clear, the LEDs' gates and the
-     * resistors to REG IN. So all eight read high, and the 74LS145 is given
-     * 15, which selects neither a digit nor a key row. Read from the data
-     * sheet and the schematic, not seen on a board.
+     * word, the 8255 lets them float ("high impedance", in the data sheet).
+     * Six of them go to TTL inputs, which read a floating line as high: the
+     * 74LS145 on PB1-PB4, the latch's clear on PB0 and the LEDs' gates on
+     * PB7. So the 74LS145 is given 15, which selects neither a digit nor a
+     * key row. PB5 and PB6 go only to REG IN, through R39 and R40 to R41
+     * and ground, which pulls them low: the recorder hears level 0, and the
+     * port reads them low. So $9F. Read from the data sheet and the
+     * schematic, not seen on a board.
      */
     _portBLines() {
-        return this.pia.portBInput ? 0xFF : this.pia.portB;
+        return this.pia.portBInput ? Amico2000.PORT_B_FLOATING : this.pia.portB;
     }
 
     /**
@@ -1553,6 +1555,11 @@ Amico2000.CLOCK_HZ = 1000000;
 // How long a digit stays visible after it was last driven, in CPU cycles: a
 // tenth of a second at 1 MHz. See getDisplay().
 Amico2000.DISPLAY_PERSISTENCE_CYCLES = 100000;
+
+// Port B's lines while it is an input: PB5 and PB6 low through REG IN's
+// resistors to ground, the six others high to the TTL they drive. See
+// _portBLines().
+Amico2000.PORT_B_FLOATING = 0x9F;
 
 // Read-only regions of the AMICO memory map (#31). The monitor PROM at IC9 is
 // always fitted; the cassette PROM at IC10 is optional, but the region is

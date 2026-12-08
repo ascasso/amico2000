@@ -1371,8 +1371,8 @@ test('Number hunt sounds its note on all eight lines of Port C with the displays
         m._writePIA = (address, value) => {
             if ((address & 3) === 2 && value === 0xff) {
                 highs.push(m.cpu.cycles);
-                // Port B floats: no digit is selected while it sounds.
-                if (m._portBLines() !== 0xff) dark = false;
+                // Port B floats: the 74LS145 is given 15, no digit.
+                if (((m._portBLines() >> 1) & 0x0f) !== 15) dark = false;
             }
             return write(address, value);
         };

@@ -1342,7 +1342,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as Port A did, and a reset leaves all three inputs, as the data sheet
   has it. Port B set to input lets its lines float, and the board's TTL
   reads them high: no digit is lit and no key row selected, where the
-  emulator went on driving the digit last selected. Neither ROM makes
+  emulator went on driving the digit last selected. PB5 and PB6 go only to
+  REG IN's resistors, which pull them low, so the recorder hears its
+  lowest level and the port reads `$9F`; a review on Claude Opus found
+  that they had been taken high too. Neither ROM makes
   Port B an input; the supplement's Caccia al numero does, with the mode
   word `$92`, while it sounds a loudspeaker on Port C, and on the board
   its displays are dark then. Port C's lines that are outputs and high

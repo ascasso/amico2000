@@ -6,7 +6,8 @@
 // A mode word sets each port's direction, and a reset leaves every port an
 // input (the 8255's data sheet, docs/8255-data-sheet.md). Port B's lines,
 // left floating, read high to the TTL they drive, so they select neither a
-// digit nor a key row. The supplement's Caccia al numero (page 107) has the
+// digit nor a key row, but for PB5 and PB6, which REG IN's resistors pull
+// low. The supplement's Caccia al numero (page 107) has the
 // reader wire a loudspeaker from Port C to ground, and plays its clues on it
 // with the mode word $92: Port C an output, Ports A and B inputs.
 // tests/speaker.test.js has the sound.
@@ -31,7 +32,7 @@ test('a reset leaves Port B an input, and its floating lines select no digit and
     const amico = bootedMachine();
     amico.keyDown('5');
     amico.cpu.write(PORT_B, 0x01);
-    assert.equal(amico.cpu.read(PORT_B), 0xFF, 'the lines read high');
+    assert.equal(amico.cpu.read(PORT_B), 0x9F, 'the lines read high, but for REG IN\'s two');
     assert.equal(amico.cpu.read(PORT_A) & 0x7F, 0x7F, 'no key row is selected');
 
     amico.cpu.write(CONTROL, 0x99);    // the monitor's INIZIO: Port B out
@@ -103,4 +104,53 @@ test('the loudspeaker hears the lines that are outputs and high, and only a chan
     amico.res();
     assert.deepEqual(levels(), [4, 2, 8, 0], 'RES makes the port an input, and silent');
     assert.deepEqual(amico.speaker, { device: speaker, level: 0 });
+});
+
+test('a program that makes Port B an input after driving it: no digit, REG IN at rest, the latch\'s clear let go', () => {
+    const amico = bootedMachine();
+    let pulseAt = null;
+    const levels = [];
+    amico.connectRecorder({
+        state: 'stopped',
+        heard: (from, to) => pulseAt !== null && pulseAt > from && pulseAt <= to,
+        level: (level) => levels.push(level),
+        play() {}, record() {}, stop() { return null; }
+    });
+    // All three ports outputs; Port B at $68: output 4 of the 74LS145, the
+    // leftmost display, REG IN at its top level, the latch held clear.
+    // Then Port A out and Port B in, and the program goes on writing a
+    // digit's segments to Port A.
+    amico.cpu.memory.set([
+        0xA9, 0x80, 0x8D, 0x03, 0xFD,   // LDA #$80, STA $FD03
+        0xA9, 0x68, 0x8D, 0x01, 0xFD,   // LDA #$68, STA $FD01
+        0xA9, 0x7F, 0x8D, 0x00, 0xFD,   // LDA #$7F, STA $FD00
+        0xEA,                           // NOP: here Port B is switched
+        0x8D, 0x00, 0xFD, 0x4C, 0x10, 0x02  // STA $FD00, JMP $0210
+    ], 0x0200);
+    amico.cpu.PC = 0x0200;
+    while (amico.cpu.PC !== 0x020F) amico.cpu.step();
+    assert.equal(amico.getDisplay()[0], 0x7F, 'driven, the leftmost digit is lit');
+    assert.deepEqual(levels, [2], 'REG IN at its top level');
+
+    // A pulse with the clear held low: the latch is set by it, and then
+    // cleared.
+    pulseAt = amico.cpu.cycles / 1e6 + 0.0001;
+    amico.cpu.cycles += 200;
+    assert.equal(amico.cpu.read(PORT_A) >> 7, 1);
+    amico.cpu.cycles += 200;
+    assert.equal(amico.cpu.read(PORT_A) >> 7, 0, 'held clear');
+
+    amico.cpu.write(CONTROL, 0x82);      // Port A out, Port B in
+    amico.cpu.run(200000);
+    assert.deepEqual(amico.getDisplay(), [0, 0, 0, 0, 0, 0], 'Port A still driven, no digit selected');
+    assert.deepEqual(levels, [2, 0], 'REG IN pulled down');
+    assert.equal(amico.cpu.read(PORT_B), 0x9F);
+
+    // Floating, the clear is high: a pulse sets the latch and it stays.
+    amico.cpu.write(CONTROL, 0x92);      // Port A in, to read the latch
+    pulseAt = amico.cpu.cycles / 1e6 + 0.0001;
+    amico.cpu.cycles += 200;
+    assert.equal(amico.cpu.read(PORT_A) >> 7, 1);
+    amico.cpu.cycles += 50000;
+    assert.equal(amico.cpu.read(PORT_A) >> 7, 1, 'and nothing clears it');
 });

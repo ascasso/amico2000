@@ -44,17 +44,20 @@ Quoted as printed, with the page of the data book.
 - **Port B's and Port C's directions.** Taken from bits 1, 3 and 0 since
   2026-12-08, when the supplement's Caccia al numero (page 107) was found
   to write `$92`: Port C an output for a loudspeaker, Ports A and B inputs.
-  Port B set to input lets its lines float, and everything they drive on
-  the board is TTL, which reads a floating input as high, so the emulator
-  gives the board `$FF` from them: the 74LS145 gets 15 and lights no digit
+  Port B set to input lets its lines float. Six of them go to TTL, which
+  reads a floating input as high: the 74LS145 gets 15 and lights no digit
   and selects no key row, the LEDs' gates see bit 7 high, and the latch's
-  clear and REG IN see their lines high. Reading `$FD01` gives the same.
+  clear sees bit 0 high. PB5 and PB6 go only to REG IN, through R39 and
+  R40 to R41 and ground, which pulls them low: the recorder hears level
+  0. So the emulator gives the board `$9F`, and reading `$FD01` gives the
+  same.
   Port C's lines that are outputs and high are what the loudspeaker hears
   (`AGENTS.md`, The Loudspeaker on Port C). A reset leaves all three ports
   inputs, so a program that drives Port B without first writing a mode word
   selects nothing; the monitor's `$FEDA` writes `$99` before anything else.
-  That floating lines read high is TTL's behaviour and not this sheet's
-  fact; it is not seen on a board.
+  That floating lines read high is TTL's behaviour, and that REG IN's
+  pull them low is the schematic's; neither is this sheet's fact, and
+  neither is seen on a board.
 - **The pins.** The supplement's schematic (page 28) labels the 8255 by pin
   number, and these are what turn its pins 37, 18, 23, 24 and 25 into Port A
   bit 7 and Port B bits 0, 5, 6 and 7. See Cassette Sound Format in
