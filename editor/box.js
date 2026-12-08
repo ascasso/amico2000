@@ -1246,6 +1246,9 @@ const AmicoBox = (() => {
                 closeList();
                 return;
             }
+            // Measured at its whole height, the list has nothing to scroll
+            // and forgets how far it was scrolled; it is given that back.
+            const scrolled = list.scrollTop;
             list.style.maxHeight = 'none';
             // No wider than what is seen, which on a page zoomed in is less
             // than the window the style sheet knows of.
@@ -1260,6 +1263,7 @@ const AmicoBox = (() => {
             list.style.left = px(at.left);
             list.style.top = px(at.top);
             list.style.maxHeight = px(at.maxHeight);
+            list.scrollTop = scrolled;
             list.style.visibility = '';
             list.classList.toggle('amico-box-above', at.above);
         }

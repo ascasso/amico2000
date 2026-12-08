@@ -1198,6 +1198,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, a list of words longer than its room could
+  not be scrolled: Ctrl+Space on an empty program offers 19 words, and
+  in a window of ordinary height the last few could be chosen with the
+  arrow keys but not seen, and the list went back to its top under the
+  wheel. Each time the list scrolled the box placed it again, measuring
+  it at its whole height, which put it back at its top; it now keeps
+  where it was scrolled to. Found by Claude Fable.
 - A text with a great deal to colour, such as a file of something else
   opened by mistake, made every key in the coloured text box wait: three
   and a half seconds or more for a line of 25,000 numbers and signs. A
