@@ -794,6 +794,71 @@ test('Asteroids keeps the original\'s time, to a thousandth', () => {
     }
 });
 
+test('Asteroids keeps the original\'s time row by row through the field, and is hit at the same moment', () => {
+    // Both flown along plan()'s path through the 43 rows they share, where
+    // the field is dense, the cycle each row comes down at.
+    const columns = plan(amicoField(43), 2).columns;
+    const rows = (m) => {
+        const at = [];
+        let row = null;
+        m.cpu.PC = 0x0200;
+        pilotFly(m, {
+            ...pilot(columns, (b) => (b.cpu.memory[0xe2] - 0xd5) & 0xff),
+            over: (b) => {
+                if (b.cpu.memory[0xe2] !== row) { row = b.cpu.memory[0xe2]; at.push(b.cpu.cycles); }
+                return at.length > 43;
+            },
+            cycles: 100e6
+        });
+        return at.slice(1);
+    };
+    const original = rows(boardWith('asteroidi-0200.hex'));
+    const amico = rows(amicoBoard('asteroids.amico'));
+    assert.equal(original.length, 43);
+    for (let n = 1; n < 43; n++) {
+        const ratio = (amico[n] - amico[n - 1]) / (original[n] - original[n - 1]);
+        assert.ok(Math.abs(ratio - 1) < 0.002, `row ${n}: ${ratio}`);
+    }
+    const whole = (amico[42] - amico[0]) / (original[42] - original[0]);
+    assert.ok(Math.abs(whole - 1) < 0.001, `rows 1 to 42: ${whole}`);
+
+    // Left alone, the ship is hit by the fourth row: the original goes to
+    // its showing of the score at $02C8, the Amico version gives the score
+    // to the display's fields. A hit noticed a showing late is 1% late.
+    const hit = (m, over) => {
+        m.cpu.PC = 0x0200;
+        while (!over(m) && m.cpu.cycles < 30e6) m.cpu.step();
+        return m.cpu.cycles;
+    };
+    const ratio = hit(amicoBoard('asteroids.amico'), (m) => m.cpu.memory[0xf9] === 3) /
+        hit(boardWith('asteroidi-0200.hex'), (m) => m.cpu.PC === 0x02c8);
+    assert.ok(Math.abs(ratio - 1) < 0.002, `${ratio}`);
+});
+
+test('Asteroids has the original\'s whole field, and carries its score as the original does', () => {
+    // The 51 bytes at $02D5-$0307, all of them, in the compiled program;
+    // the flights compare only the 43 rows the original reads.
+    const original = boardWith('asteroidi-0200.hex').cpu.memory.slice(0x02d5, 0x0308);
+    const { binary } = compile(fs.readFileSync(path.join(EXAMPLES, 'asteroids.amico'), 'utf8'));
+    assert.ok(Buffer.from(binary).indexOf(Buffer.from(original)) >= 0, 'the field is in the program as in the original');
+
+    // A score put in at the first read of the keys, both programs having
+    // cleared theirs at the start, and three rows: the carries.
+    for (const [low, mid, high, shows] of [[0x99, 0x99, 0x00, '010002'], [0x99, 0x00, 0x00, '000102'], [0x98, 0x99, 0x99, '000001']]) {
+        const put = (at) => (read, m) => {
+            if (read === 1) m.cpu.memory.set([low, mid, high], at);
+            return null;
+        };
+        const o = boardWith('asteroidi-0200.hex');
+        const a = amicoBoard('asteroids.amico');
+        assert.deepEqual(flight(a, 0xec, 200, put(0xec)), flight(o, 0xf9, 200, put(0xf9)), `from ${high.toString(16)}${mid.toString(16)}${low.toString(16)}`);
+        tick(a, 200000);
+        tick(o, 200000);
+        assert.equal(shown(a), shows);
+        assert.equal(shown(o), shows);
+    }
+});
+
 test('Asteroids flies as the original until the original runs into its own code, and the field then comes round', () => {
     // plan()'s path through the original, which is hit at 48, flown by both:
     // the two agree for the 43 rows of the field the original reads, the

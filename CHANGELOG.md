@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Tests of Asteroids that the review found missing: its time row by row
+  through the dense part of the field and the moment of a hit, its
+  whole field, and its score carried past 9999. Five defects planted by
+  the review that passed every test before are caught by them.
 - Asteroidi and Slot machine of the supplement as examples of Amico,
   `compiler/examples/asteroids.amico` and `compiler/examples/slot.amico`,
   on the Amico page's menu as "Asteroids" and "Asteroidi", and "Slot
