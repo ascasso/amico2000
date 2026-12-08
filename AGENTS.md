@@ -1318,10 +1318,14 @@ What an agent has to know before touching it:
 - **It is new, and has to say so.** It was written in 2026 and is not ASEL's
   software. Wherever it is described, a reader must not be able to take it
   for something that came with the machine. Both READMEs say it.
-- **It stays off the page.** The rule that help must not make the machine
-  easier than it was (North Star, `NextSession.md`) is about the emulator,
-  and the owner counts it kept. Amico is a tool beside the board. Do not
-  load the compiler into the page, or offer it there, unless the owner asks.
+- **It stays off the emulator's page.** The rule that help must not make
+  the machine easier than it was (North Star, `NextSession.md`) is about
+  the emulator, and the owner counts it kept. Amico is a tool beside the
+  board. Do not load the compiler into `index.html`, or offer it there. On
+  2026-12-07 the owner asked for a page of its own, where Amico is written
+  and compiled in the browser and handed to the emulator as bytes; it is
+  being built, and `docs/amico-design.md`, A Page of Its Own, has what was
+  decided and the order of the steps.
 - **The owner's direction:** "the language should be fairly simple and be
   optimized for this board, not a generic portable language." It knows this
   board's memory map, its monitor and its keys, and no other machine.

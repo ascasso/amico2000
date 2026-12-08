@@ -6,12 +6,18 @@ where the rest goes.
 
 ## Next
 
-**Tighter code for Amico.** The owner's word on 2026-11-23: "implement the
-table segments and then tighter code". It changes no word of the language.
-`docs/amico-design.md`, under Tighter code, has what is known to tighten,
-what must be left alone inside a `decimal` block, and how to show that no
-program got longer or computes otherwise. The steps after it are asked for
-one at a time.
+**A page for Amico.** The owner asked on 2026-12-07 for a page on the site
+where Amico is written, compiled in the browser and handed to the emulator,
+for the people who have a working board today. `docs/amico-design.md`,
+under A Page of Its Own, has what was decided and the fifteen steps in
+their order. The log of each day says which are done.
+
+**Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
+the table segments and then tighter code". It changes no word of the
+language. `docs/amico-design.md`, under Tighter code, has what is known to
+tighten, what must be left alone inside a `decimal` block, and how to show
+that no program got longer or computes otherwise. The steps after it are
+asked for one at a time.
 
 ## Waiting for the Owner
 
@@ -26,9 +32,10 @@ one at a time.
 - **Smaller calls:** how visitors could write back (item 4); a picture for
   link previews and the repository's About box on GitHub (item 12); where
   the catalog's button goes (item 1).
-- **A pull request to `master`.** The live site is `master`. On `develop`
-  and not live: Amico, the sitemap's dates, and `.nojekyll`, which takes
-  the repository's documents off the site as pages.
+- **A pull request to `master`.** The live site is `master`, and has all
+  that was on `develop` on 2026-11-24 (pull request 58). The page for Amico
+  is on `develop` only while it is built, and is the owner's to try there,
+  on a telephone above all, before it goes live.
 
 ## North Star
 
@@ -45,7 +52,10 @@ either: it may make the machine easier to approach, and must not make the
 machine easier than it was. Putting a program's bytes in memory for a
 visitor passes. A button that runs the program does not, and neither would
 an assembler. The test is about the emulator, the page a visitor works at;
-Amico is a tool beside the board and is not judged by it.
+Amico is a tool beside the board and is not judged by it. Since 2026-12-07
+it is to have a page of its own, which the emulator's page links to and
+takes bytes from, and nothing more: the emulator still has no assembler and
+starts no program.
 
 ## Open Work
 

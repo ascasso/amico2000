@@ -522,6 +522,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Amico is to have a page of its own on the site, by the owner's decision
+  of 2026-12-07: an editor, the compiler running in the browser, and a way
+  to hand the program to the emulator as bytes in memory, for the people
+  who have a working AMICO 2000 today. Until now the rule was that the
+  compiler stays off the site. It still stays off the emulator's page.
+  `docs/amico-design.md`, A Page of Its Own, records what the owner settled
+  and the order the page is built in; `NextSession.md` has it as the next
+  piece of work, ahead of tighter code. Nothing of the page is built by
+  this entry.
 - `NextSession.md` is short again: 89 lines where it had 1,000. It says what
   to work on next, what is waiting for the owner, and what else is open, a
   line or two to an item. Nothing was thrown away that is not in the
