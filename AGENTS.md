@@ -919,9 +919,11 @@ Off or On, remembered in `localStorage` under `amico2000.speaker`.
   the sample's own stretch of board time, over 8, through a high-pass at
   20 Hz, as a loudspeaker's cone does not hold a steady push, and a gain of
   0.3. So a port left high is silence, and a tone above half the sample
-  rate is not folded into one that can be heard. Caccia's tone for a
-  number `d` is 10 `d` + 31 cycles a period: 387 Hz at `$FF`, and 20 kHz
-  and over, beyond most ears, at 2 and less.
+  rate folds down into one that can be heard more weakly: a 35 kHz square
+  at 48 kHz comes to 13 kHz at a third of the strength single instants
+  would give it. Caccia's tone for a number `d` is 10 `d` + 31 cycles a
+  period, `d` 256 for `$00`: 386 Hz at `$00`, 387 at `$FF`, 19.6 kHz at
+  2 and 24.4 kHz at 1, beyond most ears.
 - **When it plays.** The processor runs a frame at a time, so `main.js`
   calls `speaker.flush()` once a frame, from `onStateUpdate`, and the
   frame's sound is played `LATENCY`, 80 ms, behind the board. When the

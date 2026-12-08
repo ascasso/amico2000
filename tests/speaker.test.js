@@ -136,3 +136,84 @@ test('the speaker plays nothing while its context waits for a gesture, nor after
     speaker.flush(2);
     assert.equal(context.started.length, count, 'a second of silence is not played');
 });
+
+/** The amplitude of `samples` at `hz`, by a discrete Fourier sum. */
+function amplitudeAt(samples, hz, rate = RATE) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < samples.length; i++) {
+        re += samples[i] * Math.cos((2 * Math.PI * hz * i) / rate);
+        im += samples[i] * Math.sin((2 * Math.PI * hz * i) / rate);
+    }
+    return (2 * Math.hypot(re, im)) / samples.length;
+}
+
+test('a tone above half the sample rate folds down only weakly, as each sample is an average', () => {
+    // A square wave of 35 kHz, which a 6502 can make on Port C, sampled at
+    // 48 kHz folds to 13 kHz. Samples taken at an instant carry it there at
+    // 0.19; averaged over their own time, at a third of that, 0.063. Less,
+    // not none.
+    const state = AmicoSpeaker.startState(0, 0, RATE);
+    const samples = AmicoSpeaker.render(state, square(1 / 35000, 0.6), 0.6).samples.slice(RATE / 10);
+    const folded = amplitudeAt(samples, 13000);
+    assert.ok(folded < 0.08, `${folded} at 13 kHz`);
+    // The board's own 1,490 Hz from the same render is there in full.
+    const tone = AmicoSpeaker.render(AmicoSpeaker.startState(0, 0, RATE), square(671e-6, 0.6), 0.6).samples.slice(RATE / 10);
+    assert.ok(amplitudeAt(tone, 1e6 / 671) > 0.15);
+});
+
+/** Frames of a square wave on `lines` lines told to `speaker`, then flushed. */
+function frames(speaker, from, count, { lines = 8, period = 1e-3 } = {}) {
+    for (let f = 1; f <= count; f++) {
+        for (const step of square(period, 0.0167)) speaker.level(step.level && lines, from + (f - 1) * 0.0167 + step.time);
+        speaker.flush(from + f * 0.0167);
+    }
+    return from + count * 0.0167;
+}
+
+test('the speaker plays a tone on a single line', () => {
+    const context = fakeContext();
+    const speaker = AmicoSpeaker.createSpeaker(() => context);
+    speaker.setOn(true);
+    speaker.flush(0);
+    frames(speaker, 0, 5, { lines: 1 });
+    assert.equal(context.started.length, 5);
+});
+
+test('the speaker starts again from now when it falls behind the sound card, or runs too far ahead of it', () => {
+    const context = fakeContext();
+    const speaker = AmicoSpeaker.createSpeaker(() => context);
+    speaker.setOn(true);
+    speaker.flush(0);
+    let t = frames(speaker, 0, 3);
+
+    // The tab was in the background: the sound card's clock has gone on
+    // ten seconds, the board's not.
+    context.currentTime = 20;
+    context.started.length = 0;
+    t = frames(speaker, t, 2);
+    assert.ok(Math.abs(context.started[0].when - (20 + AmicoSpeaker.LATENCY)) < 1e-9, `${context.started[0].when}`);
+
+    // The board runs a minute while the sound card's clock stands still:
+    // nothing is put more than MAX_AHEAD ahead of it.
+    context.started.length = 0;
+    frames(speaker, t, 60 * 60);
+    const latest = Math.max(...context.started.map((s) => s.when));
+    assert.ok(latest <= 20 + 0.4 + 1e-9, `${latest}`);
+});
+
+test('switched off and on, the speaker starts from where the board is, not from where it stopped', () => {
+    const context = fakeContext();
+    const speaker = AmicoSpeaker.createSpeaker(() => context);
+    speaker.setOn(true);
+    speaker.flush(0);
+    let t = frames(speaker, 0, 2);
+    speaker.setOn(false);
+    t = frames(speaker, t, 30 * 60);   // thirty seconds, off
+    speaker.setOn(true);
+    context.started.length = 0;
+    speaker.flush(t);
+    frames(speaker, t, 2);
+    assert.equal(context.started.length, 2);
+    for (const { length } of context.started) assert.ok(length <= Math.ceil(0.0167 * RATE) + 1, `${length} samples`);
+});

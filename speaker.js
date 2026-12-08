@@ -14,9 +14,11 @@
  * The machine layer tells a speaker how many of Port C's lines drive it high,
  * 0 to 8, each time that changes, with the time on the board's clock
  * (Amico2000.connectSpeaker()). Here those steps become sound: each sample is
- * the level averaged over the sample's own stretch of board time, which keeps
- * a tone above half the sample rate from folding down into one that can be
- * heard, and a slow high-pass takes away the steady part, as the cone of a
+ * the level averaged over the sample's own stretch of board time, which
+ * weakens a tone above half the sample rate where it folds down into one that
+ * can be heard, though it does not take it away (a 35 kHz square at 48 kHz
+ * comes down to 13 kHz at a third of the strength single instants would
+ * give it), and a slow high-pass takes away the steady part, as the cone of a
  * real loudspeaker does, so that a port left high is silence and not a
  * click held for ever.
  *
