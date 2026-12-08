@@ -1158,6 +1158,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The English of the page where Amico is written had ten apostrophes
+  straight, where the home page has the typographic one; its Italian
+  already had it. `tests/amico-page.test.js` now holds the English to it
+  too. Found by a review of the documents on a second model.
 - A sentence of Amico's README that points to its section The ROM and the
   memory budget had lost its shape and read as a broken sentence.
 - Amico refuses a table index named after a constant, a table or a memory

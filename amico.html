@@ -150,7 +150,7 @@
             quali: scriviamo qui il nostro programma, e mentre lo scriviamo viene tradotto nei byte
             che la scheda esegue.</p>
         <p class="callout" data-lang="en">Amico is new. It was written in 2026, long after the machine,
-            and is not ASEL's: nothing like it came with the board, which was programmed in machine
+            and is not ASEL’s: nothing like it came with the board, which was programmed in machine
             code, a byte at a time, on its keys.</p>
         <p class="callout" data-lang="it" lang="it">Amico è nuovo. È stato scritto nel 2026, molto dopo
             la macchina, e non è dell’ASEL: con la scheda non veniva niente di simile, e la si
@@ -177,7 +177,7 @@
 
         <section id="listing" aria-labelledby="listing-title">
             <h2 id="listing-title"><span data-lang="en">Line by line</span><span data-lang="it" lang="it">Riga per riga</span></h2>
-            <p data-lang="en">As in the manual's Tavola A: each line of the program beside the
+            <p data-lang="en">As in the manual’s Tavola A: each line of the program beside the
                 instructions it became, in symbolic language and in machine language, at the address
                 of each. The rows of the line the cursor is on are lit.</p>
             <p data-lang="it" lang="it">Come nella Tavola A del manuale: ogni riga del programma accanto
@@ -206,7 +206,7 @@
     <section id="emulator" aria-labelledby="emulator-title">
         <h2 id="emulator-title"><span data-lang="en">Into the emulator</span><span data-lang="it" lang="it">Nell’emulatore</span></h2>
         <p><a id="to-emulator" class="to-emulator" target="amico2000-emulator"><span data-lang="en">Put the program in the
-            emulator's memory</span><span data-lang="it" lang="it">Metti il programma nella memoria dell’emulatore</span></a></p>
+            emulator’s memory</span><span data-lang="it" lang="it">Metti il programma nella memoria dell’emulatore</span></a></p>
         <p data-lang="en">The emulator opens in a window of its own, or takes the program in the one
             already open, at address 0200. Nothing is started: there, key <kbd>AD</kbd> <kbd>0200</kbd>
             <kbd>RUN</kbd>, as for a program keyed in by hand. The link can be copied and sent: it
@@ -240,8 +240,8 @@
     <section id="by-cassette" aria-labelledby="by-cassette-title">
         <h2 id="by-cassette-title"><span data-lang="en">Into a real board, from a recording</span><span data-lang="it" lang="it">In una scheda vera, dal registratore</span></h2>
         <p class="callout untried" data-lang="en"><strong>Untried.</strong> No real board has heard
-            these sounds yet. They are made to be what the board's own SAVE routine would have
-            recorded, and in the emulator the board's own LOAD routine reads them; a real recorder,
+            these sounds yet. They are made to be what the board’s own SAVE routine would have
+            recorded, and in the emulator the board’s own LOAD routine reads them; a real recorder,
             cable and board may still behave otherwise. If you try one, please say how it went in an
             <a href="https://github.com/ascasso/amico2000/issues">issue on GitHub</a>.</p>
         <p class="callout untried" data-lang="it" lang="it"><strong>Mai provato.</strong> Nessuna scheda
@@ -255,7 +255,7 @@
             <button type="button" id="save-leader"><span data-lang="en">A minute of leader, to set the volume (.wav)</span><span data-lang="it" lang="it">Un minuto di coda, per regolare il volume (.wav)</span></button>
         </div>
         <ol data-lang="en">
-            <li>Connect the board's <strong>OUT</strong> and <strong>GND</strong> terminals to the
+            <li>Connect the board’s <strong>OUT</strong> and <strong>GND</strong> terminals to the
                 headphone or speaker output of whatever plays the sound: a computer, a phone, or a
                 cassette recorder on which the sound has been recorded. The manual warns that an output
                 with little voltage may not be enough.</li>
@@ -264,9 +264,9 @@
                 and play the leader. Within a few seconds LEDs D4 and D7 should light; if they do not,
                 turn the volume up. Then press <kbd>RES</kbd>.</li>
             <li>Load the program. Press <kbd>RES</kbd>, then <kbd>DA</kbd> <kbd>01</kbd> <kbd>↑</kbd>
-                <kbd>↑</kbd> <kbd>FF</kbd>: the program's number, 01, in 0000, and FF in 0002, so that it
+                <kbd>↑</kbd> <kbd>FF</kbd>: the program’s number, 01, in 0000, and FF in 0002, so that it
                 loads at the address it was recorded from. Then <kbd>AD</kbd> <kbd>FC54</kbd>
-                <kbd>RUN</kbd>, and play the program's sound at once. D4 and D7 light while the leader
+                <kbd>RUN</kbd>, and play the program’s sound at once. D4 and D7 light while the leader
                 plays, and after about six seconds D5 and D7, while the program is read.</li>
             <li>At the end the displays show <code>0000 01</code>. FF in place of 01 means it was read
                 badly: try again, perhaps louder. Then <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</li>
@@ -300,7 +300,7 @@
             <button type="button" id="save-bin" class="needs-program"><span data-lang="en">Binary (.bin)</span><span data-lang="it" lang="it">Binario (.bin)</span></button>
         </div>
         <p data-lang="en">The listing is what the compiler writes on the command line with
-            <code>amicoc --asm</code>. The tape image is for the emulator's <em>Load ROM or tape</em>
+            <code>amicoc --asm</code>. The tape image is for the emulator’s <em>Load ROM or tape</em>
             button, which puts the program on its cassette, to be loaded as on the board. A binary
             file loaded with that button goes to address 0000, not 0200: for the emulator, use the
             link above or the tape image.</p>
@@ -316,7 +316,7 @@
         <p data-lang="en">One statement to a line, and everything is a byte: a value is from 0 to 255,
             written <code>21</code> or <code>$15</code>, and sums wrap round past 255. Names are small
             letters, digits and underscores. A <code>#</code> begins a comment. The whole reference,
-            in English, is the <a href="https://github.com/ascasso/amico2000/blob/master/compiler/README.md">compiler's README</a>.</p>
+            in English, is the <a href="https://github.com/ascasso/amico2000/blob/master/compiler/README.md">compiler’s README</a>.</p>
         <p data-lang="it" lang="it">Un’istruzione per riga, e tutto è un byte: un valore va da 0 a 255,
             si scrive <code>21</code> oppure <code>$15</code>, e oltre 255 le somme ricominciano da
             zero. I nomi sono fatti di lettere minuscole, cifre e trattini bassi. Un <code>#</code>

@@ -79,6 +79,13 @@ test('the Italian is in the manual\'s "noi", with its apostrophe', () => {
     }
 });
 
+test('the English has the typographic apostrophe, as the home page has', () => {
+    const english = [...PAGE.matchAll(/<([a-z0-9]+)\b[^>]*\sdata-lang="en"[^>]*>([\s\S]*?)<\/\1>/g)].map(([, , inner]) => text(inner))
+        .concat([...PAGE.matchAll(/<(?:title|meta name="description")[^>]*?(?:content="([^"]+)"|>([^<]+)<)/g)].map(([, a, b]) => a || b));
+    assert.ok(english.length >= 30);
+    for (const sentence of english) assert.ok(!/[a-z]'[a-z]/i.test(sentence), 'a straight apostrophe in: ' + sentence);
+});
+
 test('the page says, in both languages, that Amico is new and not ASEL\'s', () => {
     const callouts = [...PAGE.matchAll(/<p class="callout" data-lang="(en|it)"[^>]*>([\s\S]*?)<\/p>/g)]
         .map(([, lang, inner]) => ({ lang, words: text(inner) }));
