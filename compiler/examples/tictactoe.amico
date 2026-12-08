@@ -1,0 +1,185 @@
+# Tic-tac-toe, after "Filetto" in the Sperimentare supplement (Appendice 2,
+# page 109). That one is machine code; this one is written anew in Amico
+# and keeps what a player sees of it.
+#
+# The board is the second, third and fourth displays, a column each: the
+# top, middle and bottom bar of a display are the three squares of its
+# column, numbered as on a numeric keypad, 7 8 9 over 4 5 6 over 1 2 3.
+# Our marks are steady and the AMICO's blink. A line of three blinks
+# slowly, and so does the whole board when it is full and nobody has won.
+# Then RUN starts a game the AMICO opens, + one that we open, and REG shows
+# ODDS and how well it plays, 00 to 0F, which a hex key sets; DA goes back.
+# It plays a little better after losing and a little worse after winning.
+#
+# Not as there. It answers when our key comes up, not after a pause of
+# nearly two seconds. It takes a win, stops a line of ours, and else
+# chooses between a good square and an edge by its number, as there; but
+# it lays no forks, and stops ours only by playing on a line we have
+# begun, which is not always enough. Its corners and edges come in one
+# order, not in one drawn for each game, and its random numbers are the
+# time we take. Its number stops at 0F, where the original's goes on to
+# 10. And it blinks more slowly, so that the emulator, which keeps a
+# display lit for a tenth of a second, shows the blinking.
+
+# What a square holds. One more than ours is the AMICO's, so a line's sum
+# says what is on it, and the key that starts a game gives who opens it.
+const ours = $0f
+const theirs = $10
+const done = $40                # added to the squares that blink slowly
+
+# The sums of a line that matter.
+const begun = 15                # one of ours, two free
+const danger = 30               # two of ours, one free
+const chance = 32               # two of the AMICO's, one free
+const lost = 45                 # three of ours
+const taken = 48                # three of the AMICO's
+
+const nobody = 8                # no such line
+const everybody = 9             # every square: a full board
+
+# Square 0 is no square: it is never free, so a key or a choice of 0 is
+# refused as a taken square is.
+byte square[10] at $00
+
+# Where the bars of line 7, 6 and 5 go: $92, $91 and $90, the fourth, third
+# and second displays. Line 4 lands on the first, which is wiped after.
+byte bars[8] at $8b
+
+# The eight lines, from 7 down: the columns first, each from the bottom up,
+# then the rows, then the diagonals with the centre last. The free square
+# met last is the best one: the centre, a corner, an edge, in that order.
+const lines = table byte = 3,6,9, 2,5,8, 1,4,7, 1,2,3, 4,5,6, 7,9,8, 3,7,5, 1,9,5
+const bar = table byte = $08,$40,$01
+
+# RUN is still down from AD 0200 RUN, and starts a game as it does later:
+# the AMICO opens it when the key comes up.
+turn = theirs
+frame = turn
+square[0] = turn
+iq = 12                         # how well it plays: three times in four
+loop
+    for s in 1..9
+        square[s] = 0
+        display.segment[4] = 0
+        display.segment[5] = 0
+    end
+    winner = nobody
+    loop
+        # One pass over the lines draws the board, finds a line of three
+        # and what the AMICO would play. frame counts the passes, 11 ms
+        # each: its bits time the blinking and are the random numbers.
+        frame = frame + 1
+        dark = frame & $50
+        grade = 0
+        must = grade
+        edge = must
+        free = edge
+        at = 255
+        for l in 7..0
+            sum = 0
+            lit = sum
+            for k in 0..2
+                at = at + 1
+                s = lines[at]
+                mark = square[s]
+                if mark == 0
+                    free = s
+                    if s & 1 == 0
+                        edge = s
+                    end
+                else if mark & dark == 0
+                    b = bar[k]
+                    lit = b | lit
+                end
+                # Marked before it is added: a line found is not found again.
+                if l == winner or winner == everybody
+                    mark = mark | done
+                    square[s] = mark
+                end
+                sum = mark + sum
+            end
+            bars[l] = lit
+            # The free square of the line that counts most: a win before a
+            # line of ours to stop, and that before a line we have begun.
+            if sum == begun or sum == danger or sum == chance
+                if sum >= grade
+                    grade = sum
+                    must = free
+                end
+            end
+            if sum == lost
+                winner = l
+                if iq != 15
+                    iq = iq + 1
+                end
+                break
+            end
+            if sum == taken
+                winner = l
+                if iq != 0
+                    iq = iq - 1
+                end
+                break
+            end
+        end
+        display.segment[0] = 0
+        display.show()
+        display.show()
+        key = keypad.read()
+        if winner != nobody
+            if key == keypad.reg
+                display.high = $0d
+                display.low = $d5
+                loop
+                    display.data = iq
+                    display.scan()
+                    key = keypad.read()
+                    if key < 16
+                        iq = key
+                    end
+                    if key == keypad.da
+                        break
+                    end
+                end
+            end
+            # + is $12 and RUN $13: three less is who moves first. Nothing
+            # else reads turn once a game is over.
+            turn = key - 3
+            if turn - ours < 2
+                break
+            end
+        else if free == 0
+            winner = everybody
+        else
+            move = key
+            if turn == theirs
+                # It waits for the key to come up, or a second finger
+                # would choose its square.
+                move = 0
+                if key == keypad.none
+                    move = must
+                    if grade < danger
+                        if frame & 15 >= iq
+                            move = edge
+                        else if free == 5
+                            move = free
+                            # Nothing begun: most often the first move of
+                            # a game. A corner or the centre, by the clock.
+                            if grade == 0
+                                corner = frame & 6
+                                move = corner + 1
+                            end
+                        end
+                        if square[move] != 0
+                            move = free
+                        end
+                    end
+                end
+            end
+            if move < 10 and square[move] == 0
+                square[move] = turn
+                turn = turn ^ $1f
+            end
+        end
+    end
+end

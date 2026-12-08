@@ -343,8 +343,8 @@ They read well. Where there is a like to compare with, they are from a
 tenth to two thirds longer than the hand's, which is what tighter code is
 for.
 
-The supplement's games, written again on 2026-12-08, are longer by more.
-The lunar lander is 447 bytes against the original's 218. Most of the
+Two of the supplement's games, written again on 2026-12-08, are longer by
+more. The lunar lander is 447 bytes against the original's 218. Most of the
 difference is its sums of decimal numbers three bytes long: the original
 adds them with the carry going on from byte to byte, which a statement of
 Amico cannot, so each carry is a comparison and a sum of its own. A way to
@@ -355,6 +355,9 @@ its carry worked out. The game, its start and its displays and keys are
 272 against 185. Laying the ship, with the check of a square's row and
 column that the original's sea makes for it, is 102 bytes, where the
 original's sea and placement are 125. Counted by source line, so near.
+Filetto is the other way: 507 bytes against the original's 614, because
+it leaves out what did not fit, its forks above all, and keeps the game
+as seen; its top says what it leaves out.
 
 ## How a Step Is Done
 

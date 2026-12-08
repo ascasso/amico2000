@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Filetto of the supplement as an example of Amico,
+  `compiler/examples/tictactoe.amico`, on the Amico page's menu as
+  "Tic-tac-toe" and "Filetto". The game as a player sees it: the board on
+  three displays, the board's marks blinking, ODDS and the IQ that rises
+  after a loss and falls after a win. It takes every win and stops every
+  line, which `tests/amico-games.test.js` shows in every position of the
+  game; it lays no forks, which did not fit in 508 bytes, and says so at
+  its top with what else it does otherwise. Asked for by the owner.
 - Battaglia navale of the supplement as an example of Amico,
   `compiler/examples/battleship.amico`, on the Amico page's menu as
   "Battleship" and "Battaglia navale". It plays as the original, shot for

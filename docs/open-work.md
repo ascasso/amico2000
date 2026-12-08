@@ -350,6 +350,35 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
   leader. The real LOAD routine reads a tape from 0.82 to 1.54 times the
   board's speed, so it is left as it is.
 
+## 16. A blink shorter than a tenth of a second, and a bar at a time
+
+Two more faults of the emulator's displays, found on 2026-12-08 while
+Filetto was written again in Amico, and reproduced on the original
+listing (the log of that day, What the Emulator Shows of the Original).
+Not mended: the owner had asked for the games. They and item 14 come from
+one place, how `amico2000.js` turns what Port A and Port B are given into
+what `getDisplay()` shows, and are best mended together.
+
+- **A short blink is not seen.** `getDisplay()` shows a digit for
+  `DISPLAY_PERSISTENCE_CYCLES`, a tenth of a second, after it was last
+  lit. The original Filetto darkens the board's marks for 53 ms at a
+  time, so on the page they never go dark; on a board the eye sees them
+  blink. Any program that blinks faster than five times a second is
+  shown steady.
+- **One bar at a time is shown as one bar.** The original Filetto lights
+  a display one segment at a time, the board's marks and the player's in
+  turn, and the emulator keeps only the last pattern a digit was given.
+  So a column with two marks shows one bar or the other at each frame,
+  never both; on a board the eye sees both.
+- **A way to mend them**, not tried: keep, for each digit, which segments
+  were lit at any time since the last frame, and show those; and darken a
+  digit not lit for some 20 ms, longer than the monitor's slowest scan of
+  4 ms with room for a key's bounce, which the monitor covers by pausing
+  31 ms. That pause would then show as the blink a board gives, which
+  `AGENTS.md`, Known Limitations 7, says the page does not show now.
+- It changes what a visitor sees, so its commit dates the home page in
+  `sitemap.xml`.
+
 ## Cassette work, secondary
 
 - `#19`, document the `.amtape` format, is closed: `docs/amtape-format.md`.

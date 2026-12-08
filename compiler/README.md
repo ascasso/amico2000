@@ -67,7 +67,9 @@ Among the games the supplement's Appendice 2 prints in machine code are a
 lunar lander, Filetto and Battaglia navale. Each written again here keeps as
 close to the original as the language allows, says at its top where it
 does not, and starts with `AD 0200 RUN`. `tests/amico-games.test.js` plays
-each against the original on the emulated board, the same keys to both.
+each on the emulated board: the lander and the battleship against the
+original, the same keys to both, and Filetto in every position of the
+game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -87,6 +89,23 @@ What reading and running the originals found, faults included, is in the
   a time, and each carry from one byte of a decimal number to the next is
   a test of its own.
   [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
+- [tictactoe.amico](examples/tictactoe.amico) is Filetto, tic-tac-toe
+  against the board. The board is the second, third and fourth displays, a
+  column each, the top, middle and bottom bars its rows, numbered as on a
+  numeric keypad, 7 8 9 over 4 5 6 over 1 2 3. Key a square. Our marks are
+  steady and the board's blink; a line of three blinks slowly, and so does
+  a full board. Then RUN starts a game the board opens, + one that we
+  open, and REG shows ODDS and how well it plays, 00 to 0F, which a hex
+  key sets; DA goes back. It plays a little better after losing and a
+  little worse after winning. It takes a win, stops a line of ours, and
+  else chooses between a good square and an edge by its number, as the
+  original does; but it lays no forks and stops ours only by playing on a
+  line we have begun: the original has room for more in its 614 bytes
+  than 508 bytes of Amico hold. It answers when our key comes up, not after a pause of nearly
+  two seconds; its corners and edges come in one order, not one drawn for
+  each game; its random numbers are the time we take; and it blinks slowly
+  enough for the emulator to show it. 507 bytes.
+  [Original listing](../docs/manual-extraction/listings/filetto-0100.hex)
 - [battleship.amico](examples/battleship.amico) hides a ship of three
   squares in a line in a sea of eight rows by eight columns, and gives
   twenty shots to sink it. Key a row and a column, 1 to 8 each, and F to

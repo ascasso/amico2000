@@ -405,3 +405,210 @@ test('the battleship plays again after RES and AD 0200 RUN, a new ship to sink',
     for (const key of shots(...ship)) press(m, key);
     assert.equal(shown(m), 'DEAD03', hex(ship));
 });
+
+// ---- Filetto -------------------------------------------------------------
+
+const OURS = 0x0f;
+const THEIRS = 0x10;
+const DONE = 0x40;
+const LINES = [[3, 6, 9], [2, 5, 8], [1, 4, 7], [1, 2, 3], [4, 5, 6], [7, 9, 8], [3, 7, 5], [1, 9, 5]];
+const MS = 1000;
+
+/** Filetto in Amico on a board, and where the compiler put its variables. */
+function ticTacToe() {
+    const { origin, binary, rows } = compile(fs.readFileSync(path.join(EXAMPLES, 'tictactoe.amico'), 'utf8'));
+    const m = bootedMachine();
+    m.loadProgram(binary, origin);
+    const at = Object.fromEntries(rows.filter((row) => row.kind === 'variable').map((row) => [row.name.slice(4), row.address]));
+    // Where a pass over the lines begins, to put a position in between two.
+    const line = fs.readFileSync(path.join(EXAMPLES, 'tictactoe.amico'), 'utf8').split('\n').findIndex((text) => text.trim() === 'frame = frame + 1') + 1;
+    const pass = rows.find((row) => row.kind === 'code' && row.line === line).address;
+    return { m, at, pass };
+}
+
+const squares = (m) => [...m.cpu.memory.slice(0, 10)];
+const count = (m, mark) => squares(m).slice(1).filter((value) => (value & ~DONE) === mark).length;
+
+test('Filetto in Amico opens a game at RUN, answers our key when it comes up, and takes no other key in play', () => {
+    const { m, at } = ticTacToe();
+    tick(m);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+    // RUN is still down: the board waits for it to come up, and opens.
+    m.keyDown('Enter');
+    tick(m, 600 * MS);
+    assert.equal(count(m, THEIRS) + count(m, OURS), 0);
+    m.keyUp('Enter');
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 1);
+    // A key held a second and a half: our mark, and the board waits.
+    const free = () => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => squares(m)[s] === 0);
+    const [first] = free();
+    m.keyDown(String(first));
+    tick(m, 1500 * MS);
+    assert.equal(squares(m)[first], OURS);
+    assert.equal(count(m, THEIRS), 1, 'it waits for the key');
+    m.keyUp(String(first));
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 2, 'and answers once');
+    const position = squares(m).join();
+    const theirs = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((s) => squares(m)[s] === THEIRS);
+    for (const key of [String(first), String(theirs), '0', 'a', 'f', 'ArrowUp', 'ArrowDown', 'r', 'Enter', '+']) press(m, key, 300 * MS);
+    assert.equal(squares(m).join(), position, 'a taken square and the other keys do nothing');
+    // HLT, and RUN takes the game up again.
+    const before = squares(m).join();
+    const iq = m.cpu.memory[at.iq];
+    press(m, 'h');
+    assert.match(shown(m), /^[0-9A-F]{6}$/, 'the monitor shows where the program stopped');
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(squares(m).join(), before);
+    assert.equal(m.cpu.memory[at.iq], iq);
+    // A second finger while the first is down chooses nothing, and the
+    // game goes on after HLT.
+    const [one, two] = free();
+    m.keyDown(String(one));
+    tick(m, 300 * MS);
+    m.keyDown(String(two));
+    tick(m, 300 * MS);
+    m.keyUp(String(one));
+    tick(m, 300 * MS);
+    assert.equal(squares(m)[two], 0);
+    assert.equal(count(m, THEIRS), 2, 'the board waits for both keys');
+    m.keyUp(String(two));
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 3);
+});
+
+/** Every position of a game with the board to move, whoever opened. */
+function positionsToMove() {
+    const found = new Map();
+    const over = (c) => LINES.some((l) => c[l[0]] && l.every((s) => c[s] === c[l[0]])) || c.slice(1).every((v) => v);
+    const walk = (c, turn) => {
+        if (over(c)) return;
+        if (turn === THEIRS) found.set(c.join(), c.slice());
+        for (let s = 1; s <= 9; s++) if (!c[s]) { c[s] = turn; walk(c, turn ^ 0x1f); c[s] = 0; }
+    };
+    walk(Array(10).fill(0), OURS);
+    walk(Array(10).fill(0), THEIRS);
+    return [...found.values()];
+}
+
+/** A board stopped between two passes, to put positions to. */
+function bench() {
+    const { m, at, pass } = ticTacToe();
+    // Whatever the displays' bytes held: a game clears them.
+    m.cpu.memory.fill(0x7f, 0x8f, 0x95);
+    m.cpu.PC = 0x0200;
+    tick(m, 50 * MS);
+    const toPass = () => { while (m.cpu.PC !== pass) m.cpu.step(); };
+    // A position, given two passes with nobody to move, then the turn.
+    const put = (c, turn, iq) => {
+        toPass();
+        m.cpu.memory[at.turn] = OURS;
+        m.cpu.memory[at.winner] = 8;
+        m.cpu.memory[at.iq] = iq;
+        m.cpu.memory.set(c.slice(1), 1);
+        tick(m, 25 * MS);
+        m.cpu.memory[at.turn] = turn;
+        tick(m, 25 * MS);
+    };
+    return { m, at, put };
+}
+
+test('Filetto in Amico takes every win and stops every line of ours, in every position of the game', () => {
+    const { m, at, put } = bench();
+    const holes = (c, mark) => LINES.filter((l) => l.filter((s) => c[s] === mark).length === 2 && l.some((s) => !c[s])).map((l) => l.find((s) => !c[s]));
+    let wins = 0, blocks = 0, edges = 0;
+    const positions = positionsToMove();
+    assert.equal(positions.length, 4520);
+    for (const [n, c] of positions.entries()) {
+        // Half of them at IQ 0, where every move that is neither a win nor
+        // a block is a weak one: an edge, if one is free.
+        const iq = n % 2 ? 0 : 12;
+        put(c, THEIRS, iq);
+        const after = squares(m);
+        // A line it makes is marked in the pass after.
+        const moved = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => (after[s] & ~DONE) !== c[s]);
+        assert.equal(moved.length, 1, c.join());
+        assert.equal(c[moved[0]], 0);
+        assert.equal(after[moved[0]] & ~DONE, THEIRS);
+        const win = holes(c, THEIRS);
+        const block = holes(c, OURS);
+        // Our turn, unless the game is over.
+        if (!win.length) assert.equal(m.cpu.memory[at.turn], OURS, c.join());
+        if (win.length) { wins++; assert.ok(win.includes(moved[0]), 'a win missed: ' + c.join()); }
+        else if (block.length) { blocks++; assert.ok(block.includes(moved[0]), 'a line not stopped: ' + c.join()); }
+        else if (iq === 0 && [2, 4, 6, 8].some((s) => !c[s])) { edges++; assert.equal(moved[0] % 2, 0, 'not an edge: ' + c.join()); }
+    }
+    assert.ok(wins > 2000 && blocks > 1000 && edges > 100, `${wins} wins, ${blocks} blocks, ${edges} edges`);
+});
+
+test('Filetto in Amico marks a line of three once, moves its IQ once and within 0 to F, and marks a full board', () => {
+    const { m, at, put } = bench();
+    for (const [line, mark, iq, then] of [[[1, 5, 9], OURS, 7, 8], [[3, 6, 9], THEIRS, 7, 6], [[7, 8, 9], OURS, 15, 15], [[1, 4, 7], THEIRS, 0, 0]]) {
+        const c = Array(10).fill(0);
+        for (const s of line) c[s] = mark;
+        const other = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => !line.includes(s)).slice(0, 2);
+        for (const s of other) c[s] = mark ^ 0x1f;
+        put(c, OURS, iq);
+        tick(m, 3000 * MS);
+        const after = squares(m);
+        for (let s = 1; s <= 9; s++) assert.equal(after[s], line.includes(s) ? mark | DONE : c[s], `${line} square ${s}`);
+        assert.equal(m.cpu.memory[at.iq], then, `${line} IQ`);
+    }
+    // Full, and no line: every square marked, the IQ as it was.
+    const c = [0, OURS, THEIRS, OURS, OURS, THEIRS, THEIRS, THEIRS, OURS, OURS];
+    put(c, THEIRS, 9);
+    tick(m, 1000 * MS);
+    assert.deepEqual(squares(m).slice(1), c.slice(1).map((v) => v | DONE));
+    assert.equal(m.cpu.memory[at.iq], 9);
+    // REG: ODDS and the IQ, which a hex key sets; DA, the board again; RUN,
+    // a game the board opens.
+    press(m, 'r');
+    assert.equal(shown(m), '0DD509');
+    press(m, '3');
+    assert.equal(shown(m), '0DD503');
+    press(m, 'ArrowUp');
+    assert.equal(shown(m), '0DD503', 'AD, $10, is no IQ');
+    press(m, 'ArrowDown');
+    assert.equal(m.cpu.memory[at.iq], 3);
+    assert.deepEqual(squares(m).slice(1), c.slice(1).map((v) => v | DONE));
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 1);
+    assert.equal(count(m, OURS), 0);
+});
+
+test('Filetto in Amico blinks slowly enough for the page to show it, where the original\'s blinking does not show', () => {
+    // The emulator shows a display for a tenth of a second after it was
+    // last lit; the original darkens the board's marks for 53 ms.
+    // The first, fifth and sixth displays are no part of the board and
+    // stay dark.
+    let others = 0;
+    const darkest = (m, display, bar) => {
+        let dark = 0, most = 0;
+        for (let t = 0; t < 2000; t++) {
+            tick(m, MS);
+            const lit = m.getDisplay();
+            dark = lit[display] & bar ? 0 : dark + 1;
+            most = Math.max(most, dark);
+            others |= lit[0] | lit[4] | lit[5];
+        }
+        return most;
+    };
+    const { m, put } = bench();
+    // Ours on 1, the board's on 9: the second and fourth displays.
+    put([0, OURS, 0, 0, 0, 0, 0, 0, 0, THEIRS], OURS, 12);
+    assert.equal(darkest(m, 1, 0x08), 0, 'ours steady');
+    assert.ok(darkest(m, 3, 0x01) > 50, 'the board\'s blinking');
+    // A line of ours blinks slowly.
+    put([0, OURS, THEIRS, 0, OURS, THEIRS, 0, OURS, 0, 0], OURS, 12);
+    assert.ok(darkest(m, 1, 0x08) > 300, 'a line of three');
+    assert.equal(others, 0, 'the displays that are no part of the board');
+    const original = boardWith('filetto-0100.hex', { 0x03fc: 0x0a, 0x03fd: 0xb0, 0x03fe: 0xf3, 0x03ff: 0x60 });
+    runFrom(original, '0100');
+    tick(original, 4000 * MS);
+    const shownAt = original.getDisplay().findIndex((p) => p);
+    assert.ok(shownAt > 0, 'the original\'s first mark');
+    assert.equal(darkest(original, shownAt, original.getDisplay()[shownAt]), 0, 'never seen dark');
+});

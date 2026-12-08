@@ -70,6 +70,9 @@ named. No issue is open on GitHub.
   notice of a blank sent to a digit, so a sliding text leaves ghosts. A
   mend is proposed and not tried. It comes before the sliding text of
   item 1.
+- **16. A short blink and a bar at a time** are not shown: the original
+  Filetto's blinking marks look steady on the page, and a column with two
+  marks shows one. Best mended with item 14.
 - **1. A shelf of programs and a guide on screen**
   (`docs/program-shelf.md`). Agreed with the owner on 2026-11-22 as the
   site's next piece of work. Not started. First a word on the displays,

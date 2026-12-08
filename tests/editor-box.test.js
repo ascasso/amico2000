@@ -161,7 +161,7 @@ test('CR LF and a CR alone end a line in both, as LF does', () => {
 // pieces, which the box drew whole after every change.
 const colouredCount = (lines) => lines.flat().filter((piece) => piece.kind !== null).length;
 
-// The games fill the memory, and have some 480 pieces each.
+// The games fill the memory, and have 480 to 580 pieces each.
 test('every example is coloured, far inside the limit', () => {
     for (const { file, source } of AmicoExamples) {
         assert.deepEqual(colouredWithin(source), colouredLines(source), file);
