@@ -37,7 +37,7 @@ test('Google\'s verification file is in place, as Google wrote it', () => {
 
 test('the sitemap lists each public page at its canonical address', () => {
     const entries = sitemap();
-    assert.deepEqual(entries.map((entry) => entry.file).sort(), ['guida.html', 'guide.html', 'index.html']);
+    assert.deepEqual(entries.map((entry) => entry.file).sort(), ['amico.html', 'guida.html', 'guide.html', 'index.html']);
     for (const { loc, file } of entries) {
         const canonical = read(file).match(/<link rel="canonical" href="([^"]+)">/);
         assert.ok(canonical, `${file} must name its canonical address`);

@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The page where Amico is written, `amico.html`, in English and in
+  Italian. A program is written in a text box, plain for now, and
+  compiled a moment after each change: the page shows its size beside the
+  room there is, or its mistake, worded in the page's language, with a
+  button that takes the cursor to the line; the program line by line as
+  the manual's Tavola A, the rows of the cursor's line lit; a link that
+  puts it in the emulator's memory at 0200, in a window of its own that a
+  second program reuses; its bytes as the manual prints a program for
+  keying in; its sound for a real board's cassette interface, and a
+  minute of leader to set the volume by, both marked as never tried on a
+  real board, with the manual's steps for loading; the listing, the tape
+  image and the binary as files; and the language on one page. It says
+  that Amico is new, written in 2026, and not ASEL's. The seven examples
+  are a menu, a file of the visitor's own can be opened and saved, and the
+  program is kept in the browser between visits. `editor/page.js` joins
+  the parts; `tests/amico-page.test.js` holds the page to its scripts,
+  its policy and its two languages, and compiles every sample of its
+  short reference. Nothing links to it yet, and the sitemap lists it.
 - What the editor on the page where Amico is to be written knows of the
   language, as plain functions with no page to draw on yet:
   `editor/language.js`. It colours a line, lists the names a program makes

@@ -66,6 +66,20 @@ const AmicoProgram = (() => {
             it: '{code} byte su {codeRoom}, {variables} su {variableRoom} in pagina zero'
         },
         'problem.warning': { en: 'Warning. {text}', it: 'Avvertenza. {text}' },
+        'problem.go': { en: 'Go to line {line}', it: 'Vai alla riga {line}' },
+        'status.refused': {
+            en: 'Not compiled: the program has a mistake.',
+            it: 'Non compilato: nel programma c’è un errore.'
+        },
+        'examples.choose': { en: 'Load an example', it: 'Carica un esempio' },
+        'open.tooLarge': {
+            en: '{name} is too large to be a program: {size} bytes. A program fills 508 bytes of memory, and its text is a few kilobytes at most.',
+            it: '{name} è troppo grande per essere un programma: {size} byte. Un programma occupa 508 byte di memoria, e il suo testo pochi kilobyte al più.'
+        },
+        'open.unreadable': {
+            en: '{name} could not be read.',
+            it: 'Non è stato possibile leggere {name}.'
+        },
         'tavola.own': { en: 'added by the compiler', it: 'aggiunto dal compilatore' },
         'tavola.filler': {
             en: 'one byte more: without it the cassette routines would lose the last byte',
