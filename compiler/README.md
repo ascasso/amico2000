@@ -78,9 +78,10 @@ What reading and running the originals found, faults included, is in the
   two on the right the speed. Keys 1 to 9 set the engines, 5 holds the
   speed, 0 stops them for good; C shows the fuel, another letter the
   altitude again. Land at a speed of 5 or less for `5AFE`. RUN flies again.
-  One thing differs: the original reads the key after a key for the
-  engines in decimal mode, where the monitor takes C for another key. It is
-  447 bytes, where the original is 218: Amico adds a byte at a time, and
+  Two things differ: the original reads the key after a key for the
+  engines in decimal mode, where the monitor takes C for another key; and
+  a step of the flight takes 7% longer here, about 9.7 ms against 9.1, so
+  the same flight is a little slower to watch. It is 447 bytes, where the original is 218: Amico adds a byte at a time, and
   each carry from one byte of a decimal number to the next is a test of its
   own. [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
 - [battleship.amico](examples/battleship.amico) hides a ship of three
