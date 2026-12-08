@@ -10,7 +10,9 @@ where the rest goes.
 where Amico is written, compiled in the browser and handed to the emulator,
 for the people who have a working board today. `docs/amico-design.md`,
 under A Page of Its Own, has what was decided and the fifteen steps in
-their order. The log of each day says which are done.
+their order. The log of each day says which are done: 1-7 and 10 are
+committed; `docs/logs/2026-12-07.md`, Where the Work Stopped, says how
+far 8 and 9 got and what is left before the push.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
 the table segments and then tighter code". It changes no word of the
