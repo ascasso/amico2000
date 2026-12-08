@@ -1239,7 +1239,8 @@ const KEY_ROUTINE = 0xff57;
  * A game of Caccia al numero, noted at each call of START, of the scan of
  * the three display fields ($FF0C) and of the key routine: the digits'
  * bytes, the game's bytes $00, $01, $03, $04, $06, $07 and $08, the
- * display fields $F9-$FB, and how many times Port C has been written.
+ * display fields $F9-$FB, and how many times Port C has been written while
+ * it is an output, and so heard.
  * `choose(read, memory)` names the key to be down at the program's read-th
  * call of the key routine, or nothing; it goes down just before the call
  * and up when the routine returns. `poke` is put into memory first.
@@ -1250,7 +1251,7 @@ function huntGame(m, choose, events, poke = {}) {
     let portC = 0;
     const write = m._writePIA.bind(m);
     m._writePIA = (address, value) => {
-        if ((address & 3) === 2) portC++;
+        if ((address & 3) === 2 && m.pia.portCInputs !== 0xff) portC++;
         return write(address, value);
     };
     const seen = [];
@@ -1348,6 +1349,13 @@ test('Number hunt flees as the original, from a guess that comes nearer by no le
 
     // A digit keyed that is the count at $04 itself: from $04 at $0C, REG
     // makes it so.
+    // A step as long as the last: hidden at 40, 50 is 10 away, a step of 30
+    // from the place's own 40; 00 is 40 away, a step of 30 again. "Ogni
+    // passo che non sia piu' breve del precedente provoca la fuga".
+    const equal = huntBoth(() => (read) => (read === 0 ? 'r' : [null, '5', '0', '0', '0'][read] || null), 1500, { 0x04: 0x3f });
+    assert.equal(firstDifference(equal.original, equal.amico), '');
+    assert.deepEqual([...new Set(equal.amico.map((state) => huntByte(state, 0x07)))], [0, 0x40, 0x44], 'it fled from the equal step');
+
     const same = huntBoth(() => (read, mem) => (read === 0 ? 'r' : read === 1 ? mem[0x04].toString(16) : null), 1200, { 0x04: 0x0a });
     assert.equal(firstDifference(same.original, same.amico), '');
     const hidden = same.amico.map((state) => huntByte(state, 0x07));

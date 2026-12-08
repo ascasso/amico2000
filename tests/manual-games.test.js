@@ -681,6 +681,16 @@ test('Caccia al numero flees from a step no shorter than the last, and is found 
     assert.notEqual(hunt(m).place, 0x44);
     assert.equal(hunt(m).step, 0x7f);
     assert.equal(digits(m), '08 08 08 08 08 08');
+    // A step as long as the last makes it flee too. A guess 10 away is a
+    // step from its own number; a second as much further is the same step.
+    const before = hunt(m).place;
+    assert.ok(before > 0x10 && before < 0x70, `hidden at ${before}`);
+    guess(m, before + 0x10);
+    assert.equal(hunt(m).place, before);
+    const step = before - 0x10;
+    assert.equal(hunt(m).step, step);
+    guess(m, before + 0x10 + step);
+    assert.notEqual(hunt(m).place, before);
     // Then straight to it.
     const place = hunt(m).place;
     guess(m, place);
