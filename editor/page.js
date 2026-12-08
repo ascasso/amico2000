@@ -32,9 +32,12 @@ const AmicoPage = (() => {
     // compilation and not five.
     const SETTLE_MS = 150;
 
-    // A program fills 508 bytes, and each byte is a few characters of
-    // source at most. A file far larger than any program is not one.
-    const LARGEST_FILE = 64 * 1024;
+    // A file far larger than any program's text is not one. A program fills
+    // 508 bytes, a handful of characters of source each, but comments have
+    // no limit: the page saves what it holds, and opens again all it could
+    // save (64 KB, the first limit, refused a file the page itself had
+    // saved, found by a review on Codex).
+    const LARGEST_FILE = 1024 * 1024;
 
     /**
      * The line, counted from 1 by the compiler's rule for a line end, that
@@ -104,9 +107,14 @@ const AmicoPage = (() => {
                 textarea.focus();
                 textarea.setSelectionRange(span.from, span.from);
                 // The box scrolls by itself only as far as the caret's
-                // column; the line has to be brought into view by hand.
+                // column; the line has to be brought into view by hand. The
+                // box draws a line where its text has a line feed, not at
+                // every end the compiler counts (U+2028 and U+2029 are
+                // within a line to it), so the line drawn is counted, not
+                // the line named.
+                const drawn = textarea.value.slice(0, span.from).split('\n').length;
                 const height = parseFloat(getComputedStyle(textarea).lineHeight) || 20;
-                textarea.scrollTop = Math.max(0, (line - 3) * height);
+                textarea.scrollTop = Math.max(0, (drawn - 3) * height);
                 cursor();
             },
             setLanguage() {}
@@ -257,7 +265,8 @@ const AmicoPage = (() => {
                     }
                     const symbolic = row.insertCell();
                     symbolic.className = 'symbolic';
-                    const parts = [...entry.labels.map((label) => label + ':'), ...entry.notes.map((note) => '; ' + note)];
+                    const parts = [...entry.labels.map((label) => label + ':'),
+                        ...entry.notes.map((note) => '; ' + program.noteWorded(note, lang))];
                     if (entry.filler) parts.push('; ' + program.say('tavola.filler', {}, lang));
                     if (entry.text) parts.push(entry.text);
                     symbolic.textContent = parts.join('\n');

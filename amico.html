@@ -91,6 +91,9 @@
         #problems { list-style: none; margin: 0; padding: 0; }
         #problems li { margin-top: 0.3rem; padding-left: 0.6rem; border-left: 3px solid #8a3a1a; }
         #problems li.warning { border-left-color: #8a6a2f; border-left-style: dashed; }
+        /* A message can hold a whole line of the program, a word of any
+           length among it: it wraps anywhere rather than widen the page. */
+        #problems li { overflow-wrap: anywhere; }
         #problems button {
             display: block; width: 100%; padding: 0.2rem 0; border: 0; background: none; text-align: left;
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem;

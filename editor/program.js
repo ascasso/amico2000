@@ -73,9 +73,12 @@ const AmicoProgram = (() => {
         },
         'examples.choose': { en: 'Load an example', it: 'Carica un esempio' },
         'open.tooLarge': {
-            en: '{name} is too large to be a program: {size} bytes. A program fills 508 bytes of memory, and its text is a few kilobytes at most.',
-            it: '{name} è troppo grande per essere un programma: {size} byte. Un programma occupa 508 byte di memoria, e il suo testo pochi kilobyte al più.'
+            en: '{name} is too large to be the text of a program: {size} bytes. The page opens files of up to 1 MB.',
+            it: '{name} è troppo grande per essere il testo di un programma: {size} byte. La pagina apre file fino a 1 Mbyte.'
         },
+        // The compiler's note beside a table made from a text, in the
+        // listing: `"CIAO" on the displays`. See noteWorded().
+        'tavola.segments': { en: '{text} on the displays', it: '{text} sui display' },
         'open.unreadable': {
             en: '{name} could not be read.',
             it: 'Non è stato possibile leggere {name}.'
@@ -352,9 +355,21 @@ const AmicoProgram = (() => {
         return tapeAudio.encodeLeaderWav();
     }
 
+    /**
+     * A note of the compiler's in the listing, in the page's language. The
+     * compiler writes its listing in English, as `amicoc --asm` does, and the
+     * Tavola shows the same notes; the one it gives, beside a table made from
+     * a text, is worded here. A note this does not know stays as it is, and
+     * `tests/editor-program.test.js` fails if an example makes one.
+     */
+    function noteWorded(note, language = 'en') {
+        const segments = /^(".*") on the displays$/s.exec(note);
+        return segments ? say('tavola.segments', { text: segments[1] }, language) : note;
+    }
+
     return {
-        ROOM, TAPE_ID, STRINGS, say, build, worded, sizesWorded, lineSpans, dump, tavola, variables, base64Url, link,
-        tape, sound, leader
+        ROOM, TAPE_ID, STRINGS, say, build, worded, sizesWorded, lineSpans, dump, tavola, noteWorded, variables,
+        base64Url, link, tape, sound, leader
     };
 })();
 

@@ -1159,6 +1159,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Four things on the page where Amico is written, found by a review on
+  Codex: a problem's button could scroll the text box away from the line
+  it went to, when lines before it ended in U+2028 or U+2029, which the
+  compiler counts as line ends and a text box does not; a file the page
+  had saved could be refused when opened again, past 64 KB, and the limit
+  is now 1 MB; a long message, a word with no space in it, widened the
+  page on a phone; and the Tavola showed the compiler's English note
+  beside a table made from a text, `"CIAO" on the displays`, on the
+  Italian page, now `"CIAO" sui display`.
 - A program sent from the page where Amico is written could clear the
   emulator it was sent to. The link named `index.html`; an emulator opened
   at the site's bare address, or at `index.html?lang=it`, is another page

@@ -588,3 +588,27 @@ test('loaded by a page after the files it needs, it is one global and makes the 
         words: 'Riga 1: Istruzione sconosciuta: x ='
     });
 });
+
+test('every note the examples give the listing is worded in Italian on the page', () => {
+    let notes = 0;
+    // The examples, and the program the review on Codex found the English
+    // in: a table read through a variable is laid out, with its note.
+    const sign = 'const sign = table segments "A"\ni = 0\ndisplay.data = sign[i]\n';
+    for (const source of [...EXAMPLES.map(example), sign]) {
+        const built = AmicoProgram.build(source);
+        for (const group of AmicoProgram.tavola(source, built.rows)) {
+            for (const entry of group.entries) {
+                for (const note of entry.notes) {
+                    notes++;
+                    assert.notEqual(AmicoProgram.noteWorded(note, 'it'), note, 'no Italian for: ' + note);
+                    assert.equal(AmicoProgram.noteWorded(note, 'en'), note, 'the English is the compiler\'s own');
+                }
+            }
+        }
+    }
+    assert.ok(notes >= 2, notes + ' notes: the sliding text\'s and the sign\'s');
+    assert.equal(AmicoProgram.noteWorded('"CIAO" on the displays', 'it'), '"CIAO" sui display');
+    // A text with a quote mark, or a line end, inside it is still one text.
+    assert.equal(AmicoProgram.noteWorded('"A-B" on the displays', 'it'), '"A-B" sui display');
+    assert.equal(AmicoProgram.noteWorded('something else', 'it'), 'something else');
+});
