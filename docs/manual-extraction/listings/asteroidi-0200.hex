@@ -5,8 +5,9 @@
 # Entry point: 0200
 # Notes: the field is the 51 bytes at 02D5-0307, but the program wraps it
 # as if it began at 0200: past 02FF it reads its own code as asteroids,
-# and the byte FF at 0215 is a row no ship can pass. No score above 48 can
-# be made. See README.md, Asteroidi and Slot machine.
+# and the byte FF at 0215 is a row no ship can pass. No score above 49 can
+# be made, nor above 48 with 00 at E9. See README.md, Asteroidi and Slot
+# machine.
 @0200
 A9 00 85 F9 85 FA 85 FB A2 06 BD CE 02 95 E2 CA
 10 F8 A5 E8 49 FF 85 E8 A2 05 20 48 02 20 97 02

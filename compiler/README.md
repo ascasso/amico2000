@@ -136,7 +136,8 @@ What reading and running the originals found, faults included, is in the
   a row every 1.66 seconds. Two things differ. The original's field is
   meant to come round, but the program wraps it as if it began a page:
   past its 43rd row it reads its own code as asteroids, and no score above
-  48 can be made. Here the field comes round. And the score is kept apart
+  49 can be made, 48 on a board just switched on. Here the field comes
+  round. And the score is kept apart
   from the display's fields, so that HLT and RUN do not lose it. It drives
   the digits itself, as the original does. 426 bytes, where the original
   is 278.

@@ -201,10 +201,18 @@ Past `$02FF` the low byte comes round to `$00` and the rows are the
 program's own code from `$0200`, read as asteroids, until the next `$30`
 takes them back to `$0200`. The field never comes back. The code is
 dense, and `$0215` is `FF`, a row across all six digits; but the end
-comes sooner. Worked out from the bytes alone, the ship can be in no
-column six rows into the code, whatever the player does, and flown by
-keys along the best path there is, it is hit there: no score above 48
-can be made. The listing seems to have been moved to `$0200` from a
+comes sooner. Searched over every key at every read of the keys, with
+the game modelled showing by showing from its bytes, the furthest flight
+from a board just switched on, `$E9` at zero, is hit by the row at
+`$0205`, six rows into the code, for 48; flown by those keys on the
+emulated board it is. The program moves the ship at a read of the keys
+and tests it after each showing, so when a read falls just before a row
+comes down the ship can step through a column the old row blocks. With
+`$E9` at a multiple of five other than zero, which a flight before can
+leave there, that happens at `$0205`, and the ship is hit by `$0206`,
+for 49; no count does better. A first reading of the bytes gave 48 for
+every flight; the review of the series found the 49 (log of
+2026-12-08, Asteroidi and Slot machine Reviewed). The listing seems to have been moved to `$0200` from a
 place where its field began a page. The delay at `$0308` that keeps each
 digit lit, `LDA $00`, `STA $00`, `ORA ($EA,X)`, two `NOP`s and
 `DEC $0100` round to the `STA`, looks like a slip for something plainer

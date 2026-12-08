@@ -253,7 +253,7 @@ test('Battaglia navale counts a square hit again, unless it was the shot just be
 
 // ---- Asteroidi ---------------------------------------------------------
 
-const { plan, fly, columnOf } = require('./helpers/asteroids');
+const { plan, fly, furthest, keyed, columnOf } = require('./helpers/asteroids');
 
 /** The score of Asteroidi, kept at $F9-$FB in decimal, as a number. */
 function asteroidsScore(m) {
@@ -324,7 +324,29 @@ test('Asteroidi moves the ship with 0 and 3, and stops it at either end', () => 
     assert.equal(ship(), 0x01, 'other keys do nothing');
 });
 
-test('Asteroidi reads its own code as asteroids after its field, and no pilot scores more than 48', () => {
+test('the pilots find the furthest flight through fields whose answer is known', () => {
+    // A place is counted from the leftmost digit, 0, to the rightmost, 5;
+    // a row's bits from $20, the leftmost, to $01. The ship starts on the
+    // fourth digit, place 3.
+    const fields = [
+        // Nothing in the way: through all of it.
+        [[0, 0, 0, 0], Infinity, 4],
+        // A wall across every digit.
+        [[0, 0, 0x3f], 2, 2],
+        // Only the leftmost digit free: three places to go in one row.
+        [[0, 0x1f, 0x1f], Infinity, 3],
+        // The leftmost, then only the rightmost: no way across the wall.
+        [[0, 0x1f, 0x3e], 2, 2],
+        // An empty row between them gives the time to cross.
+        [[0, 0x1f, 0, 0x3e], Infinity, 4]
+    ];
+    for (const [rows, best, reached] of fields) {
+        assert.equal(furthest(rows).score, best, `furthest ${rows}`);
+        assert.equal(plan(rows, 2).reached, reached, `plan ${rows}`);
+    }
+});
+
+test('Asteroidi reads its own code as asteroids after its field, and scores 48 at most from a board just on, 49 from some counts', () => {
     const m = boardWith('asteroidi-0200.hex');
     // After $02FF the pointer's low byte comes round to $00, its high byte
     // stays $02: the rows are the program from $0200. $0215 is $FF, a row
@@ -333,22 +355,31 @@ test('Asteroidi reads its own code as asteroids after its field, and no pilot sc
     const rows = asteroidsRows(m, 200);
     assert.deepEqual(rows.slice(43, 46), [0xa9, 0x00, 0x85]);
     assert.equal(m.cpu.memory[0x0215] & 0x3f, 0x3f);
-    const best = plan(rows, columnOf(0x04));
-    assert.equal(best.reached, 48);
+    assert.equal(plan(rows, columnOf(0x04)).reached, 48);
 
-    // Flown that way, with the keys, it is hit at 48.
-    m.cpu.PC = 0x0200;
-    fly(m, {
-        columns: best.columns,
-        atKeyRead: (b) => b.cpu.PC === 0x0226,
-        afterKeyRead: (b) => b.cpu.PC === 0x0229,
-        state: (b) => ({ step: asteroidsScore(b), ship: columnOf(b.cpu.memory[0xe7]) }),
-        over: (b) => b.cpu.PC === 0x02c8,
-        cycles: 120e6
-    });
-    assert.equal(m.cpu.PC, 0x02c8, 'the ship was hit');
-    assert.equal(asteroidsScore(m), 48);
-    assert.equal(m.cpu.memory[0xe2], 0x05, 'by the row at $0205');
+    // Searched over every key at every read, for every count at $E9 the
+    // program can start from: 48 at most, and 49 when a read of the keys
+    // falls just before the row at $0205 comes down, which it does when
+    // the count is a multiple of five other than 0.
+    for (let count = 0; count < 256; count++) {
+        const best = count && count % 5 === 0 ? 49 : 48;
+        assert.equal(furthest(rows, { count }).score, best, `$E9 at ${count}`);
+    }
+
+    // Flown with those keys on the original: 48 from a board just on, hit
+    // by the row at $0205; 49 from $E9 at 5, hit by the next.
+    for (const [count, score, row] of [[0, 48, 0x05], [5, 49, 0x06]]) {
+        const b = boardWith('asteroidi-0200.hex', { 0xe9: count });
+        b.cpu.PC = 0x0200;
+        keyed(b, furthest(rows, { count }).keys, {
+            atKeyRead: (x) => x.cpu.PC === 0x0226,
+            over: (x) => x.cpu.PC === 0x02c8,
+            cycles: 120e6
+        });
+        assert.equal(b.cpu.PC, 0x02c8, 'the ship was hit');
+        assert.equal(asteroidsScore(b), score, `$E9 at ${count}`);
+        assert.equal(b.cpu.memory[0xe2], row);
+    }
 });
 
 // ---- Slot machine ------------------------------------------------------

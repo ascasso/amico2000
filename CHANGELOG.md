@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   original's speed to a thousandth; the slot machine showing for showing
   of the displays, for every stop of its reels. Asteroids puts right the
   original's field, which runs into the program's own code and lets no
-  one score more than 48, and keeps its score through HLT and RUN. A
+  one score more than 49, and keeps its score through HLT and RUN. A
   pilot that flies the best path through the field flies it past 100.
   The test of every word the list of words offers found that it offers a
   constant as a row's count where the compiler refuses it; noted under
@@ -27,8 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/manual-extraction/listings/` and run on the emulated board.
   Three readings of the scan, on three models, agree byte for byte.
   Asteroidi has a fault: its field runs into its own code, and no
-  player can score more than 48, which a pilot flying the best path
-  there is shows in `tests/manual-games.test.js`. Slot machine has none;
+  player can score more than 49, or 48 on a board just switched on,
+  which a search over every key at every read shows in
+  `tests/manual-games.test.js`. Slot machine has none;
   its payouts, 15, 7, 5, 4 and 2 tokens, are checked for all 64 stops of
   the reels, and the page's table of them leaves out three. Asked for by
   the owner, for the Amico page.

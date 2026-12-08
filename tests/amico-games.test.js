@@ -795,7 +795,7 @@ test('Asteroids keeps the original\'s time, to a thousandth', () => {
 });
 
 test('Asteroids flies as the original until the original runs into its own code, and the field then comes round', () => {
-    // The best path through the original, which is hit at 48, flown by both:
+    // plan()'s path through the original, which is hit at 48, flown by both:
     // the two agree for the 43 rows of the field the original reads, the
     // Amico version flies on through its field again, and goes past 48.
     const original = boardWith('asteroidi-0200.hex');
