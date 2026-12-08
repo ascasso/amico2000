@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A test holds everything Amico's compiler can say when it refuses a program
+  to a corpus of mistakes. `tests/helpers/amico-mistakes.js` has 131 small
+  programs, each with the exact words it is refused with, and two that
+  compile with a warning. `tests/compiler-messages.test.js` reads the
+  compiler's own text, numbers each of the 74 places in it that refuse a
+  program, and fails if a place is not reached, if a wording a place can
+  give is not given, or if a part that comes from the program, a name or a
+  number, is the same in every entry. It is the ground for the Italian the
+  messages are to have on the page where Amico is to be written: a refusal
+  that nothing provokes is one whose Italian nobody would ever see. One
+  place is left out by name, the back end's check on the compiler itself,
+  which no program reaches.
 - Amico's compiler gives its listing a second time, as `rows`: one record
   for each line of the text listing, saying what kind of line it is (the
   origin, a variable, a label, a comment, an instruction, bytes of data),

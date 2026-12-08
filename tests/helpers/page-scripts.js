@@ -22,6 +22,11 @@ const ROOT = path.join(__dirname, '..', '..');
  * Loads `files`, paths from the repository's root, in the order given, as
  * the <script> tags of one page would.
  *
+ * A file may instead be given as `{ file, text }`: the text is run in its
+ * place, under the file's name. tests/compiler-messages.test.js runs a copy
+ * of the compiler that it has marked, and has to load it as the page loads
+ * the files themselves.
+ *
  * Returns `evaluate(expression)`, which reads a value out of the page's
  * global scope, and `names()`, the properties of its global object. A
  * top-level `const` is in the scope without being such a property, as on a
@@ -30,8 +35,10 @@ const ROOT = path.join(__dirname, '..', '..');
 function loadAsPage(files, globals = {}) {
     const context = vm.createContext({ ...globals });
     const evaluate = (expression) => vm.runInContext(expression, context);
-    for (const file of files) {
-        new vm.Script(fs.readFileSync(path.join(ROOT, file), 'utf8'), { filename: file }).runInContext(context);
+    for (const script of files) {
+        const { file, text } = typeof script === 'string'
+            ? { file: script, text: fs.readFileSync(path.join(ROOT, script), 'utf8') } : script;
+        new vm.Script(text, { filename: file }).runInContext(context);
     }
     // An array made in the page's scope is not one of the caller's, and
     // would compare unequal to one that lists the same names.
