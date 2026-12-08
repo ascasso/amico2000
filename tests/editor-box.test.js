@@ -23,7 +23,8 @@ const { AmicoExamples } = require('../editor/examples');
 const { compile, lexicon } = require('../compiler/compile');
 const { loadAsPage, ROOT } = require('./helpers/page-scripts');
 
-const { colouredLines, runsOf, PLAIN, lineMap, compilerLineAt, boxLineAt, compilerLineStart, marksFor, fitVerdict, say, GLYPH, END } = AmicoBox;
+const { colouredLines, runsOf, PLAIN, lineMap, compilerLineAt, boxLineAt, compilerLineStart, marksFor, fitVerdict, say,
+    keyEdit, completionAt, placeList, GLYPH, END } = AmicoBox;
 
 const KINDS = ['comment', 'text', 'word', 'builtin', 'number', 'name', 'mark', 'other'];
 
@@ -60,7 +61,8 @@ test('the script gives a page one name, and the same answers as the module', () 
     assert.deepEqual(page.names(), before);
     const on = (expression) => JSON.parse(page.evaluate('JSON.stringify(' + expression + ')'));
     assert.deepEqual(on('Object.keys(AmicoBox)'),
-        ['attach', 'colouredLines', 'runsOf', 'PLAIN', 'lineMap', 'compilerLineAt', 'boxLineAt', 'compilerLineStart', 'marksFor', 'fitVerdict', 'say', 'GLYPH', 'END']);
+        ['attach', 'colouredLines', 'runsOf', 'PLAIN', 'lineMap', 'compilerLineAt', 'boxLineAt', 'compilerLineStart', 'marksFor', 'fitVerdict', 'say',
+            'keyEdit', 'completionAt', 'placeList', 'GLYPH', 'END']);
     for (const { source } of AmicoExamples) {
         const quoted = JSON.stringify(source);
         assert.deepEqual(on(`AmicoBox.colouredLines(${quoted})`), colouredLines(source));
@@ -347,6 +349,106 @@ test('the box\'s own words are in English and in Italian, as the site writes the
     assert.match(AmicoProgram.worded({ kind: 'warning', line: 1, text: 'Line 1: x is assigned and never read' }, 'it'), /^Avvertenza\./);
 });
 
+test('the note on leaving the box says the same in both languages, the Italian with the manual\'s "noi"', () => {
+    const en = say('note', {}, 'en');
+    const it = say('note', {}, 'it');
+    assert.match(en, /^Tab indents\. Press Escape, then Tab, to leave the editor\./);
+    assert.match(it, /^Tab fa rientrare la riga\. Per uscire dalla casella di testo premiamo Esc e poi Tab\./);
+    // Both name the keys, and both the list of words.
+    for (const note of [en, it]) {
+        assert.match(note, /\bTab\b/);
+        assert.match(note, /\bEsc/);
+        assert.match(note, /\bCtrl\+Spa/);
+    }
+    // Never "tu", "voi" or "Lei": no imperative of the second person.
+    assert.doesNotMatch(it, /\b(premi|premete|prema|usa|usate|usi|vedi|vedete|veda)\b/i);
+    assert.match(it, /premiamo/);
+    // An apostrophe in the Italian is the typographic one.
+    assert.doesNotMatch(it, /'/);
+    assert.notEqual(say('list', {}, 'en'), say('list', {}, 'it'));
+});
+
+// ---------------------------------------------------------------------------
+// Keys and the list of words
+
+test('Enter, Tab, Shift+Tab and Backspace are language.js\'s, and no other key is', () => {
+    const states = [['loop', 4, 4], ['loop\n    x = 1', 15, 15], ['    ', 4, 4], ['a\nb\nc', 0, 5], ['    if x\n        y = 1', 4, 4], ['x = 1', 0, 0]];
+    for (const [text, start, end] of states) {
+        assert.deepEqual(keyEdit('Enter', text, start, end), AmicoLanguage.enter(text, start, end));
+        assert.deepEqual(keyEdit('Tab', text, start, end), AmicoLanguage.tab(text, start, end, false));
+        assert.deepEqual(keyEdit('Tab', text, start, end, true), AmicoLanguage.tab(text, start, end, true));
+        assert.deepEqual(keyEdit('Backspace', text, start, end), AmicoLanguage.backspace(text, start, end));
+        for (const key of ['Delete', 'a', ' ', 'ArrowLeft', 'Escape']) assert.equal(keyEdit(key, text, start, end), null, key);
+    }
+    // Enter always edits; Shift+Tab with nothing to take is the browser's.
+    assert.deepEqual(keyEdit('Enter', 'loop', 4, 4), { from: 4, to: 4, insert: '\n    ', start: 9, end: 9 });
+    assert.equal(keyEdit('Tab', 'x = 1', 0, 0, true), null);
+    assert.equal(keyEdit('Backspace', 'x = 1', 3, 3), null);
+});
+
+test('the list of words is for the word before the caret, on the compiler\'s line', () => {
+    const text = 'byte n\nloop\n    dis';
+    const found = completionAt(text, text.length, 'en');
+    assert.equal(found.from, text.indexOf('dis'));
+    assert.equal(found.to, text.length);
+    assert.ok(found.options.length > 1);
+    for (const option of found.options) assert.ok(option.insert.startsWith('dis'), option.insert);
+    assert.ok(found.options.some((option) => option.insert === 'display.data'));
+    // After a dot, the names under display.
+    const dotted = 'loop\n    display.';
+    const after = completionAt(dotted, dotted.length, 'en');
+    assert.equal(after.from, dotted.indexOf('display.'));
+    assert.ok(after.options.every((option) => option.insert.startsWith('display.')));
+    // In Italian, the hints are.
+    const italian = completionAt(text, text.length, 'it');
+    assert.deepEqual(italian.options.map((option) => option.insert), found.options.map((option) => option.insert));
+    assert.notDeepEqual(italian.options.map((option) => option.hint), found.options.map((option) => option.hint));
+    // A U+2028 ends the compiler's line, though not the textarea's: the
+    // word's line is the compiler's.
+    const separated = 'loop\n    x = 1\u2028    dis';
+    assert.equal(completionAt(separated, separated.length, 'en').from, separated.length - 3);
+    // Nothing in a comment, nothing for no word unless asked, and the
+    // caret is held to the text.
+    assert.equal(completionAt('# dis', 5, 'en'), null);
+    assert.equal(completionAt('loop\n    ', 9, 'en'), null);
+    assert.ok(completionAt('loop\n    ', 9, 'en', true).options.length > 3);
+    assert.equal(completionAt(text, 999, 'en').to, text.length);
+    // The caret inside a line: the word is what is before it, and what is
+    // taken replaces that and no more.
+    const middle = 'loop\n    dis = 1';
+    const inside = completionAt(middle, middle.indexOf(' = '), 'en');
+    assert.deepEqual([inside.from, inside.to], [middle.indexOf('dis'), middle.indexOf(' = ')]);
+});
+
+test('the list goes under the caret, or over it when it has more room there, and inside what is seen', () => {
+    const seen = { left: 0, top: 0, right: 1000, bottom: 800 };
+    const caret = { left: 300, top: 100, bottom: 122 };
+    // Room enough under the caret.
+    let at = placeList(caret, { width: 400, height: 300 }, seen);
+    assert.deepEqual(at, { left: 300, top: 124, maxHeight: 674, above: false });
+    // Near the bottom, over it, and as tall as it is.
+    at = placeList({ left: 300, top: 700, bottom: 722 }, { width: 400, height: 300 }, seen);
+    assert.equal(at.above, true);
+    assert.equal(at.top + 300, 698);
+    // Taller than either room: on the larger side, as tall as that room, to scroll.
+    at = placeList({ left: 300, top: 500, bottom: 522 }, { width: 400, height: 2000 }, seen);
+    assert.equal(at.above, true);
+    assert.equal(at.maxHeight, 496);
+    assert.equal(at.top, 2);
+    at = placeList({ left: 300, top: 200, bottom: 222 }, { width: 400, height: 2000 }, seen);
+    assert.equal(at.above, false);
+    assert.equal(at.maxHeight, 574);
+    // Near the right edge, moved left to stay in sight, its edge showing;
+    // never past the left.
+    assert.equal(placeList({ left: 900, top: 100, bottom: 122 }, { width: 400, height: 100 }, seen).left, 596);
+    assert.equal(placeList({ left: 900, top: 100, bottom: 122 }, { width: 1400, height: 100 }, seen).left, 4);
+    assert.equal(placeList({ left: 0, top: 100, bottom: 122 }, { width: 400, height: 100 }, seen).left, 4);
+    // What is seen of a page zoomed in, by its own edges.
+    const zoomed = { left: 200, top: 300, right: 590, bottom: 900 };
+    at = placeList({ left: 500, top: 850, bottom: 872 }, { width: 300, height: 200 }, zoomed);
+    assert.deepEqual([at.left, at.above, at.top + 200], [286, true, 848]);
+});
+
 // ---------------------------------------------------------------------------
 // The CSS
 
@@ -517,6 +619,38 @@ test('a piece has the same colour drawn by a highlight as drawn in a span of its
     }
     assert.deepEqual([...named].sort(), KINDS.filter((kind) => kind !== PLAIN).sort());
     assert.match(highlights.find((rule) => rule.selectors[0].endsWith('(amico-box-other)')).declarations.get('text-decoration'), /underline wavy/);
+});
+
+test('the list of words can be read, the chosen word told apart, and the note is not seen', () => {
+    const rules = rulesOf(boxCss());
+    const list = rules.find((rule) => !rule.media && rule.selectors.includes('.amico-box .amico-box-list')).declarations;
+    assert.equal(list.get('position'), 'fixed');
+    assert.equal(list.get('overflow-y'), 'auto');
+    assert.ok(!list.has('height') && !list.has('max-height'), 'no cap: the script gives it the room it has');
+    const ground = list.get('background-color');
+    const ink = list.get('color');
+    const hint = valueOf(rules, '.amico-box .amico-box-hint', 'color');
+    const hover = valueOf(rules, '.amico-box .amico-box-option:hover', 'background-color');
+    const active = valueOf(rules, '.amico-box .amico-box-option.amico-box-active', 'background-color');
+    const activeInk = valueOf(rules, '.amico-box .amico-box-option.amico-box-active', 'color');
+    const activeHint = valueOf(rules, '.amico-box .amico-box-option.amico-box-active .amico-box-hint', 'color');
+    for (const [what, fore, back] of [['a word', ink, ground], ['a hint', hint, ground], ['a word under the pointer', ink, hover],
+        ['a hint under the pointer', hint, hover], ['the chosen word', activeInk, active], ['the chosen hint', activeHint, active]]) {
+        assert.ok(contrast(fore, back) >= 4.5, `${what}: ${contrast(fore, back).toFixed(2)}`);
+    }
+    // The chosen word is not told by its colour alone: its ground is far
+    // lighter or darker than the others'.
+    assert.ok(contrast(active, ground) >= 3);
+    assert.equal(valueOf(rules, '.amico-box .amico-box-list[hidden]', 'display'), 'none');
+    // The note: one pixel, clipped away, read out all the same.
+    const note = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-note')).declarations;
+    assert.equal(note.get('position'), 'absolute');
+    assert.equal(note.get('width'), '1px');
+    assert.equal(note.get('clip-path'), 'inset(50%)');
+    assert.ok(!note.has('display') && !note.has('visibility'), 'not display: none, which a screen reader would not read');
+    // On a touch screen, a word is a finger's height.
+    const touch = rules.find((rule) => rule.media === '@media (pointer: coarse)' && rule.selectors.includes('.amico-box .amico-box-option'));
+    assert.ok(touch && parseFloat(touch.declarations.get('padding')) >= 10);
 });
 
 test('an error and a warning are told apart by their shape, and each shape stands out from the paper', () => {

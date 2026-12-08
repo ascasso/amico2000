@@ -1414,13 +1414,18 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
   copied. `tests/editor-language.test.js` compiles every word it offers.
-  The coloured box takes its colours from it; the plain box does not use
-  it.
+  The coloured box takes its colours, its list of words and its margins
+  from it; the plain box does not use it.
 - `box.js`: the coloured box, `AmicoBox`. The `<textarea>` does all the
   editing, its own text transparent, and a `<pre>` laid exactly over it
   draws the same text in colour, coloured by the CSS Custom Highlight
   API where the browser has it and by a `<span>` to a piece where not;
-  beside it, the line numbers and a mark for each line with a problem.
+  beside it, the line numbers and a mark for each line with a problem;
+  and the list of words that may finish the one being typed, opened by
+  typing or by Ctrl+Space. Enter, Tab, Shift+Tab and Backspace keep the
+  margins, each one step of the browser's undo; Tab indents, so Escape
+  then Tab is the way out of the box by the keyboard, which a note read
+  out with the box says.
   `attach()` measures whether the two draw every character in the same
   place and, where they do not, gives back the plain `<textarea>`, also
   later if the page restyles it. Its styles are the block between

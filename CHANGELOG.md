@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The text box where Amico is written offers the words that can finish
+  the one being typed, each with a line on what it is, in the page's
+  language: as a word or a dot is typed, or on Ctrl+Space. Up and Down
+  choose, Enter, Tab or a tap take, Escape closes. Enter keeps the
+  margin of the line, one level more after a line that opens a block;
+  Tab and Shift+Tab move lines in and out; Backspace in a margin takes a
+  whole level. Each is one step of undo. Since Tab indents, Escape then
+  Tab leaves the box, and a note read out with it says so. Step 13 of
+  the page, by the same subagent.
 - The program on the page where Amico is written is in colour, its lines
   are numbered, the caret's line is lit, and each line the compiler has
   something to say about has a mark beside it: a disc for a mistake, a

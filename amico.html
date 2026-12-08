@@ -365,12 +365,84 @@
         .amico-box .amico-box-problem.amico-box-quiet .amico-box-tip {
             display: none;
         }
+        /* How to leave the box: read out with it, not seen. */
+        .amico-box .amico-box-note {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+        /* The words that may finish the one being typed, placed by the script
+           under the caret or over it, inside what is seen of the page. It is
+           as tall as its words, or as the room it has, and then scrolls. */
+        .amico-box .amico-box-list {
+            position: fixed;
+            z-index: 10;
+            box-sizing: border-box;
+            min-width: 14rem;
+            max-width: min(30rem, calc(100vw - 8px));
+            margin: 0;
+            padding: 2px 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            list-style: none;
+            border: 1px solid #2e2822;
+            background-color: #fbf7ef;
+            color: #2e2822;
+            box-shadow: 0 2px 6px rgba(46, 40, 34, 0.25);
+            font: 14px/1.35 system-ui, sans-serif;
+            text-align: left;
+        }
+        .amico-box .amico-box-list[hidden] {
+            display: none;
+        }
+        .amico-box .amico-box-option {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1.5em;
+            margin: 0;
+            padding: 3px 10px;
+            cursor: pointer;
+        }
+        .amico-box .amico-box-option:hover {
+            background-color: #e5dac4;
+        }
+        /* The word whole, and what it is beside it, wrapped where it is long. */
+        .amico-box .amico-box-label {
+            flex: none;
+            font: 15px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            white-space: pre;
+        }
+        .amico-box .amico-box-hint {
+            flex: 1 1 auto;
+            min-width: 0;
+            color: #5f5546;
+            font-size: 13px;
+        }
+        .amico-box .amico-box-option.amico-box-active {
+            background-color: #22522c;
+            color: #fbf7ef;
+        }
+        .amico-box .amico-box-option.amico-box-active .amico-box-hint {
+            color: #dfe8d9;
+        }
         /* Below 16 pixels, iOS enlarges the page when a text box takes the focus. */
         @media (pointer: coarse) {
             .amico-box .amico-box-layer,
             .amico-box .amico-box-numbers {
                 font-size: 16px;
                 line-height: 24px;
+            }
+            /* A word to be taken by a finger. */
+            .amico-box .amico-box-option {
+                padding: 10px 12px;
             }
         }
         /* box:end */

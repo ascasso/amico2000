@@ -209,9 +209,20 @@ const AmicoBox = (() => {
     // adds of its own, for a screen reader, in the page's two languages.
     // The Italian is the words program.js gives the page: "Avvertenza" for a
     // warning, and "riga" for a line, as the hints of language.js have it.
+    //
+    // The note is read out with the text box, since Tab does not leave it as
+    // it leaves another; it is not seen. Its Italian is the manual's "noi",
+    // and "casella di testo" for the box, which "editor" would have been in
+    // English.
     const WORDS = Object.freeze({
         'mark.error': { en: 'Error, line {line}', it: 'Errore, riga {line}' },
-        'mark.warning': { en: 'Warning, line {line}', it: 'Avvertenza, riga {line}' }
+        'mark.warning': { en: 'Warning, line {line}', it: 'Avvertenza, riga {line}' },
+        note: {
+            en: 'Tab indents. Press Escape, then Tab, to leave the editor. Ctrl+Space lists the words that can go here.',
+            it: 'Tab fa rientrare la riga. Per uscire dalla casella di testo premiamo Esc e poi Tab. '
+                + 'Con Ctrl+Spazio vediamo le parole che possono andare a questo punto.'
+        },
+        list: { en: 'Words that can go here', it: 'Parole che possono andare qui' }
     });
 
     /** One of the box's own sentences, in a language, with its values. */
@@ -220,6 +231,64 @@ const AmicoBox = (() => {
         if (!entry) throw new Error(`The Amico box has no sentence named ${key}`);
         return entry[lang === 'it' ? 'it' : 'en'].replace(/\{(\w+)\}/g,
             (whole, name) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : whole));
+    }
+
+    // ---- Keys and the list of words, as data ----------------------------------
+
+    /**
+     * What a key does to the text, by language.js: an edit, or null for
+     * the browser's own. Enter, Tab and Shift+Tab, and Backspace.
+     *
+     * @returns {null|{from: number, to: number, insert: string, start: number, end: number}}
+     */
+    function keyEdit(key, text, start, end, shift = false) {
+        const value = text$(text);
+        if (key === 'Enter') return language.enter(value, start, end);
+        if (key === 'Tab') return language.tab(value, start, end, Boolean(shift));
+        if (key === 'Backspace') return language.backspace(value, start, end);
+        return null;
+    }
+
+    /**
+     * The words that may finish the one before the caret, and the stretch
+     * of the text one of them replaces: from the word's start to the caret.
+     * The line is the compiler's, as language.complete() reads it.
+     *
+     * @returns {null|{from: number, to: number, options: {label: string, insert: string, kind: string, hint: string}[]}}
+     */
+    function completionAt(text, caret, lang = 'en', forced = false) {
+        const value = text$(text);
+        const at = Math.min(Math.max(Number.isFinite(caret) ? Math.trunc(caret) : 0, 0), value.length);
+        const start = compilerLineStart(value, compilerLineAt(value, at));
+        const found = language.complete(value.slice(start, at), value, lang === 'it' ? 'it' : 'en', Boolean(forced));
+        return found ? { from: start + found.from, to: at, options: found.options } : null;
+    }
+
+    /**
+     * Where the list of words goes: under the caret, or over it when there
+     * is more room there and too little under it, and inside what is seen
+     * of the page. Its height is at most the room it has, and it scrolls;
+     * there is no cap on how many words it holds.
+     *
+     * @param {{left: number, top: number, bottom: number}} caret - the caret's box
+     * @param {{width: number, height: number}} size - the list's own size
+     * @param {{left: number, top: number, right: number, bottom: number}} seen - what is seen of the page
+     * @returns {{left: number, top: number, maxHeight: number, above: boolean}}
+     */
+    function placeList(caret, size, seen) {
+        // Two pixels from the caret's line and from the top and bottom of
+        // what is seen; four from its sides, so that the list's edge shows.
+        const GAP = 2;
+        const SIDE = 4;
+        const under = seen.bottom - caret.bottom - 2 * GAP;
+        const over = caret.top - seen.top - 2 * GAP;
+        const below = size.height <= under || under >= over;
+        const room = Math.max(below ? under : over, 0);
+        const height = Math.min(size.height, room);
+        const top = below ? caret.bottom + GAP : caret.top - GAP - height;
+        const width = Math.min(size.width, seen.right - seen.left - 2 * SIDE);
+        const left = Math.max(seen.left + SIDE, Math.min(caret.left, seen.right - SIDE - width));
+        return { left, top, maxHeight: room, above: !below };
     }
 
     // ---- Whether the two layers agree ---------------------------------------
@@ -460,6 +529,14 @@ const AmicoBox = (() => {
         layer.setAttribute('aria-hidden', 'true');
         const marks = make('div', 'amico-box-marks');
         box.id = id;
+        // How to leave the box, read out with it and not seen; and the list
+        // of words that may finish the one being typed, placed by the script.
+        const note = make('span', 'amico-box-note');
+        note.id = `${id}-note`;
+        const list = make('ul', 'amico-box-list');
+        list.id = `${id}-list`;
+        list.setAttribute('role', 'listbox');
+        list.hidden = true;
 
         // The box takes the textarea's place and size, so that the page does
         // not move when it is attached: its margins, its place in a flex or
@@ -483,7 +560,7 @@ const AmicoBox = (() => {
         }
 
         textarea.parentNode.insertBefore(box, textarea);
-        box.append(numbers, scroller, marks);
+        box.append(numbers, scroller, marks, note, list);
         scroller.append(stack);
         stack.append(band, textarea, layer);
         taken.add(textarea);
@@ -507,6 +584,18 @@ const AmicoBox = (() => {
         offerAttribute('autocapitalize', 'off');
         offerAttribute('autocomplete', 'off');
         offerAttribute('autocorrect', 'off');
+        // The textarea stays a textbox, and says that it has a list of words
+        // to offer, where the list is, and whether it is open. The note is
+        // added to whatever description the page gave it.
+        setAttribute('aria-autocomplete', 'list');
+        setAttribute('aria-controls', list.id);
+        setAttribute('aria-expanded', 'false');
+        const described = (textarea.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+        setAttribute('aria-describedby', [...described, note.id].join(' '));
+        const dropAttribute = (name) => {
+            if (!was.attributes.has(name)) was.attributes.set(name, textarea.getAttribute(name));
+            textarea.removeAttribute(name);
+        };
 
         // ---- Fitting the textarea to the layer ----------------------------
         let inset = { x: 0, y: 0 };
@@ -790,11 +879,23 @@ const AmicoBox = (() => {
             });
         }
 
-        function onInput() {
-            draw();
+        // What a change of the text sets going, once for each change.
+        function changed() {
+            if (mode === 'box') draw();
             tell(changeListeners);
             report();
             checkSoon();
+        }
+
+        function onInput(event) {
+            // An edit of the box's own is told once, when it is done: Chrome
+            // gives an input event for each line of what is inserted.
+            if (applying) {
+                heard = true;
+                return;
+            }
+            changed();
+            offerAfter(event);
         }
 
         function onSelection() {
@@ -811,7 +912,322 @@ const AmicoBox = (() => {
             }
         }
 
+        // ---- Keys ------------------------------------------------------------
+        //
+        // An edit of the box's own, by a key or by a word taken from the
+        // list, is one replacement made as typing is: the stretch selected,
+        // then the browser's insertText over it. So it is one step of the
+        // browser's undo, and the page hears input events as for any typing:
+        // Chrome gives one for each line of what is inserted, and the box's
+        // own listeners are told of the change once. Where the browser will
+        // not insert, the text is replaced by hand, which undo does not know.
+        let applying = false;
+        let heard = false;
+        function applyEdit(edit) {
+            const before = textarea.value;
+            const wanted = language.apply(before, edit);
+            applying = true;
+            heard = false;
+            try {
+                if (edit.from !== edit.to || edit.insert !== '') {
+                    textarea.setSelectionRange(edit.from, edit.to);
+                    let done = false;
+                    try {
+                        // An empty insertText deletes the selection in
+                        // Chrome; delete is the command that says so.
+                        done = edit.insert === ''
+                            ? doc.execCommand('delete', false)
+                            : doc.execCommand('insertText', false, edit.insert);
+                    } catch (error) {
+                        done = false;
+                    }
+                    if (!done || textarea.value !== wanted) {
+                        if (textarea.value !== before) textarea.value = before;
+                        textarea.setRangeText(edit.insert, edit.from, edit.to, 'end');
+                        const init = { bubbles: true, inputType: edit.insert ? 'insertText' : 'deleteContentBackward', data: edit.insert || null };
+                        textarea.dispatchEvent(typeof view.InputEvent === 'function' ? new view.InputEvent('input', init) : new view.Event('input', init));
+                    }
+                }
+                textarea.setSelectionRange(edit.start, edit.end);
+            } finally {
+                applying = false;
+            }
+            if (heard || textarea.value !== before) changed();
+            caretMoved();
+        }
+
+        // After Escape, Tab leaves the box as it leaves any other: the one
+        // way out by the keyboard, since Tab is otherwise the box's own.
+        let leaving = false;
+        const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn', 'OS']);
+        const plainKey = (event) => !event.altKey && !event.ctrlKey && !event.metaKey;
+
+        function onKeyDown(event) {
+            // Nothing while an input method is composing: its keys are its own.
+            if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+            if (offer && onListKey(event)) return;
+            const key = event.key;
+            if (key === 'Escape' && plainKey(event)) {
+                leaving = true;
+                return;
+            }
+            if (key === 'Tab' && plainKey(event) && leaving) {
+                leaving = false;
+                return;
+            }
+            if (!MODIFIERS.has(key)) leaving = false;
+            if ((key === ' ' || event.code === 'Space') && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+                event.preventDefault();
+                offerNow(true);
+                return;
+            }
+            if (!plainKey(event)) return;
+            // Shift+Enter is the browser's: a line end and nothing more.
+            if (key === 'Enter' && event.shiftKey) return;
+            if (key === 'Backspace' && event.shiftKey) return;
+            editByKey(event, key);
+        }
+
+        function editByKey(event, key) {
+            if (key !== 'Enter' && key !== 'Tab' && key !== 'Backspace') return;
+            const edit = keyEdit(key, textarea.value, textarea.selectionStart, textarea.selectionEnd, event.shiftKey);
+            if (!edit) return;
+            event.preventDefault();
+            closeList();
+            applyEdit(edit);
+        }
+
+        // With the colours taken down, Enter and Backspace still keep the
+        // margins; Tab is the browser's again, since the note that says how
+        // to leave went with the box.
+        function onPlainKeyDown(event) {
+            if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || !plainKey(event) || event.shiftKey) return;
+            if (event.key === 'Enter' || event.key === 'Backspace') editByKey(event, event.key);
+        }
+
+        // ---- The list of words ------------------------------------------------
+        //
+        // It opens as a word or a dot is typed, or on Ctrl+Space, and narrows
+        // as the word grows. Up and Down choose, Enter or Tab or a click take,
+        // Escape closes it and nothing else. Moving the caret, or leaving the
+        // box, closes it too.
+        let offer = null;
+        let placing = 0;
+
+        function offerAfter(event) {
+            if (applying) {
+                closeList();
+                return;
+            }
+            const typed = event && event.inputType === 'insertText' && typeof event.data === 'string' && /[A-Za-z0-9_$.]$/.test(event.data);
+            if (typed || offer) offerNow(offer ? offer.forced : false);
+            else closeList();
+        }
+
+        function offerNow(forced) {
+            const caret = textarea.selectionEnd;
+            if (textarea.selectionStart !== caret) {
+                closeList();
+                return;
+            }
+            const found = completionAt(textarea.value, caret, lang, forced);
+            if (!found) {
+                closeList();
+                return;
+            }
+            const kept = offer && offer.options[offer.active] ? offer.options[offer.active].insert : null;
+            const again = kept === null ? -1 : found.options.findIndex((option) => option.insert === kept);
+            offer = { ...found, forced, active: again >= 0 ? again : 0 };
+            showList();
+        }
+
+        function showList() {
+            const fragment = doc.createDocumentFragment();
+            offer.options.forEach((option, k) => {
+                const item = make('li', 'amico-box-option');
+                item.id = `${list.id}-${k + 1}`;
+                item.setAttribute('role', 'option');
+                item.setAttribute('aria-selected', String(k === offer.active));
+                if (k === offer.active) item.classList.add('amico-box-active');
+                const label = make('span', 'amico-box-label');
+                label.textContent = option.label;
+                const hint = make('span', 'amico-box-hint');
+                hint.textContent = option.hint;
+                item.append(label, hint);
+                item.addEventListener('click', () => take(k));
+                fragment.append(item);
+            });
+            list.replaceChildren(fragment);
+            list.hidden = false;
+            setAttribute('aria-expanded', 'true');
+            setAttribute('aria-activedescendant', `${list.id}-${offer.active + 1}`);
+            placeNow();
+            keepInView();
+        }
+
+        function closeList() {
+            if (placing) view.cancelAnimationFrame(placing);
+            placing = 0;
+            if (!offer && list.hidden) return;
+            offer = null;
+            list.hidden = true;
+            list.replaceChildren();
+            if (mode === 'box') {
+                setAttribute('aria-expanded', 'false');
+                dropAttribute('aria-activedescendant');
+            }
+        }
+
+        function choose(k) {
+            const count = offer.options.length;
+            const before = list.children[offer.active];
+            offer.active = (k + count) % count;
+            const now = list.children[offer.active];
+            if (before) {
+                before.classList.remove('amico-box-active');
+                before.setAttribute('aria-selected', 'false');
+            }
+            now.classList.add('amico-box-active');
+            now.setAttribute('aria-selected', 'true');
+            setAttribute('aria-activedescendant', now.id);
+            keepInView();
+        }
+
+        // The chosen word in sight inside the list, without scrolling the page.
+        function keepInView() {
+            const item = list.children[offer.active];
+            if (!item) return;
+            if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+            else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) {
+                list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
+            }
+        }
+
+        function take(k) {
+            if (!offer || !offer.options[k]) return;
+            const { from, to } = offer;
+            const insert = offer.options[k].insert;
+            closeList();
+            if (doc.activeElement !== textarea) textarea.focus({ preventScroll: true });
+            applyEdit({ from, to, insert, start: from + insert.length, end: from + insert.length });
+        }
+
+        // A key while the list is open: true when the list took it.
+        function onListKey(event) {
+            if (!plainKey(event)) return false;
+            const key = event.key;
+            if (key === 'ArrowDown' || key === 'ArrowUp') {
+                if (event.shiftKey) return false;
+                event.preventDefault();
+                choose(offer.active + (key === 'ArrowDown' ? 1 : -1));
+                return true;
+            }
+            if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) {
+                event.preventDefault();
+                take(offer.active);
+                return true;
+            }
+            if (key === 'Escape') {
+                // The list's alone: not the page's, which may close a dialog
+                // on it, and not the first half of leaving the box.
+                event.preventDefault();
+                event.stopPropagation();
+                closeList();
+                return true;
+            }
+            return false;
+        }
+
+        // The caret's box on the screen, found in the layer, which draws the
+        // same characters at the same places as the textarea.
+        function caretBox(offset) {
+            const walker = doc.createTreeWalker(layer, view.NodeFilter.SHOW_TEXT);
+            let left = offset;
+            let node = walker.nextNode();
+            while (node && left > node.data.length) {
+                left -= node.data.length;
+                node = walker.nextNode();
+            }
+            if (!node) return null;
+            const range = doc.createRange();
+            range.setStart(node, left);
+            range.collapse(true);
+            const found = range.getBoundingClientRect();
+            if (found && (found.top || found.bottom || found.left)) return found;
+            const rects = range.getClientRects();
+            return rects.length ? rects[0] : null;
+        }
+
+        function placeNow() {
+            if (!offer) return;
+            const seen = view.visualViewport;
+            const area = seen
+                ? { left: seen.offsetLeft, top: seen.offsetTop, right: seen.offsetLeft + seen.width, bottom: seen.offsetTop + seen.height }
+                : { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+            const caret = caretBox(offer.to) || textarea.getBoundingClientRect();
+            // A list for a caret out of sight would hang in the air.
+            if (caret.bottom < area.top || caret.top > area.bottom || caret.left > area.right || caret.right < area.left) {
+                closeList();
+                return;
+            }
+            list.style.maxHeight = 'none';
+            // No wider than what is seen, which on a page zoomed in is less
+            // than the window the style sheet knows of.
+            const room = px(Math.max(area.right - area.left - 8, 0));
+            list.style.maxWidth = `min(30rem, ${room})`;
+            list.style.minWidth = `min(14rem, ${room})`;
+            list.style.left = '0px';
+            list.style.top = '0px';
+            list.style.visibility = 'hidden';
+            const size = { width: list.offsetWidth, height: list.offsetHeight };
+            const at = placeList({ left: caret.left, top: caret.top, bottom: caret.bottom }, size, area);
+            list.style.left = px(at.left);
+            list.style.top = px(at.top);
+            list.style.maxHeight = px(at.maxHeight);
+            list.style.visibility = '';
+            list.classList.toggle('amico-box-above', at.above);
+        }
+
+        // The page scrolled, or what is seen of it changed: the list follows
+        // the caret, once a frame.
+        function placeSoon() {
+            if (!offer || placing) return;
+            placing = view.requestAnimationFrame(() => {
+                placing = 0;
+                placeNow();
+            });
+        }
+
+        function onListSelection() {
+            if (!offer || doc.activeElement !== textarea) return;
+            if (textarea.selectionStart !== offer.to || textarea.selectionEnd !== offer.to) closeList();
+        }
+
+        function onBlur() {
+            leaving = false;
+            closeList();
+        }
+
+        function words() {
+            note.textContent = say('note', {}, lang);
+            list.setAttribute('aria-label', say('list', {}, lang));
+        }
+        words();
+
         function start() {
+            listen(textarea, 'keydown', onKeyDown);
+            listen(textarea, 'blur', onBlur);
+            listen(textarea, 'compositionstart', closeList);
+            listen(doc, 'selectionchange', onListSelection);
+            listen(textarea, 'mousedown', closeList);
+            // A press on the list keeps the focus in the text box.
+            listen(list, 'mousedown', (event) => event.preventDefault());
+            listen(view, 'scroll', placeSoon, true);
+            listen(view, 'resize', placeSoon);
+            if (view.visualViewport) {
+                listen(view.visualViewport, 'resize', placeSoon);
+                listen(view.visualViewport, 'scroll', placeSoon);
+            }
             listen(textarea, 'input', onInput);
             for (const type of ['keyup', 'mouseup', 'focus', 'select', 'selectionchange']) listen(textarea, type, caretMoved);
             listen(doc, 'selectionchange', onSelection);
@@ -861,9 +1277,13 @@ const AmicoBox = (() => {
         function fallBack(reason) {
             if (mode !== 'box') return;
             stop();
+            closeList();
             giveBack(doc.activeElement === textarea, selectionNow());
             mode = 'plain';
-            listen(textarea, 'input', () => { tell(changeListeners); report(); });
+            listen(textarea, 'input', () => {
+                if (applying) heard = true; else changed();
+            });
+            listen(textarea, 'keydown', onPlainKeyDown);
             for (const type of ['keyup', 'mouseup', 'focus', 'select', 'selectionchange']) listen(textarea, type, report);
             listen(doc, 'selectionchange', () => { if (doc.activeElement === textarea) report(); });
             if (view.console) view.console.warn(`Amico box: the coloured layer was taken down, since ${reason}.`);
@@ -897,6 +1317,7 @@ const AmicoBox = (() => {
         const api = {
             getText: () => textarea.value,
             setText(text) {
+                closeList();
                 textarea.value = text$(text);
                 textarea.setSelectionRange(0, 0);
                 textarea.scrollTop = 0;
@@ -926,7 +1347,11 @@ const AmicoBox = (() => {
             goToLine,
             setLanguage(next) {
                 lang = next === 'it' ? 'it' : 'en';
-                if (mode === 'box') mark();
+                if (mode !== 'box') return;
+                words();
+                mark();
+                // An open list is worded again, its hints in the new language.
+                if (offer) offerNow(offer.forced);
             },
             get element() {
                 return mode === 'box' ? box : textarea;
@@ -964,6 +1389,9 @@ const AmicoBox = (() => {
         marksFor,
         fitVerdict,
         say,
+        keyEdit,
+        completionAt,
+        placeList,
         GLYPH,
         END
     };
