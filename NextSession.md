@@ -15,8 +15,8 @@ box, steps 12 and 13, was built on 2026-12-08 and reviewed by Codex and
 Claude Fable, and their findings mended (the log of that day). The same
 day the owner asked for the supplement's lunar lander, Filetto and
 Battaglia navale as examples, and they are on its menu, written again in
-Amico and reviewed; then Asteroidi and Slot machine, on its menu too and
-not yet reviewed by another model. Left: the owner tries it on a phone, and decides on a
+Amico and reviewed; then Asteroidi and Slot machine, on its menu too,
+reviewed by Claude Fable and Claude Opus and mended. Left: the owner tries it on a phone, and decides on a
 pull request.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
