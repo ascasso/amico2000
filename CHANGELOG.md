@@ -522,6 +522,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Amico's compiler can be loaded by a page as well as by Node.
+  `compiler/emit.js` and `compiler/compile.js` are each wrapped so that
+  Node still gets a module, and a page that loads them with two `<script>`
+  tags gets one global from each, `AmicoEmit` and `AmicoCompiler`. No page
+  loads them yet; it is the first step towards the one where Amico is to be
+  written. Nothing a program compiles to has changed: the compiler as it
+  was and as it is gave the same listing, bytes, warnings and refusals for
+  the seven examples, 30,000 generated programs and a spoilt copy of each.
+  `amicoc` and the existing tests are as they were, and a new test,
+  `tests/compiler-browser.test.js`, loads the two files as a page does and
+  holds them to the modules.
 - Amico is to have a page of its own on the site, by the owner's decision
   of 2026-12-07: an editor, the compiler running in the browser, and a way
   to hand the program to the emulator as bytes in memory, for the people

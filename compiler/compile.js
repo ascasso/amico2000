@@ -1,6 +1,12 @@
 'use strict';
 
-const { assemble } = require('./emit');
+// One file for Node and for a page, as emit.js is: a module to Node, and to
+// a page that has loaded emit.js before it the one global AmicoCompiler.
+const AmicoCompiler = (() => {
+
+// Under Node the back end is the module beside this one. On a page it is
+// what emit.js left behind.
+const { assemble } = typeof module !== 'undefined' && module.exports ? require('./emit') : AmicoEmit;
 
 // The hex display scan returns with Port A in input mode. TASTO itself
 // assumes that direction. Both calls can destroy A, X, and Y.
@@ -903,4 +909,9 @@ function compile(source) {
     return result;
 }
 
-module.exports = { compile };
+return { compile };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AmicoCompiler;
+}

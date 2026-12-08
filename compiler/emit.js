@@ -1,5 +1,12 @@
 'use strict';
 
+// One file for Node and for a page. Node reads it as a module, as amicoc.js
+// and the tests do. A page reads it with a <script>, where there is no
+// module, and is left with the one global, AmicoEmit, which compile.js looks
+// for. What is between the two lines of the wrapper stays at the margin, so
+// that the wrapper is all a diff shows of it.
+const AmicoEmit = (() => {
+
 // The back end accepts only the documented NMOS instructions the language uses.
 // Both the binary and the annotated assembly are made from these same records.
 const ORIGIN = 0x0200;
@@ -119,4 +126,9 @@ function assemble(items) {
     return { assembly: listing.join('\n') + '\n', binary: Uint8Array.from(binary), origin: ORIGIN };
 }
 
-module.exports = { assemble };
+return { assemble };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AmicoEmit;
+}
