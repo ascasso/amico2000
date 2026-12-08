@@ -134,7 +134,7 @@ test('the titles are the ones the page shows', () => {
         ['A sliding text', 'Un testo che scorre'],
         ['The game of matches', 'Il gioco dei fiammiferi'],
         ['A clock', 'Un orologio'],
-        ['The four LEDs count', 'I quattro LED contano']
+        ['The four LEDs count in binary', 'I quattro LED contano in binario']
     ]);
 });
 

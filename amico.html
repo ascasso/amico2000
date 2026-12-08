@@ -6,7 +6,7 @@
     <!-- Same policy as index.html; keep the two in step. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title data-it-text="Amico, un piccolo linguaggio per l’AMICO 2000">Amico, a small language for the AMICO 2000</title>
-    <meta name="description" content="Write a program in Amico, a small language made in 2026 for the AMICO 2000, compile it in the browser, and put it in the emulator or on a real board: by hand, or as sound for its cassette interface." data-it-content="Scriviamo un programma in Amico, un piccolo linguaggio fatto nel 2026 per l’AMICO 2000, compiliamolo nel browser e mettiamolo nell’emulatore o in una scheda vera: a mano, o come suono per la sua interfaccia a cassette.">
+    <meta name="description" content="Write a program in Amico, a small language made in 2026 for the AMICO 2000, compile it in the browser, and put it in the emulator or on a real board: by hand, or as sound for its cassette interface." data-it-content="Scriviamo un programma in Amico, un piccolo linguaggio fatto nel 2026 per l’AMICO 2000, compiliamolo nel browser e mettiamolo nell’emulatore o in una scheda vera: a mano, o come suono per la sua interfaccia per il registratore.">
     <link rel="canonical" href="https://ascasso.github.io/amico2000/amico.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="AMICO 2000 Emulator">
@@ -149,14 +149,14 @@
             handful of instructions that could be keyed in by hand, and this page shows which:
             write a program here, and as you write it, it is compiled into the bytes the board runs.</p>
         <p class="intro" data-lang="it" lang="it">Un piccolo linguaggio per l’AMICO 2000. Una riga di
-            Amico diventa poche istruzioni che si potrebbero introdurre a mano, e questa pagina mostra
+            Amico diventa poche istruzioni del 6502, che si potrebbero introdurre a mano, e questa pagina mostra
             quali: scriviamo qui il nostro programma, e mentre lo scriviamo viene tradotto nei byte
             che la scheda esegue.</p>
         <p class="callout" data-lang="en">Amico is new. It was written in 2026, long after the machine,
             and is not ASEL’s: nothing like it came with the board, which was programmed in machine
             code, a byte at a time, on its keys.</p>
         <p class="callout" data-lang="it" lang="it">Amico è nuovo. È stato scritto nel 2026, molto dopo
-            la macchina, e non è dell’ASEL: con la scheda non veniva niente di simile, e la si
+            la macchina, e non è della ASEL: con la scheda non veniva fornito niente di simile, e la si
             programmava in linguaggio macchina, un byte alla volta, dalla tastiera.</p>
     </header>
 
@@ -184,9 +184,9 @@
                 instructions it became, in symbolic language and in machine language, at the address
                 of each. The rows of the line the cursor is on are lit.</p>
             <p data-lang="it" lang="it">Come nella Tavola A del manuale: ogni riga del programma accanto
-                alle istruzioni in cui è stata tradotta, in linguaggio simbolico e in linguaggio
-                macchina, con l’indirizzo di ciascuna. Le righe su cui si trova il cursore sono
-                evidenziate.</p>
+                alle istruzioni del 6502 in cui è stata tradotta, in linguaggio simbolico e in
+                linguaggio macchina, con l’indirizzo di ciascuna. Nella tavola sono evidenziate le
+                istruzioni della riga su cui si trova il cursore.</p>
             <p class="when-refused" data-lang="en">Nothing to show while the program has a mistake.</p>
             <p class="when-refused" data-lang="it" lang="it">Finché nel programma c’è un errore, qui non
                 c’è niente da mostrare.</p>
@@ -216,7 +216,7 @@
             carries the whole program.</p>
         <p data-lang="it" lang="it">L’emulatore si apre in una finestra a parte, o riceve il programma
             in quella già aperta, a partire dall’indirizzo 0200. Il programma non viene avviato: per
-            farlo partire premiamo <kbd>AD</kbd>, <kbd>0200</kbd> e <kbd>RUN</kbd>, come per un
+            farlo partire premiamo <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>, come per un
             programma introdotto a mano. Il collegamento si può copiare e mandare a qualcuno: contiene
             tutto il programma.</p>
         <p class="when-refused" data-lang="en">The program has a mistake, so there is nothing to put in the emulator yet.</p>
@@ -230,10 +230,10 @@
             address. On the board, press <kbd>RES</kbd>, then <kbd>AD</kbd> <kbd>0200</kbd>
             <kbd>DA</kbd>, and key each byte followed by Increment, the key with the up arrow. Then
             <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</p>
-        <p data-lang="it" lang="it">I byte come il manuale stampa un programma, sedici per riga dopo il
-            loro indirizzo. Sulla scheda premiamo <kbd>RES</kbd>, poi <kbd>AD</kbd>, <kbd>0200</kbd> e
-            <kbd>DA</kbd>, e introduciamo ogni byte seguito dal tasto di incremento, quello con la
-            freccia in su. Infine <kbd>AD</kbd>, <kbd>0200</kbd> e <kbd>RUN</kbd>.</p>
+        <p data-lang="it" lang="it">I byte del programma, riportati come nel manuale: sedici per riga,
+            preceduti dal loro indirizzo. Sulla scheda premiamo <kbd>RES</kbd>, poi <kbd>AD</kbd>
+            <kbd>0200</kbd> <kbd>DA</kbd>, e introduciamo ogni byte seguito dal tasto Incremento, quello
+            con la freccia in su. Infine <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</p>
         <pre class="dump" id="dump"></pre>
         <p class="when-refused" data-lang="en">The program has a mistake, so there are no bytes to key in yet.</p>
         <p class="when-refused" data-lang="it" lang="it">Nel programma c’è un errore, e non ci sono
@@ -241,16 +241,16 @@
     </section>
 
     <section id="by-cassette" aria-labelledby="by-cassette-title">
-        <h2 id="by-cassette-title"><span data-lang="en">Into a real board, from a recording</span><span data-lang="it" lang="it">In una scheda vera, dal registratore</span></h2>
+        <h2 id="by-cassette-title"><span data-lang="en">Into a real board, as sound</span><span data-lang="it" lang="it">In una scheda vera, come suono</span></h2>
         <p class="callout untried" data-lang="en"><strong>Untried.</strong> No real board has heard
             these sounds yet. They are made to be what the board’s own SAVE routine would have
             recorded, and in the emulator the board’s own LOAD routine reads them; a real recorder,
             cable and board may still behave otherwise. If you try one, please say how it went in an
             <a href="https://github.com/ascasso/amico2000/issues">issue on GitHub</a>.</p>
         <p class="callout untried" data-lang="it" lang="it"><strong>Mai provato.</strong> Nessuna scheda
-            vera ha ancora ascoltato questi suoni. Sono fatti per essere quello che avrebbe registrato
-            il programma di registrazione della scheda, e nell’emulatore il programma di lettura della
-            scheda li legge; ma un registratore, un cavo e una scheda veri possono comportarsi
+            vera ha ancora ascoltato questi suoni. Sono fatti in modo da riprodurre ciò che la scheda
+            avrebbe mandato al registratore con il suo programma di registrazione, e nell’emulatore il suo
+            programma di lettura li legge; ma un registratore, un cavo e una scheda veri possono comportarsi
             diversamente. Chi ne prova uno ci faccia sapere com’è andata, con una segnalazione
             (<a href="https://github.com/ascasso/amico2000/issues">issue su GitHub</a>).</p>
         <div class="files">
@@ -269,36 +269,39 @@
             <li>Load the program. Press <kbd>RES</kbd>, then <kbd>DA</kbd> <kbd>01</kbd> <kbd>↑</kbd>
                 <kbd>↑</kbd> <kbd>FF</kbd>: the program’s number, 01, in 0000, and FF in 0002, so that it
                 loads at the address it was recorded from. Then <kbd>AD</kbd> <kbd>FC54</kbd>
-                <kbd>RUN</kbd>, and play the program’s sound at once. D4 and D7 light while the leader
-                plays, and after about six seconds D5 and D7, while the program is read.</li>
+                <kbd>RUN</kbd>, and play the program’s sound at once. The displays go dark. D4 and D7
+                light while the leader is read, and after about six seconds D5 and D7, while the
+                program is read.</li>
             <li>At the end the displays show <code>0000 01</code>. FF in place of 01 means it was read
                 badly: try again, perhaps louder. Then <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</li>
         </ol>
         <ol data-lang="it" lang="it">
             <li>Colleghiamo i capicorda <strong>OUT</strong> e <strong>GND</strong> della scheda
-                all’uscita per cuffia o per altoparlante di ciò che suona il file: un computer, un
-                telefono, o un registratore a cassette sul quale il suono è stato registrato. Il manuale
+                all’uscita per cuffia o per altoparlante dell’apparecchio da cui faremo partire il suono:
+                un computer, un telefono, o un registratore a cassette, con il suono registrato sul
+                nastro. Il manuale
                 avverte che un’uscita con una bassa tensione può non andare bene.</li>
             <li>Regoliamo il volume con la coda. Premiamo <kbd>RES</kbd>, poi <kbd>DA</kbd>
                 <kbd>01</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>FF</kbd>, poi <kbd>AD</kbd> <kbd>FC54</kbd>
-                <kbd>RUN</kbd>, e facciamo suonare la coda. Dopo qualche secondo si devono accendere i
+                <kbd>RUN</kbd>, e facciamo partire la coda. Dopo qualche secondo si devono accendere i
                 LED D4 e D7; se ciò non avviene, aumentiamo il volume. Premiamo poi <kbd>RES</kbd>.</li>
             <li>Carichiamo il programma. Premiamo <kbd>RES</kbd>, poi <kbd>DA</kbd> <kbd>01</kbd>
                 <kbd>↑</kbd> <kbd>↑</kbd> <kbd>FF</kbd>: il numero del programma, 01, nella locazione
                 0000, e FF nella 0002, perché venga caricato a partire dall’indirizzo registrato. Poi
-                <kbd>AD</kbd> <kbd>FC54</kbd> <kbd>RUN</kbd>, e facciamo suonare subito il programma.
-                Mentre si sente la coda si accendono D4 e D7; dopo sei secondi circa D5 e D7, segno che
-                si è in fase di lettura del programma.</li>
+                <kbd>AD</kbd> <kbd>FC54</kbd> <kbd>RUN</kbd>, e facciamo partire subito il suono del
+                programma. A questo punto i display si spengono. Dopo qualche secondo si accendono i LED
+                D4 e D7, segno che l’elaboratore sta leggendo la coda; dopo sei secondi circa D5 e D7,
+                segno che sta leggendo il programma.</li>
             <li>Quando la lettura è finita sul display appare <code>0000 01</code>. Se al posto di 01
                 appare FF la lettura è avvenuta male: ripetiamola, magari con il volume più alto. Infine
-                <kbd>AD</kbd>, <kbd>0200</kbd> e <kbd>RUN</kbd>.</li>
+                <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</li>
         </ol>
     </section>
 
     <section id="files" aria-labelledby="files-title">
         <h2 id="files-title"><span data-lang="en">Files</span><span data-lang="it" lang="it">File</span></h2>
         <div class="files">
-            <button type="button" id="save-asm" class="needs-program"><span data-lang="en">Listing (.asm)</span><span data-lang="it" lang="it">Listato (.asm)</span></button>
+            <button type="button" id="save-asm" class="needs-program"><span data-lang="en">Listing (.asm)</span><span data-lang="it" lang="it">Listing (.asm)</span></button>
             <button type="button" id="save-amtape" class="needs-program"><span data-lang="en">Tape image (.amtape)</span><span data-lang="it" lang="it">Immagine del nastro (.amtape)</span></button>
             <button type="button" id="save-bin" class="needs-program"><span data-lang="en">Binary (.bin)</span><span data-lang="it" lang="it">Binario (.bin)</span></button>
         </div>
@@ -307,7 +310,7 @@
             button, which puts the program on its cassette, to be loaded as on the board. A binary
             file loaded with that button goes to address 0000, not 0200: for the emulator, use the
             link above or the tape image.</p>
-        <p data-lang="it" lang="it">Il listato è quello che il compilatore scrive dalla riga di comando
+        <p data-lang="it" lang="it">Il listing è quello che il compilatore scrive dalla riga di comando
             con <code>amicoc --asm</code>. L’immagine del nastro è per il pulsante <em>Carica ROM o
             nastro</em> dell’emulatore, che mette il programma sulla sua cassetta, da caricare come
             sulla scheda. Un file binario caricato con quel pulsante va all’indirizzo 0000, non 0200:
@@ -350,17 +353,17 @@
                 <tr><td><code>byte sum at $04</code></td>
                     <td><span data-lang="en">A name for a memory location.</span><span data-lang="it" lang="it">Un nome per una locazione di memoria.</span></td></tr>
                 <tr><td><code>call $ff7e</code></td>
-                    <td><span data-lang="en">Calls a routine at its address.</span><span data-lang="it" lang="it">Chiama una routine al suo indirizzo.</span></td></tr>
+                    <td><span data-lang="en">Calls the routine that starts at the address given.</span><span data-lang="it" lang="it">Chiama la routine che inizia all’indirizzo dato.</span></td></tr>
                 <tr><td><code>display.high</code> <code>display.low</code> <code>display.data</code></td>
                     <td><span data-lang="en">The three pairs of digits, from the left, shown in hex.</span><span data-lang="it" lang="it">Le tre coppie di display, da sinistra, in esadecimale.</span></td></tr>
                 <tr><td><code>display.scan()</code> <code>display.hold()</code></td>
-                    <td><span data-lang="en">Light them once; keep them lit for ever.</span><span data-lang="it" lang="it">Le accende una volta; le tiene accese per sempre.</span></td></tr>
+                    <td><span data-lang="en">Light the displays once; keep them lit for ever.</span><span data-lang="it" lang="it">Accende i display una volta; li tiene accesi per sempre.</span></td></tr>
                 <tr><td><code>display.segment[0]</code> <code>display.show()</code></td>
                     <td><span data-lang="en">The six digits segment by segment, from the left, and lighting them once.</span><span data-lang="it" lang="it">I sei display segmento per segmento, da sinistra, e la routine che li accende una volta.</span></td></tr>
                 <tr><td><code>keypad.press()</code> <code>keypad.read()</code></td>
                     <td><span data-lang="en">Wait for a key and give its code; the code of the key down now.</span><span data-lang="it" lang="it">Aspetta un tasto e ne dà il codice; il codice del tasto premuto in questo momento.</span></td></tr>
                 <tr><td><code>keypad.ad</code> … <code>keypad.none</code></td>
-                    <td><span data-lang="en">The codes of AD, DA, Increment, RUN and REG, and of no key.</span><span data-lang="it" lang="it">I codici di AD, DA, incremento, RUN e REG, e di nessun tasto.</span></td></tr>
+                    <td><span data-lang="en">The codes of AD, DA, Increment, RUN and REG, and of no key.</span><span data-lang="it" lang="it">I codici di AD, DA, Incremento, RUN e REG, e di nessun tasto.</span></td></tr>
             </tbody>
         </table>
     </section>

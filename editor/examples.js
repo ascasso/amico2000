@@ -174,7 +174,7 @@ const AmicoExamples = Object.freeze([
     }),
     Object.freeze({
         file: "leds.amico",
-        title: Object.freeze({ en: "The four LEDs count", it: "I quattro LED contano" }),
+        title: Object.freeze({ en: "The four LEDs count in binary", it: "I quattro LED contano in binario" }),
         source: [
             "# The four LEDs D4 to D7 count in binary, twice a second.",
             "# They are not the cassette's alone: an LED is lit while Port B bit 7 and its",

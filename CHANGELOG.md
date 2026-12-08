@@ -1159,6 +1159,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The Italian of the page where Amico is written, read against the manual
+  by a review on Claude Fable: "Listing", the manual's word, for the
+  listing; the instructions "del 6502"; the keys as the manual writes them,
+  `AD 0200 RUN`, and the key "Incremento"; the steps for loading by sound
+  say that the displays go dark and what D4 and D7 mean, in both
+  languages; the alerts for a refused link say "contiene", and give a
+  block's ends as "le locazioni da ... a ..."; two of the compiler's
+  messages no longer leave a one-letter name standing alone; "della ASEL",
+  on the page and in the Italian guide. A few English sentences beside
+  them say more exactly what they meant.
 - Four things on the page where Amico is written, found by a review on
   Codex: a problem's button could scroll the text box away from the line
   it went to, when lines before it ended in U+2028 or U+2029, which the

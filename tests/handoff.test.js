@@ -573,6 +573,6 @@ test('the alert\'s words are in both languages, and say how to run the program',
         'Un programma di 11 byte è in memoria, da $0200 a $020A. Non è stato avviato: per farlo partire ' +
         'non ci resta che indicare l’indirizzo nel quale inizia, con AD 0200, e premere RUN.');
     assert.equal(AmicoLang.t('load.linkDamaged', {}, 'it'),
-        'Il collegamento che ha aperto questa pagina dovrebbe portare un programma, ma quello che porta ' +
+        'Il collegamento che ha aperto questa pagina dovrebbe contenere un programma, ma quello che contiene ' +
         'non si può leggere. In memoria non è stato scritto nulla.');
 });

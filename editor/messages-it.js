@@ -170,7 +170,7 @@ const AmicoMessagesIt = (() => {
         ['{term} is a table, and a table is not written to',
             (name) => `Il nome ${name} è di una tabella, e in una tabella non si scrive`],
         ['Only a row of bytes takes an index on the left of =, and {term} is not one',
-            (name) => `A sinistra di = solo una fila di byte prende un indice, e ${name} non lo è`],
+            (name) => `A sinistra di = solo una fila di byte prende un indice, e il nome ${name} non è di una fila di byte`],
 
         // --- A text for the displays ---------------------------------------
         ['Expected const name = table segments "TEXT", the text between two double quotes',
@@ -228,7 +228,7 @@ const AmicoMessagesIt = (() => {
             (name) => `La variabile ${name} è già il contatore del for che contiene questo`],
         ['A for runs from one number or constant to another, and {term} is neither; for an end that varies, count in a loop',
             (written) => 'Un for va da un numero o da una costante a un altro numero o a un’altra costante, ' +
-                `e ${written} non è né l’uno né l’altra; per contare fino a un valore che cambia si usa un loop`],
+                `mentre qui c’è ${written}; per contare fino a un valore che cambia si usa un loop`],
         ['The sums here are in decimal already: this decimal is inside another',
             () => 'Qui le somme sono già in decimale: questo decimal è dentro un altro'],
         ['Expected call and an address, such as call $FF7E',

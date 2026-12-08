@@ -388,7 +388,7 @@ const WORD_HINTS = {
     stop: ['ends the program and goes back to the monitor', 'termina il programma e torna al monitor'],
     const: ['a name for a number, or for a table', 'un nome per un numero, o per una tabella'],
     byte: ['a name for a memory location, or for a row of them', 'un nome per una locazione di memoria, o per una fila di locazioni'],
-    call: ['calls a routine by its address, as in call $FF7E', 'chiama una routine con il suo indirizzo, come in call $FF7E'],
+    call: ['calls a routine by its address, as in call $FF7E', 'chiama la routine che inizia all’indirizzo dato, come in call $FF7E'],
     and: ['joins two comparisons: both must hold', 'unisce due confronti: devono essere veri tutti e due'],
     or: ['joins two comparisons: one is enough', 'unisce due confronti: ne basta uno'],
     in: ['for name in first..last', 'for nome in primo..ultimo'],

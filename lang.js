@@ -133,20 +133,20 @@ const AmicoLang = (() => {
         'load.linkDamaged': {
             en: 'The link that opened this page should carry a program, and what it carries cannot be read. ' +
                 'Nothing was put in memory.',
-            it: 'Il collegamento che ha aperto questa pagina dovrebbe portare un programma, ma quello che porta ' +
-                'non si può leggere. In memoria non è stato scritto nulla.'
+            it: 'Il collegamento che ha aperto questa pagina dovrebbe contenere un programma, ma quello che ' +
+                'contiene non si può leggere. In memoria non è stato scritto nulla.'
         },
         'load.linkOutside': {
             en: 'The link carries {bytes} bytes for ${start}-${end}. A program handed over in this way lies ' +
                 'between $0200 and $03FB, so nothing was put in memory.',
-            it: 'Il collegamento porta {bytes} byte per ${start}-${end}. Un programma consegnato in questo modo ' +
-                'sta fra $0200 e $03FB: in memoria non è stato scritto nulla.'
+            it: 'Il collegamento contiene {bytes} byte per le locazioni da ${start} a ${end}. Un programma che ' +
+                'arriva in questo modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
         },
         'load.linkOutsideOne': {
             en: 'The link carries 1 byte for ${start}. A program handed over in this way lies ' +
                 'between $0200 and $03FB, so nothing was put in memory.',
-            it: 'Il collegamento porta 1 byte per ${start}. Un programma consegnato in questo modo ' +
-                'sta fra $0200 e $03FB: in memoria non è stato scritto nulla.'
+            it: 'Il collegamento contiene 1 byte per la locazione ${start}. Un programma che arriva in questo ' +
+                'modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
         },
         'load.linkError': {
             en: 'The program in the link could not be put in memory: {message}',
