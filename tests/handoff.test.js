@@ -403,6 +403,25 @@ const PROGRAM = [0xA9, 0x42, 0x85, 0x20, 0x4C, 0x22, 0xFE];   // LDA #$42; STA $
 const PROGRAM_LINK = link('0200', PROGRAM);
 const inMemory = (machine, start, count) => Array.from(machine.cpu.memory.subarray(start, start + count));
 
+test('the emulator takes the name of the window the Amico page sends its programs to', () => {
+    const amicoPage = require('node:fs').readFileSync(path.join(ROOT, 'amico.html'), 'utf8');
+    const target = amicoPage.match(/<a id="to-emulator"[^>]*\starget="([^"]+)"/)[1];
+    const { page, setupHandoff } = openPage();
+    setupHandoff();
+    assert.equal(page.globals.window.name, target, 'so that a program comes back to this window');
+    // The home page opens the Amico page with its opener, or the Amico page
+    // could not find this window by its name.
+    const home = require('node:fs').readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const links = [...home.matchAll(/<a href="amico\.html[^"]*"([^>]*)>/g)].map(([, attributes]) => attributes);
+    assert.equal(links.length, 2, 'one link in each language');
+    for (const attributes of links) assert.match(attributes, /\srel="opener"/);
+    // A name the window already had is kept.
+    const named = openPage();
+    named.page.globals.window.name = 'elsewhere';
+    named.setupHandoff();
+    assert.equal(named.page.globals.window.name, 'elsewhere');
+});
+
 test('at startup the program is loaded at once, the fragment cleared, and the alert waits two frames', () => {
     for (const [languages, language] of [[['en-US'], 'en'], [['it-IT', 'it'], 'it']]) {
         const { page, machine, calls, setupHandoff } = openPage({ hash: PROGRAM_LINK, search: '?x=1', languages });

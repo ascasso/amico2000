@@ -1036,6 +1036,9 @@ function handedProgramSummary(program) {
     };
 }
 
+/** The name of the window the Amico page hands its programs to. */
+const HANDOFF_WINDOW = 'amico2000-emulator';
+
 /**
  * Take a program from the page's address: at startup, and whenever one
  * arrives while the page is open. The Amico page opens its links in a named
@@ -1084,6 +1087,13 @@ function setupHandoff() {
         // language the page is in by that time.
         requestAnimationFrame(() => requestAnimationFrame(() => alert(say(AmicoLang.current))));
     };
+
+    // The Amico page sends its programs to the window of this name (the
+    // link #to-emulator in amico.html). Taking the name means that a program
+    // comes back to this emulator, the one the visitor opened that page
+    // from, rather than to a second one. A name some other page gave this
+    // window is left as it is.
+    if (!window.name) window.name = HANDOFF_WINDOW;
 
     window.addEventListener('hashchange', () => take(true));
     take(false);

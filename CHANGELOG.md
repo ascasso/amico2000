@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Links to the page where Amico is written: one under the emulator's
+  buttons, beside the guides' ("Amico, a language of 2026 for this
+  board"), and a paragraph in each guide, after the way to load a program
+  without keying it. The emulator now names its window, and the home page
+  opens the Amico page with its opener, so a program sent from there comes
+  back to the emulator it was opened from, not to a second one.
 - The page where Amico is written, `amico.html`, in English and in
   Italian. A program is written in a text box, plain for now, and
   compiled a moment after each change: the page shows its size beside the
