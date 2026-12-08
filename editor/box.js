@@ -368,7 +368,7 @@ const AmicoBox = (() => {
     // frames after it, measured in headless Chrome on 2026-12-08: about
     // 30 ms with 2,000 coloured pieces on short lines, 100 ms with 16,000
     // and 900 ms with 64,000; on a single line, 60 ms with 2,000 and 850 ms
-    // with 8,000. The examples have 19 to 117. Code gives one or two to a
+    // with 8,000. The examples have 19 to 478. Code gives one or two to a
     // byte, so the 508 bytes that fit give about a thousand; only comments
     // and constants, which take no room, could bring a program that fits
     // past the limit, by the thousand. A text with more than MOST_PIECES,

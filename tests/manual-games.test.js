@@ -7,55 +7,12 @@
 // holds the transcriptions to it, so that a byte changed by mistake, or a
 // finding written wrong, shows.
 //
-// The games written again in Amico, in compiler/examples/, are tested with
-// the compiler's other examples.
+// The games written again in Amico, in compiler/examples/, are played
+// against these in tests/amico-games.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { bootedMachine } = require('./helpers/machine');
-
-const LISTINGS = path.join(__dirname, '..', 'docs', 'manual-extraction', 'listings');
-
-/** The blocks of a listing in the .hex format: `@addr` and rows of bytes. */
-function listing(file) {
-    const blocks = [];
-    for (const line of fs.readFileSync(path.join(LISTINGS, file), 'utf8').split('\n')) {
-        if (line.startsWith('#') || !line.trim()) continue;
-        if (line.startsWith('@')) blocks.push({ at: parseInt(line.slice(1), 16), bytes: [] });
-        else blocks[blocks.length - 1].bytes.push(...line.trim().split(/\s+/).map((b) => parseInt(b, 16)));
-    }
-    return blocks;
-}
-
-/** A board with the listing in memory, as keyed in, and `patch` over it. */
-function boardWith(file, patch = {}) {
-    const m = bootedMachine();
-    for (const { at, bytes } of listing(file)) m.cpu.memory.set(bytes, at);
-    for (const [at, value] of Object.entries(patch)) m.cpu.memory[Number(at)] = value;
-    return m;
-}
-
-const tick = (m, cycles = 60000) => m.cpu.run(cycles);
-function press(m, key, hold = 60000) {
-    m.keyDown(key);
-    tick(m, hold);
-    m.keyUp(key);
-    tick(m);
-}
-/** AD, the address, RUN: the RUN is still down when the program starts. */
-function runFrom(m, address) {
-    tick(m);
-    for (const key of ['ArrowUp', ...address.toLowerCase(), 'Enter']) press(m, key);
-}
-
-/** The six displays as text, read through the monitor's own table of digits. */
-function shown(m) {
-    const digits = new Map([[0, ' ']]);
-    for (let n = 0; n < 16; n++) digits.set(m.cpu.memory[0xffea + n] & 0x7f, n.toString(16).toUpperCase());
-    return m.getDisplay().map((p) => digits.get(p & 0x7f) ?? '?').join('');
-}
+const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
 test('the three listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);

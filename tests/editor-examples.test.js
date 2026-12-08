@@ -95,7 +95,8 @@ test('every title is given in both languages, none twice, in the menu\'s order',
         assert.deepEqual(titles, EXAMPLES.map((example) => example.title[language]));
     }
     assert.deepEqual(AmicoExamples.map((entry) => entry.file),
-        ['sum.amico', 'squares.amico', 'word.amico', 'slide.amico', 'matches.amico', 'clock.amico', 'leds.amico']);
+        ['sum.amico', 'squares.amico', 'word.amico', 'slide.amico', 'matches.amico', 'clock.amico', 'leds.amico',
+            'lander.amico']);
 });
 
 test('the generated file is plain ASCII with no tab, no trailing space and one final newline', () => {
@@ -134,7 +135,8 @@ test('the titles are the ones the page shows', () => {
         ['A sliding text', 'Un testo che scorre'],
         ['The game of matches', 'Il gioco dei fiammiferi'],
         ['A clock', 'Un orologio'],
-        ['The four LEDs count in binary', 'I quattro LED contano in binario']
+        ['The four LEDs count in binary', 'I quattro LED contano in binario'],
+        ['Lunar lander', 'Atterraggio lunare']
     ]);
 });
 

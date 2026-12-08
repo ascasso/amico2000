@@ -1,0 +1,181 @@
+# Lunar lander, after "Atterraggio lunare" in the Sperimentare supplement
+# (Appendice 2, page 108), which is Jim Butterfield's Lunar Lander for the
+# KIM-1. The same numbers, kept where the original keeps them, as decimal
+# digits two to a byte, and worked out in the same order.
+#
+# The four digits on the left are the altitude, the two on the right the
+# speed. Keys 1 to 9 set the engines' power: 5 holds the speed as it is,
+# more slows the fall, less lets it grow, and every step burns fuel by the
+# power. 0 stops the engines for good. C shows the fuel left, after a C;
+# any other letter, AD, DA or the increment key shows the altitude again.
+# Land at a speed of 5 or less: 5AFE, otherwise DEAD. RUN starts another
+# flight.
+#
+# One thing is not as there. After a key for the engines the original
+# reads the next key in decimal mode, where the monitor's key routine takes
+# C for another key and the fuel does not show; here every key is read in
+# binary.
+
+# The flight, from $D5: altitude (3 bytes), speed (3), pull (2), power,
+# fuel (3), what is shown, and whether it is still flying. A speed or a
+# pull going down is below zero, $99 in its first byte: -19.00 is 99 81 00.
+byte flight[14] at $d5
+byte alt_hi at $d5
+byte alt_mid at $d6
+byte alt_lo at $d7
+byte speed_hi at $d8
+byte speed_mid at $d9
+byte pull_hi at $db
+byte pull_lo at $dc
+byte power at $dd
+byte fuel_hi at $de
+byte fuel_mid at $df
+byte fuel_lo at $e0
+byte show at $e1
+byte flying at $e2
+
+# 4501.00 feet up, falling at 19, the engines at 2 for a pull of -0.03,
+# 800 of fuel, the altitude shown, flying.
+const start = table byte = $45, $01, $00, $99, $81, $00, $99, $97, $02, $08, $00, $00, $01, $01
+
+loop
+    for i in 0..13
+        flight[i] = start[i]
+    end
+    loop
+        # The speed gains the pull, and then the altitude the speed: two
+        # sums of three bytes in decimal, each from its lowest byte, the
+        # carry going on from each byte to the next, as in the original.
+        # The top byte of each adds the top byte of the number added, or
+        # $99 if that is below zero.
+        carry = 0
+        for at in 5..0
+            if at == 2
+                carry = 0
+            end
+            if at == 3 or at == 0
+                from = at + 3
+                add = flight[from]
+                if add >= $80
+                    add = $99
+                end
+            else
+                from = at + 2
+                add = flight[from]
+            end
+            was = flight[at]
+            decimal
+                sum = was + add
+            end
+            # A sum that passed 99 has come round to less than it was.
+            out = 0
+            if sum < was
+                out = 1
+            end
+            if carry == 1
+                decimal
+                    sum = sum + 1
+                end
+                if sum == 0
+                    out = 1
+                end
+            end
+            flight[at] = sum
+            carry = out
+        end
+
+        # Below zero: down. The engines stop and the altitude stays at 0.
+        # Climbing past 7999 feet looks the same, as in the original.
+        if alt_hi >= $80
+            flying = 0
+            alt_hi = 0
+            alt_mid = 0
+            alt_lo = 0
+            pull_hi = 0
+            pull_lo = 0
+            power = 0
+        end
+
+        # The fuel loses the power. A take of more than there was comes
+        # round to more than there was, and borrows from the byte above.
+        decimal
+            left = fuel_lo - power
+        end
+        if left > fuel_lo
+            if fuel_mid == 0
+                if fuel_hi == 0
+                    # None left: the engines stop, and the pull is -0.05.
+                    left = 0
+                    power = 0
+                    pull_hi = $99
+                    pull_lo = $95
+                else
+                    fuel_mid = $99
+                    decimal
+                        fuel_hi = fuel_hi - 1
+                    end
+                end
+            else
+                decimal
+                    fuel_mid = fuel_mid - 1
+                end
+            end
+        end
+        fuel_lo = left
+
+        # The fuel after a C, the end of the flight, or the altitude.
+        if show == 0
+            display.high = fuel_hi | $c0
+            display.low = fuel_mid
+        else if flying == 0
+            if speed_hi == $99 and speed_mid >= $95
+                display.high = $5a
+                display.low = $fe
+            else
+                display.high = $de
+                display.low = $ad
+            end
+        else
+            display.high = alt_hi
+            display.low = alt_mid
+        end
+        # The speed without its sign.
+        if speed_hi >= $80
+            decimal
+                display.data = 0 - speed_mid
+            end
+        else
+            display.data = speed_mid
+        end
+
+        # Two showings of the displays to a step, a key read after each.
+        again = 0
+        for showing in 1..2
+            display.scan()
+            key = keypad.read()
+            if key == keypad.run
+                again = 1
+                break
+            end
+            if key < 10
+                # Power, unless the engines have stopped.
+                if power != 0
+                    power = key
+                    decimal
+                        pull_lo = key - 5
+                    end
+                    pull_hi = 0
+                    if key < 5
+                        pull_hi = $99
+                    end
+                end
+            else if key < keypad.run
+                # C is 0, which shows the fuel; any other letter is not.
+                show = key ^ $0c
+            end
+        end
+        if again == 1
+            break
+        end
+    end
+end

@@ -9,7 +9,7 @@
 // word coloured as the language's that the compiler takes for a name, a
 // word offered that the compiler then refuses. So wherever the compiler can
 // be asked, it is asked: the colours of a number and of a name, the fifteen
-// names the language gives, and every word offered in every place the seven
+// names the language gives, and every word offered in every place the
 // examples have.
 
 const test = require('node:test');
@@ -852,8 +852,8 @@ test('Backspace in the margin goes back to the previous multiple of four, and no
     assert.equal(afterKey(backspace, 'a\r\n  |'), 'a\r\n|');
 });
 
-test('the seven examples can be typed line by line, with Enter doing the margins', () => {
-    assert.equal(examples.length, 7);
+test('every example can be typed line by line, with Enter doing the margins', () => {
+    assert.equal(examples.length, 8);
     for (const { file, source } of examples) {
         const lines = linesOf(source);
         // The one line end after the last line is the one that Enter adds.

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The lunar lander of the supplement as an example of Amico,
+  `compiler/examples/lander.amico`, on the Amico page's menu as "Lunar
+  lander" and "Atterraggio lunare". Its flight is the original's, number
+  for number, and `tests/amico-games.test.js` flies both side by side to
+  show it; the one thing not as there, a key read in decimal mode, is
+  written at its top and tested. Asked for by the owner.
 - Three games of the supplement's Appendice 2 transcribed and checked:
   Atterraggio lunare, Filetto and Battaglia navale, in
   `docs/manual-extraction/listings/`, each read three times from the scan,

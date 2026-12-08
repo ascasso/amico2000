@@ -343,6 +343,13 @@ They read well. Where there is a like to compare with, they are from a
 tenth to two thirds longer than the hand's, which is what tighter code is
 for.
 
+The supplement's games, written again on 2026-12-08, are longer by more.
+The lunar lander is 447 bytes against the original's 218. Most of the
+difference is its sums of decimal numbers three bytes long: the original
+adds them with the carry going on from byte to byte, which a statement of
+Amico cannot, so each carry is a comparison and a sum of its own. A way to
+add with the carry would bring it near the original. Not put to the owner.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

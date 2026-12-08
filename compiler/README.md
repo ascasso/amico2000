@@ -61,6 +61,29 @@ includes debouncing, and it uses five more bytes in zero page. The manual's
 transcribed assembly listing occupies 148 bytes and has different timing and
 opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
 
+## Games from the supplement
+
+The supplement's Appendice 2 prints three games in machine code: a lunar
+lander, Filetto and Battaglia navale. Each written again here keeps as
+close to the original as the language allows, says at its top where it
+does not, and starts with `AD 0200 RUN`. `tests/amico-games.test.js` plays
+each against the original on the emulated board, the same keys to both.
+What reading and running the originals found, faults included, is in the
+[listings' README](../docs/manual-extraction/listings/README.md).
+
+- [lander.amico](examples/lander.amico) is the lunar lander, Jim
+  Butterfield's for the KIM-1. Its flight is the original's to the last
+  digit: the same decimal numbers, in the same bytes at `$D5-$E2`, worked
+  out in the same order. The four digits on the left are the altitude, the
+  two on the right the speed. Keys 1 to 9 set the engines, 5 holds the
+  speed, 0 stops them for good; C shows the fuel, another letter the
+  altitude again. Land at a speed of 5 or less for `5AFE`. RUN flies again.
+  One thing differs: the original reads the key after a key for the
+  engines in decimal mode, where the monitor takes C for another key. It is
+  447 bytes, where the original is 218: Amico adds a byte at a time, and
+  each carry from one byte of a decimal number to the next is a test of its
+  own. [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
+
 ## A sum, a word, the LEDs, a clock and a sliding text
 
 Five more short programs. Each compiles with the commands above and starts

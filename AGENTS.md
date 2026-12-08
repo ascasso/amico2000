@@ -1396,7 +1396,7 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 `amico2000.js` and `tape-audio.js`, for the tape image and the sounds;
 `compiler/emit.js` and `compiler/compile.js`; then `editor/`:
 
-- `examples.js`: the seven examples of `compiler/examples/`, made by
+- `examples.js`: the examples of `compiler/examples/`, made by
   `node tests/helpers/editor-examples.js > editor/examples.js`, since a
   page opened from `file://` can fetch nothing. Change an example's
   `.amico` file and make this again; `tests/editor-examples.test.js` fails
