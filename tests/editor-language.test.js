@@ -628,6 +628,13 @@ function takes(source, at, prefix, option) {
     return { taken: false, said };
 }
 
+// What this cannot see, found by a review on Claude Opus and listed under
+// item 15 of docs/open-work.md: a statement word is tried in a template that
+// brings its own block, and every other word in a scaffold that declares
+// first and assigns every name before it, so where a block is and the flow
+// rules never refuse an offer here; and only prefixes of lines that compile
+// are tried, for which "nothing is offered after a start of a line the
+// compiler already refuses", below, makes up in part.
 test('every option offered at every prefix of every line is one the compiler takes there', () => {
     const sources = [...examples, { file: 'places', source: PLACES }];
     assert.equal(refusal(PLACES), null, 'the hand-written program compiles');
@@ -955,5 +962,18 @@ test('the word before the cursor is found at once, however long the line', () =>
         const offered = AmicoLanguage.complete(before, 'const last = 5\na_b9 = 2', 'en', true);
         assert.ok(offered !== null, before);
         assert.equal(before.slice(offered.from), word, before);
+    }
+});
+
+test('nothing is offered after a start of a line the compiler already refuses', () => {
+    // The oracle above tries prefixes of lines that compile, so it cannot see
+    // a value offered where no value can go. These starts are each refused
+    // by the compiler whatever follows: `and` and `or` mixed, a comparison
+    // with no left side, an operator the language does not have, and `for`
+    // followed by anything but a name and `in`.
+    const program = 'x = 1\ny = 2\nz = 3';
+    for (const before of ['if x == 1 and y == 2 or z == ', 'if == ', 'if x == 1 or == ', 'x = y * ', 'x = y / ',
+        'for [ ']) {
+        assert.equal(AmicoLanguage.complete(before, program, 'en', true), null, before);
     }
 });

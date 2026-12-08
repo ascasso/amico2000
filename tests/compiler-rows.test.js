@@ -124,6 +124,9 @@ test('a row holds what its kind has and nothing else', () => {
                 // An instruction is one to three bytes; only data runs to eight.
                 if (row.kind === 'code') assert.ok(row.bytes.length <= 3, name + ': ' + row.text);
                 else assert.match(row.text, /^\.byte \$/, name);
+                // A row of data says whether it is the filler, yes or no,
+                // never by leaving it out.
+                if (row.kind === 'data') assert.equal(typeof row.filler, 'boolean', name + ': ' + row.text);
             }
         }
         assert.equal(rows.filter((row) => row.kind === 'origin').length, 1, name);

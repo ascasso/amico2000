@@ -267,6 +267,12 @@ const DAMAGED = [
     '#program=200.qg',                            // three digits
     '#program=00200.qg',                          // five digits
     '#program=0200qg',                            // no dot
+    '#program=0200xqg',                           // something else where the dot is
+    '#program=0200-qg',                           // a character of the data where the dot is
+    '#program=0200_qg',
+    '#program=200Z.qg',                           // not a hex digit, though parseInt reads 200Z as $200
+    '#program=02G0.qg',
+    '#program=0Z00.qg',
     '#program=0200.qg==',                         // padding
     '#program=0200.qg=',
     '#program=0200.ab+c',                         // the other alphabet
@@ -345,6 +351,13 @@ test('a damaged link is refused, says so in its own words, and touches no RAM', 
         assert.deepEqual(page.logged, { log: [], warn: [AmicoLang.t('load.linkDamaged', {}, 'en')], error: [] },
             `${JSON.stringify(hash)}: the console has the page's own words and no more`);
         assert.equal(page.globals.location.hash, '', 'and the fragment is cleared');
+    }
+    // The console is English on an Italian page too (AGENTS.md, Two
+    // Languages); only the alert is in the page's language.
+    for (const hash of ['#program=0200.qg==', '#program=0200xqg']) {
+        const { page } = arriveAtStartup(hash, { languages: ['it-IT'] });
+        assert.deepEqual(page.alerts, [AmicoLang.t('load.linkDamaged', {}, 'it')], 'the alert in Italian');
+        assert.deepEqual(page.logged.warn, [AmicoLang.t('load.linkDamaged', {}, 'en')], 'the console in English');
     }
     const { programFromHash } = openPage();
     for (const hash of DAMAGED_AS_TEXT) {
@@ -575,4 +588,33 @@ test('the alert\'s words are in both languages, and say how to run the program',
     assert.equal(AmicoLang.t('load.linkDamaged', {}, 'it'),
         'Il collegamento che ha aperto questa pagina dovrebbe contenere un programma, ma quello che contiene ' +
         'non si può leggere. In memoria non è stato scritto nulla.');
+    // Whole, so that two values swapped in one language show: the
+    // placeholders above are compared as sets.
+    assert.equal(AmicoLang.t('load.linkOutside', { bytes: 2, start: '01FF', end: '0200' }, 'it'),
+        'Il collegamento contiene 2 byte per le locazioni da $01FF a $0200. Un programma che arriva in questo ' +
+        'modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.');
+    assert.equal(AmicoLang.t('load.linkOutside', { bytes: 2, start: '01FF', end: '0200' }, 'en'),
+        'The link carries 2 bytes for $01FF-$0200. A program handed over in this way lies between $0200 and ' +
+        '$03FB, so nothing was put in memory.');
+    assert.equal(AmicoLang.t('load.linkOutsideOne', { start: '03FC' }, 'it'),
+        'Il collegamento contiene 1 byte per la locazione $03FC. Un programma che arriva in questo modo deve ' +
+        'stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.');
+    assert.equal(AmicoLang.t('load.linkError', { message: 'X' }, 'it'),
+        'Non è stato possibile scrivere in memoria il programma del collegamento: X');
+});
+
+test('at startup main.js takes the program after the power-on reset, which clears RAM', () => {
+    // Every other test here calls setupHandoff() itself; this one holds the
+    // order main.js's own startup calls things in. Taken before amico.reset(),
+    // a program would be loaded and then cleared, with the alert saying it
+    // was in memory.
+    const text = require('node:fs').readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+    const start = text.indexOf("document.addEventListener('DOMContentLoaded'");
+    assert.ok(start >= 0);
+    const body = text.slice(start, text.indexOf('\n});', start));
+    const at = (call) => [...body.matchAll(new RegExp(call.replace(/[.()]/g, '\\$&'), 'g'))].map((m) => m.index);
+    assert.equal(at('setupHandoff()').length, 1, 'setupHandoff() once');
+    assert.ok(at('amico.reset()').length >= 1 && at('amico.start()').length >= 1);
+    assert.ok(at('setupHandoff()')[0] > Math.max(...at('amico.reset()')), 'after amico.reset()');
+    assert.ok(at('setupHandoff()')[0] > Math.max(...at('amico.start()')), 'after amico.start()');
 });

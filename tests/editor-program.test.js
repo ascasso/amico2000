@@ -612,3 +612,27 @@ test('every note the examples give the listing is worded in Italian on the page'
     assert.equal(AmicoProgram.noteWorded('"A-B" on the displays', 'it'), '"A-B" sui display');
     assert.equal(AmicoProgram.noteWorded('something else', 'it'), 'something else');
 });
+
+test('the Tavola gives each group its line as the compiler numbered it, whatever ends the lines', () => {
+    // The oracle of the test above splits at line feeds, as the examples
+    // and the generated programs have them; the compiler also ends a line
+    // at CR and at U+2028 and U+2029, and so must the Tavola.
+    for (const end of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+        const source = ['byte a at $06', 'byte b at $07', 'byte sum at $04', 'sum = a + b'].join(end);
+        const built = AmicoProgram.build(source);
+        assert.equal(built.ok, true, JSON.stringify(end));
+        const groups = AmicoProgram.tavola(source, built.rows);
+        assert.deepEqual(groups.filter((group) => group.line).map((group) => [group.line, group.source]),
+            [[4, 'sum = a + b']], JSON.stringify(end));
+    }
+});
+
+test('lines are found by the lexicon the compiler gives, not by a copy of it', () => {
+    // editor/language.js is held to the same by a test of its own: change
+    // the compiler's rule and the page follows.
+    const lexicon = { lineEnd: '\\n|!', comment: '%', piece: '(x)', name: '^x$', words: [] };
+    const { evaluate } = loadAsPage(['editor/program.js'],
+        { AmicoCompiler: { compile() {}, lexicon }, AmicoMessagesIt: {}, AmicoTapeAudio: {} });
+    assert.equal(evaluate('JSON.stringify(AmicoProgram.lineSpans("a!b\\u2028c"))'),
+        '[{"from":0,"to":1},{"from":2,"to":5}]');
+});

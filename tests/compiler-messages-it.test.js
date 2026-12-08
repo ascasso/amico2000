@@ -261,7 +261,12 @@ test('of ' + SWEEP + ' wrong programs that nobody chose, none is refused in word
     }
     assert.deepEqual([...without].slice(0, 5), [], 'messages with no Italian, or with two, each with the seed that gave it');
     // The sweep is only worth what it reaches.
-    assert.ok(refused >= SWEEP / 2, 'most of the programs are refused: ' + refused);
+    // The floors stand a little under what the sweep reaches, 2,647 refused
+    // and 48 shapes of message on 2026-12-07, so that a sweep that stopped
+    // making whole kinds of mistake shows: a review on Claude Opus cut the
+    // mistakes to those of single lines and the sweep met 41, over the
+    // floor of 35 it had then.
+    assert.ok(refused >= SWEEP * 0.8, 'most of the programs are refused: ' + refused);
     assert.ok(warned >= 1, 'some compile with a warning: ' + warned);
-    assert.ok(shapes.size >= 35, 'different messages met: ' + shapes.size);
+    assert.ok(shapes.size >= 45, 'different messages met: ' + shapes.size);
 });

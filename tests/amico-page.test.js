@@ -191,3 +191,50 @@ test('a line is counted as the compiler counts it, wherever the caret is', () =>
     want.forEach((line, offset) => assert.equal(lineAt(source, offset), line, `offset ${offset}`));
     assert.equal(lineAt('', 0), 1);
 });
+
+// What the Italian writes as the English does: "Listing" is the manual's
+// own word ("Listing del monitor").
+const ALIKE = new Set(['Listing (.asm)']);
+
+test('each Italian twin says what its English one does: its own words, the same class, the same keys', () => {
+    // The test above holds the twins' order and tags; this holds what is in
+    // them, which a review on Claude Opus found unchecked: an Italian left
+    // in English, a class on one twin only, a key that differs.
+    const twins = [...PAGE.matchAll(/<([a-z0-9]+)\b([^>]*)\sdata-lang="(en|it)"([^>]*)>([\s\S]*?)<\/\1>/g)]
+        .map(([, tag, before, lang, after, inner]) => ({ tag, lang, attributes: before + after, inner }));
+    assert.ok(twins.length >= 60, twins.length + ' marked elements');
+    const classOf = (attributes) => (attributes.match(/\sclass="([^"]*)"/) || [, ''])[1];
+    const keys = (html) => [...html.matchAll(/<kbd>([^<]*)<\/kbd>/g)].map(([, key]) => key).join(' ');
+    let keyed = 0;
+    for (let i = 0; i < twins.length; i += 2) {
+        const [en, it] = [twins[i], twins[i + 1]];
+        const where = text(en.inner).slice(0, 60);
+        assert.deepEqual([en.lang, it.lang], ['en', 'it'], where);
+        assert.equal(classOf(it.attributes), classOf(en.attributes), where);
+        assert.equal(keys(it.inner), keys(en.inner), where);
+        if (keys(en.inner)) keyed++;
+        // The words differ, but for what both languages write alike and the
+        // links to the other language, each in its own.
+        if (!/lang-switch/.test(en.attributes) && !ALIKE.has(text(en.inner))) {
+            assert.notEqual(text(it.inner), text(en.inner), where);
+        }
+    }
+    assert.ok(keyed >= 3, keyed + ' twins with keys: the emulator, by hand, by sound');
+    // Each link to a language leads to the other one, and says so in it.
+    const switches = [...PAGE.matchAll(/class="lang-switch" data-lang="(en|it)" data-set-lang="(en|it)"/g)];
+    assert.equal(switches.length, 2);
+    for (const [, lang, target] of switches) assert.notEqual(lang, target);
+});
+
+test('the other pages link to this one, each in its own language, and the page is there', () => {
+    const home = read('index.html');
+    assert.match(home, /<a href="amico\.html" target="_blank" rel="opener">/);
+    assert.match(home, /<a href="amico\.html\?lang=it" target="_blank" rel="opener">/);
+    assert.match(read('guide.html'), /<a href="amico\.html">Amico<\/a>/);
+    assert.match(read('guida.html'), /<a href="amico\.html\?lang=it">Amico<\/a>/);
+    for (const file of ['index.html', 'guide.html', 'guida.html']) {
+        const links = [...read(file).matchAll(/href="(amico[^"?#]*)/g)].map(([, href]) => href);
+        assert.ok(links.length >= 1, file);
+        for (const href of links) assert.ok(fs.existsSync(path.join(ROOT, href)), `${file}: ${href}`);
+    }
+});

@@ -649,6 +649,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Sharpened the tests of the page where Amico is written, after a review
+  on Claude Opus planted 52 defects and the whole suite let 29 through.
+  `tests/editor-page.test.js` is new: it starts the page's script in Node
+  on a stand-in for the page, which nothing did before, and holds the
+  plain text box, the link and the files of a refused program, the
+  program kept, the link to the emulator that opened the page, a change
+  of language and the files. The hand-off's test holds more shapes of a
+  damaged link, the English console on an Italian page, the order of
+  main.js's start-up, and the alerts' Italian whole. The page's own test
+  holds what each Italian twin says, not only where it is, and the links
+  from the other pages. And the Tavola under every kind of line end, the
+  lexicon, the filler flag, completion after a line already refused, and
+  floors nearer what the sweep of mistakes reaches. Of the 29, all but
+  two that change nothing today are now caught.
 - What completion on the Amico page offers that the compiler then
   refuses is written down under item 15 of `docs/open-work.md`: a
   statement word where no block is open or after the first statement, a

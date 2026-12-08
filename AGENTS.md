@@ -1417,6 +1417,11 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 - `page.js`: joins them on the page. It uses the coloured box,
   `AmicoBox`, if that is loaded and starts, and otherwise the bare
   `<textarea>` behind the same few functions.
+  `tests/editor-page.test.js` starts it on a stand-in for the page, with
+  the plain box, and holds what it promises the visitor: the link and
+  the files taken away from a refused program, the program kept, the
+  link to the emulator that opened the page, a change of language, and
+  each file what its name says.
 
 **The hand-off** is the link `index.html#program=0200.<base64url>`, opened
 in the window named `amico2000-emulator`, which `main.js` names its own.
@@ -1430,10 +1435,12 @@ so and asks for an issue on GitHub from whoever tries one. The steps for
 loading are the manual's, pages 44 to 46.
 
 **Checking it.** The Node tests above, and in headless Chrome, as for the
-board (Testing the Emulator). Five scripts are kept with the other
+board (Testing the Emulator). Seven scripts are kept with the other
 browser checks outside the repository: `amico-page-look.mjs`,
-`amico-page-use.mjs`, `amico-page-handoff.mjs`, `amico-page-tavola.mjs`
-and `amico-page-links.mjs`. Two things they had to allow for: a page in
+`amico-page-use.mjs`, `amico-page-handoff.mjs`, `amico-page-tavola.mjs`,
+`amico-page-links.mjs`, `amico-page-review.mjs`, for what the reviews of
+2026-12-07 found, and `amico-page-italian.mjs`, which reads the page's
+text as a visitor sees it. Two things they had to allow for: a page in
 the background has its timers slowed to once a second, so wait more than
 that after changing the program of a page that is not in front; and a
 window the page opens has to be attached with `Target.setAutoAttach` on
