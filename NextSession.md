@@ -6,26 +6,18 @@ where the rest goes.
 
 ## Next
 
-**Duesette and Caccia al numero.** The owner's word on 2026-12-08: the
-next session takes these two games of the supplement's Appendice 2 the
-way Asteroidi and Slot machine went that day (the log of 2026-12-08):
-transcribed from the scan in three readings, run and their faults found,
-written again in Amico as close to the original as the language allows,
-tested against the original, put on the Amico page's menu, and reviewed
-on other models. The other programs of Appendice 2 not yet in the
-repository come after, one or two at a time, as the owner asks.
-
-**The Amico page** (`amico.html`, `docs/amico-design.md`, A Page of Its
-Own) is built, with five of the supplement's games on its menu, and
-reviewed. On 2026-12-08 the owner asked for a pull request into
-`master`, and one is open. Left: the owner tries the page on a phone.
-
-**Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
-the table segments and then tighter code". It changes no word of the
-language. `docs/amico-design.md`, under Tighter code, has what is known to
+**Tighter code for Amico.** The owner's word on 2026-11-23: "implement
+the table segments and then tighter code", and on 2026-12-08 that it is
+the next session's. It changes no word of the language. `docs/amico-design.md`, under Tighter code, has what is known to
 tighten, what must be left alone inside a `decimal` block, and how to show
-that no program got longer or computes otherwise. The steps after it are
+that no program got longer or computes otherwise. The seven games of
+the supplement on the Amico page's menu are the programs most worth
+measuring: Caccia al numero has 5 bytes to spare. The steps after it are
 asked for one at a time.
+
+**The rest of Appendice 2** comes after, one or two programs at a time,
+as the owner asks, the way Duesette and Caccia al numero went on
+2026-12-08 (the log of that day).
 
 ## Waiting for the Owner
 
@@ -40,10 +32,11 @@ asked for one at a time.
 - **Smaller calls:** how visitors could write back (item 4); a picture for
   link previews and the repository's About box on GitHub (item 12); where
   the catalog's button goes (item 1).
-- **A pull request to `master`.** The live site is `master`, and has all
-  that was on `develop` on 2026-11-24 (pull request 58). The page for Amico
-  is on `develop` only while it is built, and is the owner's to try there,
-  on a telephone above all, before it goes live.
+- **The loudspeaker on Port C** has been heard by no person. Caccia al
+  numero, original or Amico, with the bench's Speaker On, is the way to
+  hear it (`AGENTS.md`, The Loudspeaker on Port C).
+- **What is on `develop` since the last pull request** goes live through
+  the next one, when the owner asks.
 
 ## North Star
 
@@ -103,9 +96,8 @@ named. No issue is open on GitHub.
   through the sound card.
 - **12. Being found:** links to the site, Search Console, a picture for
   link previews, a favicon.
-- **15. The Amico page's loose ends:** its sounds untried on a board, no
-  real phone yet, Italian read by no person; the coloured box's small
-  ends.
+- **15. The Amico page's loose ends:** its sounds untried on a board,
+  Italian read by no person; the coloured box's small ends.
 - **13. Amico after tighter code** (`docs/amico-design.md`): subroutines, a
   routine for HLT, shifts, a key read or a table read as an operand, the
   listing as the manual's Tavola A.

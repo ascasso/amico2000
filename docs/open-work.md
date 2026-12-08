@@ -295,10 +295,12 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
 
 - **No real board has heard its sounds,** the program's or the leader's.
   The page asks whoever tries one to open an issue on GitHub.
-- **No real phone or tablet has shown it,** nor Safari or Firefox: only
-  headless Chrome, at 1400 and 390 px. Most worth a look on a
-  phone: whether the emulator's tab comes to the front when a program is
-  sent, and whether the keyboard covers the problems under the box.
+- **A real phone has shown it, the owner believes,** by 2026-12-08, when
+  the owner set the phone test aside as done; what was tried is not
+  recorded. Before that only headless Chrome, at 1400 and 390 px. Still
+  worth a look on a phone: whether the emulator's tab comes to the front
+  when a program is sent, and whether the keyboard covers the problems
+  under the box.
 - **Each program sent brings an alert** in the emulator. A browser may
   offer to stop a page's dialogs when they come often; that was not
   tried. If a visitor accepts, the program still arrives, since it is
