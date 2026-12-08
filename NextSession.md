@@ -12,8 +12,11 @@ for the people who have a working board today. It is `amico.html`, built
 on `develop` (`docs/amico-design.md`, A Page of Its Own), reviewed on
 four other models and mended (the log of 2026-12-07). Its coloured text
 box, steps 12 and 13, was built on 2026-12-08 and reviewed by Codex and
-Claude Fable, and their findings mended (the log of that day). Left: the
-owner tries it on a phone, and decides on a pull request.
+Claude Fable, and their findings mended (the log of that day). The same
+day the owner asked for the supplement's lunar lander, Filetto and
+Battaglia navale as examples, and they are on its menu, written again in
+Amico and reviewed. Left: the owner tries it on a phone, and decides on a
+pull request.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
 the table segments and then tighter code". It changes no word of the
