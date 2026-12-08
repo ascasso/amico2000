@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The program on the page where Amico is written is in colour, its lines
+  are numbered, the caret's line is lit, and each line the compiler has
+  something to say about has a mark beside it: a disc for a mistake, a
+  triangle for a warning, which shows the message and goes to the line.
+  The browser's own text box still does all the editing, so the caret,
+  undo, a phone's keyboard and a screen reader are its own; a coloured
+  copy of the text is laid exactly over it. Where the two would not draw
+  every character in the same place, the page keeps the plain box.
+  Step 12 of the page, `editor/box.js`, written by a subagent on Claude
+  Opus and tried on the page itself in headless Chrome.
 - Links to the page where Amico is written: one under the emulator's
   buttons, beside the guides' ("Amico, a language of 2026 for this
   board"), and a paragraph in each guide, after the way to load a program

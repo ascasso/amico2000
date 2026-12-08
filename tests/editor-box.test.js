@@ -1,0 +1,565 @@
+'use strict';
+
+// The text box where Amico is written, in the parts that need no page.
+//
+// editor/box.js lays a coloured copy of the program over a <textarea>.
+// What the browser does with the two, whether they draw every character in
+// the same place, can be seen only in a browser, and is checked there. What
+// is checked here is what the box makes of the text before any of it is
+// drawn: the coloured lines, one character for one; which line of the
+// textarea each of the compiler's lines is on, which differ where the
+// program has a U+2028 or a U+2029; where a problem's mark goes; the
+// verdict on the measurements that decide whether the box may stay; the
+// box's own words in both languages; and the colours of its CSS, read from
+// the page that carries it, against the paper they are drawn on.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { AmicoBox } = require('../editor/box');
+const { AmicoLanguage } = require('../editor/language');
+const { AmicoExamples } = require('../editor/examples');
+const { compile, lexicon } = require('../compiler/compile');
+const { loadAsPage, ROOT } = require('./helpers/page-scripts');
+
+const { colouredLines, runsOf, PLAIN, lineMap, compilerLineAt, boxLineAt, compilerLineStart, marksFor, fitVerdict, say, GLYPH, END } = AmicoBox;
+
+const KINDS = ['comment', 'text', 'word', 'builtin', 'number', 'name', 'mark', 'other'];
+
+// A small random number generator with a seed, so that a failure can be had again.
+function random(seed) {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/** What the compiler says of `source`: null when it compiles, the refusal otherwise. */
+function refusal(source) {
+    try { compile(source); return null; } catch (error) { return error.message; }
+}
+
+/** The text as the textarea holds it: every CR LF and every CR alone an LF. */
+const asTextarea = (text) => text.replace(/\r\n|\r/g, '\n');
+
+/** The coloured lines put back together, as the layer holds them. */
+const joined = (lines) => lines.map((row) => row.map((piece) => piece.text).join('')).join('\n');
+
+// ---------------------------------------------------------------------------
+// The script as a page has it
+
+test('the script gives a page one name, and the same answers as the module', () => {
+    const files = ['compiler/emit.js', 'compiler/compile.js', 'editor/language.js'];
+    const before = loadAsPage(files).names();
+    const page = loadAsPage([...files, 'editor/box.js']);
+    assert.deepEqual(page.names(), before);
+    const on = (expression) => JSON.parse(page.evaluate('JSON.stringify(' + expression + ')'));
+    assert.deepEqual(on('Object.keys(AmicoBox)'),
+        ['attach', 'colouredLines', 'runsOf', 'PLAIN', 'lineMap', 'compilerLineAt', 'boxLineAt', 'compilerLineStart', 'marksFor', 'fitVerdict', 'say', 'GLYPH', 'END']);
+    for (const { source } of AmicoExamples) {
+        const quoted = JSON.stringify(source);
+        assert.deepEqual(on(`AmicoBox.colouredLines(${quoted})`), colouredLines(source));
+        assert.deepEqual(on(`AmicoBox.lineMap(${quoted})`), lineMap(source));
+    }
+    // With no page to draw on, there is no box, and nothing breaks.
+    assert.equal(page.evaluate('AmicoBox.attach({ tagName: "TEXTAREA" })'), null);
+    assert.equal(AmicoBox.attach(null), null);
+});
+
+// ---------------------------------------------------------------------------
+// The coloured lines
+
+test('the coloured lines hold every character of the text once, in order', () => {
+    const scraps = ['if', ' ', 'x', '=', '"', '#', '1', '$fd', '[', '..', 'display.data', '\t', '\n', '\n', '\r\n', '\r',
+        '\u2028', '\u2029', '\u00E8', '\u2019', '\u{1F600}', '\uD800', '<', '&', '>', 'end', '  # c'];
+    const next = random(7);
+    const texts = AmicoExamples.map((each) => each.source);
+    for (let k = 0; k < 2000; k++) {
+        let text = '';
+        const length = Math.floor(next() * 30);
+        for (let j = 0; j < length; j++) text += scraps[Math.floor(next() * scraps.length)];
+        texts.push(text);
+    }
+    texts.push('', '\n', '\n\n', 'x\n', '\u2028', '\r', '\r\n');
+    for (const text of texts) {
+        const lines = colouredLines(text);
+        assert.equal(joined(lines), asTextarea(text), JSON.stringify(text));
+        // One row for each line the textarea shows.
+        assert.equal(lines.length, asTextarea(text).split('\n').length, JSON.stringify(text));
+        for (const row of lines) {
+            for (const piece of row) {
+                assert.ok(piece.text.length > 0, JSON.stringify(text));
+                assert.ok(piece.kind === null || KINDS.includes(piece.kind), piece.kind);
+                assert.doesNotMatch(piece.text, /[\r\n]/, JSON.stringify(text));
+            }
+            // Neighbours are never of one kind: they would have been one piece.
+            for (let j = 1; j < row.length; j++) assert.notEqual(row[j].kind, row[j - 1].kind, JSON.stringify(text));
+        }
+    }
+});
+
+test('each piece has the colour language.tokens() gives it, line by line of the compiler\'s', () => {
+    for (const { source } of AmicoExamples) {
+        const lines = colouredLines(source);
+        const compilerLines = source.split(new RegExp(lexicon.lineEnd));
+        assert.equal(lines.length, compilerLines.length);
+        lines.forEach((row, k) => {
+            const line = compilerLines[k];
+            const expected = AmicoLanguage.tokens(line).map((token) => [token.kind, line.slice(token.from, token.to)]);
+            const got = row.filter((piece) => piece.kind !== null).map((piece) => [piece.kind, piece.text]);
+            // Two tokens of one kind side by side, as `()`, are one piece here.
+            const merged = [];
+            for (const [kind, text] of expected) {
+                const last = merged[merged.length - 1];
+                if (last && last[0] === kind && line.indexOf(last[1] + text) >= 0) last[1] += text; else merged.push([kind, text]);
+            }
+            assert.deepEqual(got, merged, line);
+            // What is not coloured is white space.
+            for (const piece of row) if (piece.kind === null) assert.match(piece.text, /^\s+$/, line);
+        });
+    }
+});
+
+test('a U+2028 or U+2029 ends the compiler\'s line inside the textarea\'s, and so ends a comment', () => {
+    for (const separator of ['\u2028', '\u2029']) {
+        const text = `x = 1 # one${separator}y = 2`;
+        const lines = colouredLines(text);
+        assert.equal(lines.length, 1, 'one line in the textarea');
+        assert.deepEqual(lines[0], [
+            { text: 'x', kind: 'name' }, { text: ' ', kind: null }, { text: '=', kind: 'mark' }, { text: ' ', kind: null },
+            { text: '1', kind: 'number' }, { text: ' ', kind: null }, { text: '# one', kind: 'comment' },
+            { text: separator, kind: null },
+            { text: 'y', kind: 'name' }, { text: ' ', kind: null }, { text: '=', kind: 'mark' }, { text: ' ', kind: null },
+            { text: '2', kind: 'number' }
+        ]);
+        // The compiler agrees: `y = 2` is a statement of its own, read.
+        assert.match(compile(`byte y at $80${separator}y = 2`).assembly, /STA \$80/);
+    }
+    // A text in quotes ends there too, and the quote after it opens another.
+    assert.deepEqual(colouredLines('x = "ab\u2028cd"').map((row) => row.map((piece) => piece.kind)),
+        [['name', null, 'mark', null, 'text', null, 'name', 'text']]);
+});
+
+test('CR LF and a CR alone end a line in both, as LF does', () => {
+    assert.deepEqual(colouredLines('a\r\nb\rc\nd').map((row) => row.map((piece) => piece.text)), [['a'], ['b'], ['c'], ['d']]);
+    assert.deepEqual(colouredLines('# x\r\n'), [[{ text: '# x', kind: 'comment' }], []]);
+    assert.deepEqual(colouredLines(''), [[]]);
+    assert.deepEqual(colouredLines(null), [[]]);
+    // A program can hold what a page must never read as markup; the layer is
+    // made of text nodes, and these are text.
+    assert.equal(joined(colouredLines('x = "<b>&amp;</b>" # <script>')), 'x = "<b>&amp;</b>" # <script>');
+});
+
+test('the stretches coloured in one text node are the coloured pieces, at their places in the textarea\'s text', () => {
+    const texts = AmicoExamples.map(({ source }) => source)
+        .concat(['', '\n', 'x = 1\r\ny = 2\rz = 3', 'loop # a\u2028b = "c\u2029d', '\t  if x == 1 # y\n']);
+    for (const text of texts) {
+        const lines = colouredLines(text);
+        const value = asTextarea(text);
+        // Every piece with a kind, in order, and nothing else.
+        const pieces = lines.flat().filter((piece) => piece.kind !== null);
+        const runs = runsOf(lines);
+        assert.equal(runs.length, pieces.length, JSON.stringify(text));
+        let after = 0;
+        runs.forEach(([kind, from, to], k) => {
+            assert.equal(kind, pieces[k].kind);
+            assert.ok(from >= after && to > from, JSON.stringify(text));
+            assert.equal(value.slice(from, to), pieces[k].text, JSON.stringify(text));
+            after = to;
+        });
+    }
+    // Comments are the layer's own colour, and the rest each a highlight.
+    assert.equal(PLAIN, 'comment');
+});
+
+// ---------------------------------------------------------------------------
+// Lines, by the compiler's rule and by the textarea's
+
+/** The compiler's line of a statement it refuses, from its own message. */
+function lineOfRefusal(source) {
+    const message = refusal(source);
+    assert.ok(message, source);
+    return Number(/^Line (\d+):/.exec(message)[1]);
+}
+
+test('a line the compiler names is the line counted by its rule, and maps to the textarea\'s', () => {
+    // Each program has one mistake, `q = `, on the compiler's line 3.
+    const cases = [
+        { text: 'x = 1\ny = 2\nq = \n', row: 3 },
+        { text: 'x = 1\r\ny = 2\r\nq = \r\n', row: 3 },
+        { text: 'x = 1\ry = 2\rq = \r', row: 3 },
+        { text: 'x = 1\u2028y = 2\nq = \n', row: 2 },
+        { text: 'x = 1\u2029y = 2\u2028q = ', row: 1 },
+        { text: 'x = 1\u2028\u2028q = \nz = 1', row: 1 }
+    ];
+    for (const { text, row } of cases) {
+        const line = lineOfRefusal(text);
+        assert.equal(line, 3, JSON.stringify(text));
+        const at = text.indexOf('q');
+        assert.equal(compilerLineAt(text, at), 3, JSON.stringify(text));
+        assert.equal(compilerLineStart(text, 3), at, JSON.stringify(text));
+        assert.equal(lineMap(text)[line - 1], row, JSON.stringify(text));
+        assert.equal(boxLineAt(asTextarea(text), asTextarea(text).indexOf('q')), row, JSON.stringify(text));
+        assert.deepEqual(marksFor(text, [{ kind: 'error', line, text: 'no' }]), [{ row, line: 3, kind: 'error', texts: ['no'] }]);
+    }
+});
+
+test('positions and lines, at the edges', () => {
+    const text = 'ab\ncd\u2028ef\r\ngh';
+    // a b \n c d LS e f CR LF g h
+    // 0 1 2  3 4 5  6 7 8  9  10 11
+    assert.deepEqual([0, 2, 3, 5, 6, 8, 9, 10, 12].map((at) => compilerLineAt(text, at)), [1, 1, 2, 2, 3, 3, 3, 4, 4]);
+    assert.deepEqual([0, 2, 3, 5, 6, 8, 9, 10, 12].map((at) => boxLineAt(text, at)), [1, 1, 2, 2, 2, 2, 2, 3, 3]);
+    assert.deepEqual(lineMap(text), [1, 2, 2, 3]);
+    assert.deepEqual([-5, 0, 1, 2, 3, 4, 5, 99, NaN, 2.7].map((line) => compilerLineStart(text, line)), [0, 0, 0, 3, 6, 10, 10, 10, 0, 3]);
+    assert.deepEqual(lineMap(''), [1]);
+    assert.deepEqual(lineMap('\n'), [1, 2]);
+    assert.equal(compilerLineAt('', 0), 1);
+    // A closing LF gives a last, empty line, by both rules, as the
+    // textarea shows one.
+    assert.deepEqual(lineMap('loop\n'), [1, 2]);
+    assert.equal(compilerLineStart('loop\n', 2), 5);
+});
+
+test('a random text is numbered alike by the compiler\'s rule and by the box\'s, but for U+2028 and U+2029', () => {
+    const next = random(3);
+    const scraps = ['a', ' ', '\n', '\r\n', '\r', '\u2028', '\u2029', 'end', '#'];
+    for (let k = 0; k < 500; k++) {
+        let text = '';
+        for (let j = Math.floor(next() * 25); j > 0; j--) text += scraps[Math.floor(next() * scraps.length)];
+        const compilerLines = text.split(new RegExp(lexicon.lineEnd));
+        const map = lineMap(text);
+        assert.equal(map.length, compilerLines.length, JSON.stringify(text));
+        // Never back, and one forward at most, and only at a line end of the textarea's.
+        for (let j = 1; j < map.length; j++) assert.ok(map[j] - map[j - 1] === 0 || map[j] - map[j - 1] === 1, JSON.stringify(text));
+        assert.equal(map[map.length - 1], asTextarea(text).split('\n').length, JSON.stringify(text));
+        if (!/[\u2028\u2029]/.test(text)) assert.deepEqual(map, map.map((each, j) => j + 1), JSON.stringify(text));
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Marks
+
+test('a mark goes to each line with a problem, an error before a warning, and none for a problem with no line', () => {
+    const text = 'a = 1\nb = 2\nc = 3\u2028d = 4\ne = 5';
+    const found = marksFor(text, [
+        { kind: 'warning', line: 2, text: 'Warning. two' },
+        { kind: 'error', line: null, text: 'nowhere' },
+        { kind: 'warning', line: 4, text: 'four' },
+        { kind: 'error', line: 3, text: 'three' },
+        { kind: 'warning', line: 2, text: 'again' },
+        { kind: 'error', line: 40, text: 'past the end' },
+        { kind: 'warning', line: 0, text: 'before the start' }
+    ]);
+    assert.deepEqual(found, [
+        { row: 1, line: 0 + 1, kind: 'warning', texts: ['before the start'] },
+        { row: 2, line: 2, kind: 'warning', texts: ['Warning. two', 'again'] },
+        // The compiler's lines 3 and 4 are the textarea's line 3; an error
+        // among its problems makes the mark an error's.
+        { row: 3, line: 4, kind: 'error', texts: ['four', 'three'] },
+        { row: 4, line: 5, kind: 'error', texts: ['past the end'] }
+    ]);
+    assert.deepEqual(marksFor(text, []), []);
+    assert.deepEqual(marksFor(text, null), []);
+    assert.deepEqual(marksFor(text, [null, { kind: 'error' }, { line: 'two', kind: 'error' }]), []);
+});
+
+test('the compiler\'s own problems for the examples, spoilt, are marked on the lines it names', () => {
+    for (const { source } of AmicoExamples) {
+        const lines = source.split('\n');
+        // A mistake put into the middle line of each example.
+        const k = Math.floor(lines.length / 2);
+        const spoilt = [...lines.slice(0, k), 'q = ', ...lines.slice(k)].join('\n');
+        const line = lineOfRefusal(spoilt);
+        assert.equal(line, k + 1);
+        const [found] = marksFor(spoilt, [{ kind: 'error', line, text: refusal(spoilt) }]);
+        assert.equal(found.row, k + 1);
+        assert.equal(spoilt.split('\n')[found.row - 1], 'q = ');
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Whether the two layers agree
+
+test('the box stays when the textarea and the layer draw text alike, and makes up an inset that is the same for every text', () => {
+    const same = (w, h) => ({ box: [w, h], layer: [w, h] });
+    assert.deepEqual(fitVerdict({ probes: [same(9, 22), same(250, 66)], live: same(767, 462) }), { fits: true, inset: { x: 0, y: 0 } });
+    assert.deepEqual(fitVerdict({ probes: [same(9, 22), same(250, 66)], live: null }), { fits: true, inset: { x: 0, y: 0 } });
+    // Rounding: a pixel either way is no difference.
+    assert.deepEqual(fitVerdict({ probes: [same(9, 22), { box: [251, 66], layer: [250, 66] }], live: { box: [767, 461], layer: [767, 462] } }),
+        { fits: true, inset: { x: 0, y: 0 } });
+    // An inset kept inside the textarea, six pixels across and four down,
+    // the same for every text: half of it each side.
+    const inset = (w, h) => ({ box: [w + 6, h + 4], layer: [w, h] });
+    assert.deepEqual(fitVerdict({ probes: [inset(9, 22), inset(250, 66)], live: inset(767, 462) }), { fits: true, inset: { x: 3, y: 2 } });
+});
+
+test('the box is taken down when the two differ in any other way', () => {
+    const same = (w, h) => ({ box: [w, h], layer: [w, h] });
+    const no = (verdict) => { assert.equal(verdict.fits, false); assert.match(verdict.reason, /\w/); return verdict.reason; };
+    // A style of the page on the textarea alone.
+    assert.match(no(fitVerdict({ styles: ['letter-spacing'], probes: [same(9, 22)], live: null })), /letter-spacing/);
+    // Wider text: the gap grows with the text, so it is no inset.
+    no(fitVerdict({ probes: [{ box: [10, 22], layer: [9, 22] }, { box: [278, 66], layer: [250, 66] }], live: null }));
+    // Two pixels apart is more than rounding: a glyph a 14th of a pixel
+    // wider over the 28 characters of the second probe.
+    no(fitVerdict({ probes: [same(9, 22), { box: [252, 66], layer: [250, 66] }], live: null }));
+    no(fitVerdict({ probes: [same(9, 22), same(250, 66)], live: { box: [769, 462], layer: [767, 462] } }));
+    // The probes agree and the program does not.
+    no(fitVerdict({ probes: [same(9, 22), same(250, 66)], live: { box: [800, 462], layer: [767, 462] } }));
+    no(fitVerdict({ probes: [same(9, 22), same(250, 66)], live: { box: [767, 440], layer: [767, 462] } }));
+    // An inset larger than any browser keeps, or a textarea smaller than its text.
+    no(fitVerdict({ probes: [{ box: [29, 22], layer: [9, 22] }, { box: [270, 66], layer: [250, 66] }], live: null }));
+    no(fitVerdict({ probes: [{ box: [5, 22], layer: [9, 22] }, { box: [246, 66], layer: [250, 66] }], live: null }));
+    // The inset found in the probes must be the program's too.
+    no(fitVerdict({ probes: [{ box: [15, 22], layer: [9, 22] }, { box: [256, 66], layer: [250, 66] }], live: same(767, 462) }));
+});
+
+test('the properties shared with the textarea include every one that moves a glyph', () => {
+    for (const name of ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'word-spacing',
+        'tab-size', 'font-variant-ligatures', 'font-kerning', 'text-transform', 'text-indent', 'white-space']) {
+        assert.ok(GLYPH.includes(name), name);
+    }
+    assert.ok(Object.isFrozen(GLYPH));
+    // The layer's last character has no width, and is no character of a program.
+    assert.equal(END, '\u200B');
+    assert.ok(!AmicoLanguage.tokens(END).some((token) => token.kind !== 'other'));
+});
+
+// ---------------------------------------------------------------------------
+// The box's own words
+
+test('the box\'s own words are in English and in Italian, as the site writes them', () => {
+    assert.equal(say('mark.error', { line: 3 }, 'en'), 'Error, line 3');
+    assert.equal(say('mark.warning', { line: 12 }, 'en'), 'Warning, line 12');
+    assert.equal(say('mark.error', { line: 3 }, 'it'), 'Errore, riga 3');
+    assert.equal(say('mark.warning', { line: 12 }, 'it'), 'Avvertenza, riga 12');
+    // Anything that is not Italian is English.
+    assert.equal(say('mark.error', { line: 1 }, 'fr'), 'Error, line 1');
+    assert.throws(() => say('toString'), /no sentence/);
+    // The Italian for a warning is the one the page uses for it.
+    const { AmicoProgram } = require('../editor/program');
+    assert.match(AmicoProgram.worded({ kind: 'warning', line: 1, text: 'Line 1: x is assigned and never read' }, 'it'), /^Avvertenza\./);
+});
+
+// ---------------------------------------------------------------------------
+// The CSS
+
+const BEGIN = '/* box:begin */';
+const STOP = '/* box:end */';
+
+/** The box's block of CSS, from the page that carries it; every copy of it is the same. */
+function boxCss() {
+    const pages = fs.readdirSync(ROOT).filter((file) => file.endsWith('.html'));
+    const blocks = [];
+    for (const file of pages) {
+        const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+        const from = html.indexOf(BEGIN);
+        if (from < 0) continue;
+        const to = html.indexOf(STOP, from);
+        assert.ok(to > from, file + ' closes the block');
+        assert.equal(html.indexOf(BEGIN, from + 1), -1, file + ' has the block once');
+        blocks.push({ file, css: html.slice(from + BEGIN.length, to) });
+    }
+    assert.ok(blocks.length > 0, 'a page of the site carries the box\'s CSS between ' + BEGIN + ' and ' + STOP);
+    for (const each of blocks) assert.equal(each.css, blocks[0].css, each.file);
+    return blocks[0].css;
+}
+
+/** The rules of a block of CSS: each a list of selectors, its declarations, and the media it is under. */
+function rulesOf(css) {
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [];
+    let at = 0;
+    const read = (media, end) => {
+        while (at < end) {
+            const open = text.indexOf('{', at);
+            if (open < 0 || open >= end) break;
+            const prelude = text.slice(at, open).trim();
+            if (prelude.startsWith('@')) {
+                // A group rule: its rules go to its closing brace.
+                let depth = 1;
+                let close = open + 1;
+                for (; depth > 0; close++) {
+                    if (text[close] === '{') depth++;
+                    if (text[close] === '}') depth--;
+                }
+                at = open + 1;
+                read(prelude, close - 1);
+                at = close;
+                continue;
+            }
+            const close = text.indexOf('}', open);
+            const declarations = new Map();
+            for (const part of text.slice(open + 1, close).split(';')) {
+                const colon = part.indexOf(':');
+                if (colon > 0) declarations.set(part.slice(0, colon).trim(), part.slice(colon + 1).trim());
+            }
+            rules.push({ selectors: prelude.split(',').map((each) => each.trim()), declarations, media });
+            at = close + 1;
+        }
+    };
+    read(null, text.length);
+    return rules;
+}
+
+/** The declared value of a property for a selector, outside any media rule. */
+function valueOf(rules, selector, property) {
+    const found = rules.filter((rule) => !rule.media && rule.selectors.includes(selector) && rule.declarations.has(property));
+    assert.ok(found.length > 0, `${selector} declares ${property}`);
+    return found[found.length - 1].declarations.get(property);
+}
+
+/** WCAG's contrast ratio of two colours written #rrggbb. */
+function contrast(first, second) {
+    const luminance = (colour) => {
+        assert.match(colour, /^#[0-9a-f]{6}$/i, colour);
+        const [r, g, b] = [1, 3, 5].map((k) => parseInt(colour.slice(k, k + 2), 16) / 255)
+            .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+}
+
+/** A colour written rgba(r, g, b, a) laid over one written #rrggbb, as #rrggbb. */
+function over(tint, ground) {
+    const parts = /^rgba\((\d+), (\d+), (\d+), (0?\.\d+)\)$/.exec(tint);
+    assert.ok(parts, tint);
+    const alpha = Number(parts[4]);
+    return '#' + [1, 3, 5].map((k, n) => {
+        const mixed = Math.round(Number(parts[n + 1]) * alpha + parseInt(ground.slice(k, k + 2), 16) * (1 - alpha));
+        return mixed.toString(16).padStart(2, '0');
+    }).join('');
+}
+
+test('the CSS styles nothing outside the box', () => {
+    const rules = rulesOf(boxCss());
+    assert.ok(rules.length > 20);
+    for (const rule of rules) {
+        for (const selector of rule.selectors) assert.match(selector, /^\.amico-box(?=[\s.:]|$)/, selector);
+    }
+    for (const media of new Set(rules.map((rule) => rule.media).filter(Boolean))) assert.match(media, /^@media\b/, media);
+});
+
+test('every colour of text has 4.5 to 1 or more on the paper, on the lit band and on a selection', () => {
+    const rules = rulesOf(boxCss());
+    const paper = valueOf(rules, '.amico-box', 'background-color');
+    assert.equal(paper.toLowerCase(), '#efe7d8', 'the page\'s paper');
+    const band = valueOf(rules, '.amico-box .amico-box-band', 'background-color');
+    const selection = valueOf(rules, '.amico-box .amico-box-stack > textarea::selection', 'background-color');
+    const grounds = { paper, band, selection };
+    // Every kind of piece the language gives has its colour; what is not
+    // coloured is the layer's own, ink.
+    const seen = new Set();
+    for (const { source } of AmicoExamples) for (const row of colouredLines(source)) for (const piece of row) seen.add(piece.kind);
+    for (const line of ['x = Max ! 0x1f', 'x = "a"']) for (const row of colouredLines(line)) for (const piece of row) seen.add(piece.kind);
+    seen.delete(null);
+    assert.deepEqual([...seen].sort(), [...KINDS].sort());
+    const inks = { layer: valueOf(rules, '.amico-box .amico-box-layer', 'color') };
+    for (const kind of KINDS) inks[kind] = valueOf(rules, `.amico-box .amico-box-${kind}`, 'color');
+    // What the compiler would not take is on a ground of its own, seen
+    // through, which is laid over each of the others.
+    const tint = valueOf(rules, '.amico-box .amico-box-other', 'background-color');
+    for (const [kind, ink] of Object.entries(inks)) {
+        for (const [ground, colour] of Object.entries(grounds)) {
+            const under = kind === 'other' ? over(tint, colour) : colour;
+            const ratio = contrast(ink, under);
+            assert.ok(ratio >= 4.5, `${kind} ${ink} on the ${ground} ${under}: ${ratio.toFixed(2)}`);
+        }
+    }
+    // Not by colour alone: that ground is seen as a lighter or darker block.
+    for (const [ground, colour] of Object.entries(grounds)) {
+        assert.ok(contrast(over(tint, colour), colour) >= 1.15, `the ground of what is not Amico on the ${ground}: ${contrast(over(tint, colour), colour).toFixed(2)}`);
+    }
+    // The caret, drawn by the textarea over the band.
+    for (const [ground, colour] of Object.entries(grounds)) {
+        assert.ok(contrast(valueOf(rules, '.amico-box .amico-box-layer', 'caret-color'), colour) >= 4.5, 'the caret on the ' + ground);
+    }
+    // Not by colour alone: what the compiler would not take is underlined too.
+    assert.match(valueOf(rules, '.amico-box .amico-box-other', 'text-decoration'), /underline wavy/);
+    // The band is seen, and is faint.
+    const faint = contrast(paper, band);
+    assert.ok(faint > 1.05 && faint < 1.3, faint.toFixed(2));
+    // The line numbers, and the caret line's, on the paper; a problem's text on its tip.
+    assert.ok(contrast(valueOf(rules, '.amico-box .amico-box-numbers', 'color'), paper) >= 4.5);
+    assert.ok(contrast(valueOf(rules, '.amico-box .amico-box-numbers .amico-box-here', 'color'), paper) >= 4.5);
+    const tip = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-tip')).declarations;
+    assert.ok(contrast(tip.get('color'), tip.get('background-color')) >= 4.5);
+});
+
+test('a piece has the same colour drawn by a highlight as drawn in a span of its own', () => {
+    const rules = rulesOf(boxCss());
+    // Where the browser has highlights, a comment is the layer's own colour
+    // and every other kind is a highlight; where it has none, each kind is a
+    // span. The two ways must look alike.
+    assert.equal(valueOf(rules, '.amico-box .amico-box-layer', 'color'), valueOf(rules, `.amico-box .amico-box-${PLAIN}`, 'color'));
+    const highlights = rules.filter((rule) => rule.selectors.some((selector) => selector.includes('::highlight(')));
+    const named = new Set();
+    for (const rule of highlights) {
+        for (const selector of rule.selectors) {
+            const kind = /^\.amico-box \.amico-box-layer::highlight\(amico-box-([a-z]+)\)$/.exec(selector);
+            assert.ok(kind, selector);
+            assert.ok(KINDS.includes(kind[1]) && kind[1] !== PLAIN, selector);
+            named.add(kind[1]);
+            assert.equal(rule.declarations.get('color'), valueOf(rules, `.amico-box .amico-box-${kind[1]}`, 'color'), kind[1]);
+            // A highlight takes a colour, a ground and a line, the span's, and nothing that sizes.
+            for (const name of rule.declarations.keys()) {
+                assert.match(name, /^(color|background-color|text-decoration)$/, `${kind[1]} declares ${name}`);
+                assert.equal(rule.declarations.get(name), valueOf(rules, `.amico-box .amico-box-${kind[1]}`, name), `${kind[1]} ${name}`);
+            }
+        }
+    }
+    assert.deepEqual([...named].sort(), KINDS.filter((kind) => kind !== PLAIN).sort());
+    assert.match(highlights.find((rule) => rule.selectors[0].endsWith('(amico-box-other)')).declarations.get('text-decoration'), /underline wavy/);
+});
+
+test('an error and a warning are told apart by their shape, and each shape stands out from the paper', () => {
+    const rules = rulesOf(boxCss());
+    const paper = valueOf(rules, '.amico-box', 'background-color');
+    const error = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-error .amico-box-shape')).declarations;
+    const warning = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-warning .amico-box-shape')).declarations;
+    assert.equal(error.get('border-radius'), '50%', 'a disc');
+    assert.match(warning.get('clip-path'), /^polygon\(/, 'a triangle');
+    assert.ok(!error.has('clip-path') && !warning.has('border-radius'));
+    for (const shape of [error, warning]) assert.ok(contrast(shape.get('background-color'), paper) >= 3, shape.get('background-color'));
+    assert.notEqual(error.get('background-color'), warning.get('background-color'));
+});
+
+test('nothing in the layer is drawn larger or smaller than the textarea draws it', () => {
+    const rules = rulesOf(boxCss());
+    // The look of the text is the layer's alone, which the script gives the
+    // textarea; the pieces inside it inherit it and add nothing.
+    const sizing = /^(font|font-(family|size|weight|style|stretch|variant.*|feature-settings|kerning)|line-height|letter-spacing|word-spacing|tab-size|text-transform|padding.*|margin.*|border.*)$/;
+    for (const kind of KINDS) {
+        for (const rule of rules.filter((each) => each.selectors.includes(`.amico-box .amico-box-${kind}`))) {
+            for (const name of rule.declarations.keys()) assert.doesNotMatch(name, sizing, `${kind} declares ${name}`);
+        }
+    }
+    const layer = rules.find((rule) => !rule.media && rule.selectors.includes('.amico-box .amico-box-layer')).declarations;
+    assert.equal(layer.get('white-space'), 'pre');
+    assert.equal(layer.get('font-variant-ligatures'), 'none');
+    assert.equal(layer.get('pointer-events'), 'none');
+    assert.match(layer.get('font'), /^15px\/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace$/);
+    // The numbers are drawn in the same lines as the text.
+    const numbers = rules.find((rule) => !rule.media && rule.selectors.includes('.amico-box .amico-box-numbers')).declarations;
+    assert.equal(numbers.get('font'), layer.get('font'));
+    // On a touch screen 16 pixels, below which iOS enlarges the page when a
+    // text box takes the focus; the numbers in step.
+    const touch = rules.filter((rule) => rule.media === '@media (pointer: coarse)');
+    for (const selector of ['.amico-box .amico-box-layer', '.amico-box .amico-box-numbers']) {
+        const rule = touch.find((each) => each.selectors.includes(selector));
+        assert.ok(rule, selector);
+        assert.equal(rule.declarations.get('font-size'), '16px');
+        assert.equal(rule.declarations.get('line-height'), '24px');
+    }
+    // The pieces inside the layer take its font, whatever the page says of a span.
+    const spans = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-layer span')).declarations;
+    assert.equal(spans.get('font'), 'inherit');
+    assert.equal(spans.get('letter-spacing'), 'inherit');
+});

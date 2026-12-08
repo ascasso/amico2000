@@ -1099,7 +1099,9 @@ exactly one:
   `amico.html`. What its scripts say is in `STRINGS` in
   `editor/program.js`, with `say()`, since `lang.js`'s table is the home
   page's and its test holds it there; the editor's hints are in
-  `editor/language.js`, both languages in each entry. The compiler's
+  `editor/language.js`, both languages in each entry, and the few words
+  the coloured box says for a screen reader in `WORDS` in
+  `editor/box.js`. The compiler's
   messages are English in `compiler/compile.js`, and their Italian is
   `editor/messages-it.js`, made as `MESSAGES_IT` is. See The Amico Page.
 
@@ -1412,8 +1414,21 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
   copied. `tests/editor-language.test.js` compiles every word it offers.
-  It is for the coloured box; the plain box does not use it, so until
-  that box is on the page nothing is coloured or completed.
+  The coloured box takes its colours from it; the plain box does not use
+  it.
+- `box.js`: the coloured box, `AmicoBox`. The `<textarea>` does all the
+  editing, its own text transparent, and a `<pre>` laid exactly over it
+  draws the same text in colour, coloured by the CSS Custom Highlight
+  API where the browser has it and by a `<span>` to a piece where not;
+  beside it, the line numbers and a mark for each line with a problem.
+  `attach()` measures whether the two draw every character in the same
+  place and, where they do not, gives back the plain `<textarea>`, also
+  later if the page restyles it. Its styles are the block between
+  `/* box:begin */` and `/* box:end */` in the page's `<style>`, every
+  rule under `.amico-box`. `tests/editor-box.test.js` holds what it makes
+  of the text before it is drawn and the contrast of its colours, read
+  from that block; whether the two layers agree is seen only in a
+  browser.
 - `page.js`: joins them on the page. It uses the coloured box,
   `AmicoBox`, if that is loaded and starts, and otherwise the bare
   `<textarea>` behind the same few functions.

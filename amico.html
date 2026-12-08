@@ -78,7 +78,8 @@
         .workspace > section { margin-top: 0; padding-top: 0; border-top: 0; min-width: 0; }
         .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
         /* The plain text box. editor/box.js, when it can, puts its own round
-           it and styles that under its own class. */
+           it and styles that under its own class, in the block between
+           box:begin and box:end below. */
         #source {
             display: block; width: 100%; min-height: 22rem; padding: 0.6rem 0.75rem; resize: vertical;
             font-size: 15px; line-height: 1.5; tab-size: 4; white-space: pre; overflow-wrap: normal;
@@ -136,6 +137,243 @@
             body { padding: 0.5rem; }
             .reference td:first-child { white-space: normal; }
         }
+
+        /* box:begin */
+        /*
+         * The text box where Amico is written, made by editor/box.js around
+         * the page's <textarea>. Every rule here is under .amico-box, the
+         * element the script makes, and styles nothing else on the page.
+         *
+         * The text is drawn twice, by the textarea, whose own characters are
+         * transparent, and by the layer over it, in colour. The textarea is
+         * given the layer's font, spacing and padding by the script, so the
+         * look of the text is set on .amico-box-layer alone. Nothing in the
+         * layer may be bold or italic, or take room of its own: a glyph wider
+         * than the textarea's would part the colours from the caret.
+         *
+         * The colours are for the page's paper, #efe7d8. Each colour of text
+         * has a contrast of 4.5 to 1 or more on the paper, on the lit band
+         * and on a selection, and each mark's shape 3 to 1 or more:
+         * tests/editor-box.test.js reads them from this block and checks.
+         */
+        .amico-box {
+            position: relative;
+            display: grid;
+            grid-template-columns: auto auto minmax(0, 1fr);
+            box-sizing: border-box;
+            max-width: 100%;
+            border: 1px solid #8f8272;
+            background-color: #efe7d8;
+            color: #2e2822;
+            text-align: left;
+        }
+        .amico-box:focus-within {
+            outline: 2px solid #22522c;
+            outline-offset: 1px;
+        }
+        /* The line numbers. Their top padding is set by the script, to the layer's. */
+        .amico-box .amico-box-numbers {
+            grid-column: 2;
+            grid-row: 1;
+            box-sizing: content-box;
+            min-width: 2ch;
+            margin: 0;
+            padding: 8px 8px 8px 0;
+            border-right: 1px solid #d6cab3;
+            font: 15px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-variant-ligatures: none;
+            white-space: pre;
+            text-align: right;
+            color: #6a5e4f;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .amico-box .amico-box-numbers .amico-box-here {
+            color: #2e2822;
+        }
+        /* The text, and the textarea over it, scroll sideways together. */
+        .amico-box .amico-box-scroller {
+            grid-column: 3;
+            grid-row: 1;
+            display: flex;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+        .amico-box .amico-box-stack {
+            position: relative;
+            display: grid;
+            flex: 1 0 auto;
+        }
+        .amico-box .amico-box-band {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 0;
+            background-color: #e5dac4;
+            pointer-events: none;
+        }
+        .amico-box .amico-box-stack:focus-within .amico-box-band {
+            display: block;
+        }
+        .amico-box .amico-box-layer {
+            grid-area: 1 / 1;
+            position: relative;
+            z-index: 2;
+            box-sizing: border-box;
+            min-width: 0;
+            margin: 0;
+            padding: 8px 10px;
+            border: 0;
+            background: transparent;
+            overflow: visible;
+            white-space: pre;
+            font: 15px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-variant-ligatures: none;
+            font-kerning: none;
+            letter-spacing: normal;
+            word-spacing: normal;
+            tab-size: 4;
+            text-transform: none;
+            text-indent: 0;
+            text-align: left;
+            /* A comment's colour: where the browser colours by highlights,
+               comments are the text left as it is (editor/box.js says why).
+               The caret is ink, and the script gives the textarea this
+               caret-color. */
+            color: #5f5546;
+            caret-color: #2e2822;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .amico-box .amico-box-layer span {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            font: inherit;
+            letter-spacing: inherit;
+            word-spacing: inherit;
+            vertical-align: baseline;
+        }
+        .amico-box .amico-box-comment { color: #5f5546; }
+        .amico-box .amico-box-text { color: #0b5a5a; }
+        .amico-box .amico-box-word { color: #22522c; }
+        .amico-box .amico-box-builtin { color: #1f4b8a; }
+        .amico-box .amico-box-number { color: #8c3a12; }
+        .amico-box .amico-box-name { color: #2e2822; }
+        .amico-box .amico-box-mark { color: #5c4c3a; }
+        /* What the compiler would not take: in red, on a faint red ground, and
+           underlined, so that it does not rest on the colour alone. The ground
+           is what shows under every character: a highlight's underline skips
+           the ink of a glyph, and under an @ there is almost none left. It is
+           seen through, so the caret and a selection under it still show. */
+        .amico-box .amico-box-other {
+            color: #9c171a;
+            background-color: rgba(156, 23, 26, 0.12);
+            text-decoration: underline wavy #9c171a;
+            text-decoration-skip-ink: none;
+            text-underline-offset: 3px;
+        }
+        /* The same colours where the layer is one text node, coloured by
+           highlights, which is how it is drawn wherever the browser has them
+           (editor/box.js says why); a comment is the layer's own colour. A
+           browser without them drops these rules and keeps the ones above. */
+        .amico-box .amico-box-layer::highlight(amico-box-text) { color: #0b5a5a; }
+        .amico-box .amico-box-layer::highlight(amico-box-word) { color: #22522c; }
+        .amico-box .amico-box-layer::highlight(amico-box-builtin) { color: #1f4b8a; }
+        .amico-box .amico-box-layer::highlight(amico-box-number) { color: #8c3a12; }
+        .amico-box .amico-box-layer::highlight(amico-box-name) { color: #2e2822; }
+        .amico-box .amico-box-layer::highlight(amico-box-mark) { color: #5c4c3a; }
+        .amico-box .amico-box-layer::highlight(amico-box-other) {
+            color: #9c171a;
+            background-color: rgba(156, 23, 26, 0.12);
+            text-decoration: underline wavy #9c171a;
+        }
+        .amico-box .amico-box-stack > textarea::selection {
+            background-color: #cfdcc3;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .amico-box .amico-box-stack > textarea::placeholder {
+            color: #6a5e4f;
+            -webkit-text-fill-color: #6a5e4f;
+            opacity: 1;
+        }
+        /* A mark beside a line with a problem: a disc for an error, a triangle
+           for a warning. Hovered or focused, it shows what the problem is. */
+        .amico-box .amico-box-marks {
+            grid-column: 1;
+            grid-row: 1;
+            position: relative;
+            width: 20px;
+        }
+        .amico-box .amico-box-problem {
+            position: absolute;
+            left: 0;
+            width: 20px;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #2e2822;
+            font: inherit;
+            cursor: pointer;
+        }
+        .amico-box .amico-box-problem:focus-visible {
+            outline: 2px solid #22522c;
+            outline-offset: -2px;
+        }
+        .amico-box .amico-box-shape {
+            position: absolute;
+            left: 4px;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            margin-top: -6px;
+        }
+        .amico-box .amico-box-error .amico-box-shape {
+            background-color: #a3191c;
+            border-radius: 50%;
+        }
+        .amico-box .amico-box-warning .amico-box-shape {
+            background-color: #8a5300;
+            clip-path: polygon(50% 0, 100% 100%, 0 100%);
+        }
+        .amico-box .amico-box-tip {
+            display: none;
+            position: absolute;
+            left: 0;
+            top: 100%;
+            z-index: 5;
+            width: max-content;
+            max-width: min(32rem, 80vw);
+            padding: 4px 8px;
+            border: 1px solid #2e2822;
+            background-color: #fbf7ef;
+            color: #2e2822;
+            font-size: 14px;
+            line-height: 1.35;
+            text-align: left;
+            white-space: pre-line;
+        }
+        .amico-box .amico-box-problem:hover .amico-box-tip,
+        .amico-box .amico-box-problem:focus .amico-box-tip {
+            display: block;
+        }
+        .amico-box .amico-box-problem.amico-box-quiet .amico-box-tip {
+            display: none;
+        }
+        /* Below 16 pixels, iOS enlarges the page when a text box takes the focus. */
+        @media (pointer: coarse) {
+            .amico-box .amico-box-layer,
+            .amico-box .amico-box-numbers {
+                font-size: 16px;
+                line-height: 24px;
+            }
+        }
+        /* box:end */
     </style>
 </head>
 <body>
@@ -384,6 +622,7 @@
 <script src="editor/messages-it.js"></script>
 <script src="editor/program.js"></script>
 <script src="editor/language.js"></script>
+<script src="editor/box.js"></script>
 <script src="editor/page.js"></script>
 </body>
 </html>

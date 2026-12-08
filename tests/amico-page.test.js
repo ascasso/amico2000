@@ -120,7 +120,8 @@ test('every element the script looks for is in the page, once', () => {
 test('the scripts come in an order in which each finds what it needs', () => {
     const scripts = [...PAGE.matchAll(/<script src="([^"]+)"><\/script>/g)].map(([, src]) => src);
     assert.deepEqual(scripts, ['lang.js', 'cpu6502.js', 'amico2000.js', 'tape-audio.js', 'compiler/emit.js', 'compiler/compile.js',
-        'editor/examples.js', 'editor/messages-it.js', 'editor/program.js', 'editor/language.js', 'editor/page.js']);
+        'editor/examples.js', 'editor/messages-it.js', 'editor/program.js', 'editor/language.js', 'editor/box.js',
+        'editor/page.js']);
     // lang.js in <head>, so that the page is drawn in one language only.
     assert.ok(PAGE.indexOf('<script src="lang.js">') < PAGE.indexOf('</head>'));
     for (const src of scripts) assert.ok(fs.existsSync(path.join(ROOT, src)), src);
@@ -133,7 +134,7 @@ test('the scripts come in an order in which each finds what it needs', () => {
     const { evaluate } = loadAsPage(scripts.slice(1), { document });
     assert.deepEqual(waiting, ['DOMContentLoaded'], 'editor/page.js starts when the document is read, and not before');
     for (const name of ['CPU6502', 'Amico2000', 'AmicoTapeAudio', 'AmicoEmit', 'AmicoCompiler', 'AmicoExamples',
-        'AmicoMessagesIt', 'AmicoProgram', 'AmicoLanguage', 'AmicoPage']) {
+        'AmicoMessagesIt', 'AmicoProgram', 'AmicoLanguage', 'AmicoBox', 'AmicoPage']) {
         assert.notEqual(evaluate(`typeof ${name}`), 'undefined', name);
     }
 });
