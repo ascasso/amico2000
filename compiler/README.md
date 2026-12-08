@@ -64,12 +64,14 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 ## Games from the supplement
 
 Among the games the supplement's Appendice 2 prints in machine code are a
-lunar lander, Filetto, Battaglia navale, Asteroidi and a slot machine. Each
+lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine and
+Duesette. Each
 written again here keeps as close to the original as the language allows,
 says at its top where it does not, and starts with `AD 0200 RUN`.
 `tests/amico-games.test.js` plays each on the emulated board: the lander,
-the battleship, the asteroids and the slot machine against the original,
-the same keys to both, and Filetto in every position of the game.
+the battleship, the asteroids, the slot machine and the two sevens against
+the original, the same keys to both, and Filetto in every position of the
+game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -158,6 +160,19 @@ What reading and running the originals found, faults included, is in the
   and does the step of the game the showing is for. 496 bytes, where the
   original is 209.
   [Original listing](../docs/manual-extraction/listings/slot-machine-0200.hex)
+- [sevens.amico](examples/sevens.amico) is Duesette, a game for two. At
+  RUN the digits' patterns turn over; REG leaves two on the data digits,
+  the left the model. Each hex key moves the right one's bits up a place
+  and lays the key's over them; make it the model and the address digits
+  say "bEnE" and blink. Each player has four moves, each marked on an
+  address digit. It plays as the original, showing for showing, with the
+  same numbers in the same bytes, at its pace within a hundredth and a
+  half. It keeps the original's "settematto", which is not the page's: a
+  right digit whose bits moved up are the leftmost digit's byte also wins,
+  which in the first three moves is a blank right digit. It counts the
+  pause between blinks in a variable, where the original uses the stack
+  pointer. 334 bytes, where the original is 158.
+  [Original listing](../docs/manual-extraction/listings/duesette-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

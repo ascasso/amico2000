@@ -1107,3 +1107,126 @@ test('the Slot machine keeps the original\'s time, at every step of a play and a
     tick(m, 200000);
     assert.equal(shown(m).slice(4), '25');
 });
+
+// ---- Two sevens ----------------------------------------------------------
+
+const START = 0xff7e;
+
+/**
+ * A game of Duesette, noted at each call of the monitor's START, which both
+ * programs call to show the six digits: the digits' bytes at $8F-$94, the
+ * bytes $00, $01, $03, $04 and $05, and the four bytes past the digits that
+ * the turning segments reach, $95-$98. `keys` are [from, to, key]: the key
+ * is held from one showing to another. `poke` is put into memory first.
+ */
+function sevensGame(m, keys, showings, poke = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    m.cpu.PC = 0x0200;
+    const seen = [];
+    const at = [];
+    const end = m.cpu.cycles + showings * 40000;
+    while (seen.length < showings && m.cpu.cycles < end) {
+        if (m.cpu.PC === START) {
+            const n = seen.length;
+            for (const [from, to, key] of keys) {
+                if (n === from) m.keyDown(key);
+                if (n === to) m.keyUp(key);
+            }
+            const mem = m.cpu.memory;
+            seen.push(hex(mem.slice(0x8f, 0x95)) + ' ' + hex([0x00, 0x01, 0x03, 0x04, 0x05].map((a) => mem[a])) + ' ' + hex(mem.slice(0x95, 0x99)));
+            at.push(m.cpu.cycles);
+        }
+        m.cpu.step();
+    }
+    return { seen, at };
+}
+
+function sevensBoth(keys, showings, poke) {
+    return {
+        original: sevensGame(boardWith('duesette-0200.hex'), keys, showings, poke),
+        amico: sevensGame(amicoBoard('sevens.amico'), keys, showings, poke)
+    };
+}
+
+/** The fewest hex keys that take the right digit from `right` to the model. */
+function keysToModel(right, model) {
+    const goal = (x) => ((x << 1) & 0xff) === ((model << 1) & 0xff);
+    const from = new Map([[right, null]]);
+    const queue = [right];
+    while (queue.length) {
+        const x = queue.shift();
+        for (let key = 0; key < 16; key++) {
+            const y = ((x << 1) | key) & 0xff;
+            if (from.has(y)) continue;
+            from.set(y, [x, key]);
+            if (goal(y)) {
+                const keys = [];
+                for (let z = y; from.get(z); z = from.get(z)[0]) keys.unshift(from.get(z)[1]);
+                return keys;
+            }
+            queue.push(y);
+        }
+    }
+    return null;
+}
+
+/** REG held from showing 250, then `digits`, each held 20 showings in 40. */
+const sevensKeys = (digits, after = []) => [[250, 270, 'r'], ...digits.map((d, i) => [300 + i * 40, 320 + i * 40, d.toString(16)]), ...after];
+
+test('Two sevens plays as the original, showing for showing: the turning, REG, moves over rounds, the win, the blinking and RUN', () => {
+    // At showing 250, $04 is $FC; REG is read at the next tenth showing, and
+    // the model is $04 as it is then.
+    const { original: first } = sevensBoth(sevensKeys([]), 300);
+    const model = parseInt(first.seen[299].slice(8, 10), 16);
+    const right = parseInt(first.seen[299].slice(10, 12), 16);
+    assert.equal(right, model ^ 0x55, 'the right digit is the model with every other bit turned over');
+    const digits = keysToModel(right, model);
+    assert.ok(digits.length > 4, 'more than one round of moves');
+    const end = 300 + digits.length * 40;
+    // RUN held long enough to be seen, then a second game begins.
+    const keys = sevensKeys(digits, [[end + 600, end + 1100, 'Enter']]);
+    const { original, amico } = sevensBoth(keys, end + 1500);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.ok(original.seen.some((s) => s.startsWith('7c7b377b')), 'bEnE');
+    const last = amico.seen[end + 1499];
+    assert.ok(!last.startsWith('7c7b377b') && last.slice(0, 12) !== amico.seen[end + 1489].slice(0, 12), 'turning again');
+});
+
+test('Two sevens wins on "settematto" as the original: the right digit, moved up, as the leftmost digit\'s byte', () => {
+    // Seven 0s push the right digit's bits out; the eighth move, a 1, makes
+    // it $01, moved up $02, and lights the leftmost digit's second segment:
+    // the leftmost digit's byte is 2. The original compares the two.
+    const digits = [0, 0, 0, 0, 0, 0, 0, 1];
+    const end = 300 + digits.length * 40;
+    const { original, amico } = sevensBoth(sevensKeys(digits), end + 900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.ok(!['01', '81'].includes(amico.seen[end].slice(8, 10)), 'not the model\'s win');
+    assert.ok(amico.seen[end + 899].startsWith('7c7b377b'), 'bEnE');
+    assert.equal(amico.seen[end - 20].slice(10, 12), '01', 'the right digit');
+});
+
+test('Two sevens takes a key once however long it is held, and passes over the function keys, as the original', () => {
+    const keys = [[250, 270, 'r'], [300, 600, '3'], [620, 640, 'ArrowUp'], [660, 680, 'Enter'], [700, 720, '+'], [740, 760, '7']];
+    const { original, amico } = sevensBoth(keys, 900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    // Two moves: one segment on each of the two right-hand address digits.
+    assert.equal(amico.seen[899].slice(0, 8), '00000101');
+});
+
+test('Two sevens keeps the original\'s time, within a hundredth and a half, and its blinking within a thousandth', () => {
+    const digits = [0, 0, 0, 0, 0, 0, 0, 1];
+    const end = 300 + digits.length * 40;
+    const { original, amico } = sevensBoth(sevensKeys(digits), end + 1100);
+    const per = (at, from, to) => (at[to] - at[from]) / (to - from);
+    for (const [step, from, to] of [['turning', 10, 240], ['waiting for a key', 300, 600], ['winning', end + 300, end + 500]]) {
+        const ratio = per(amico.at, from, to) / per(original.at, from, to);
+        assert.ok(ratio >= 1 && ratio < 1.015, `${step}: ${ratio}`);
+    }
+    // The dark spells of the blinking: "bEnE" goes out for a third of a
+    // second, all but the right digit, which START leaves lit.
+    const spells = ({ at }) => at.slice(1).map((t, i) => t - at[i]).filter((gap) => gap > 100000);
+    const [a, o] = [spells(amico), spells(original)];
+    assert.equal(a.length, o.length);
+    assert.ok(o.length >= 2);
+    for (let i = 0; i < o.length; i++) assert.ok(Math.abs(a[i] / o[i] - 1) < 0.001, `${a[i]} against ${o[i]}`);
+});

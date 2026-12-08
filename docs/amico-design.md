@@ -372,6 +372,12 @@ only when they change, as the original draws them, which a showing that
 always counted sixteens made up to five hundredths slow at 99. Subroutines and shifts (item 13 of `docs/open-work.md`)
 would bring both near their originals.
 
+Duesette came next, 334 bytes against 158. The original makes its moves
+with `ASL` and `ORA`, where Amico adds a byte to itself, and counts its
+pause between blinks in the stack pointer, where Amico counts a
+variable; most of the rest is a comparison and a branch for each of the
+original's, the same in number.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

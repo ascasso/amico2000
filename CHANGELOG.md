@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Duesette of the supplement as an example of Amico,
+  `compiler/examples/sevens.amico`, on the Amico page's menu as "Two
+  sevens" and "Duesette". It plays as its original, the same keys to
+  both, showing for showing of the displays, through REG, rounds of
+  moves, both kinds of win, the blinking and RUN, at its pace within a
+  hundredth and a half; `tests/amico-games.test.js`. It keeps the
+  original's "settematto", which is not the page's, and says so at its
+  top. Asked for by the owner.
 - Duesette and Caccia al numero, the supplement's games of pages 106
   and 107, transcribed in `docs/manual-extraction/listings/` and run on
   the emulated board. Four readings of the scan, on four models, agree
