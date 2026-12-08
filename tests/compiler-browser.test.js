@@ -117,6 +117,13 @@ test('loaded as scripts, it refuses a mistake in the module\'s own words', () =>
     assert.ok(refusals >= 7, 'the mistakes are refused: ' + refusals);
 });
 
+test('loaded as scripts, the compiler gives the same account of a program\'s text', () => {
+    const lexicon = loadAsPage(FILES).evaluate('AmicoCompiler.lexicon');
+    assert.ok(lexicon.words.length > 0);
+    // Frozen things of another scope, compared by what they hold.
+    assert.deepEqual(JSON.parse(JSON.stringify(lexicon)), JSON.parse(JSON.stringify(asModule.lexicon)));
+});
+
 test('compile.js says which script is missing when emit.js was not loaded before it', () => {
     assert.throws(() => loadAsPage(['compiler/compile.js']), /AmicoEmit is not defined/);
 });

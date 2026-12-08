@@ -81,6 +81,30 @@ function pieces(text) {
     };
 }
 const RESERVED = new Set(['if', 'else', 'end', 'loop', 'stop', 'const', 'table', 'byte', 'in', 'display', 'keypad', 'call', 'for', 'break', 'next', 'and', 'or', 'decimal']);
+// A line ends at LF, at CR LF or at a CR alone, as old Macs wrote it. Split
+// at LF only, a CR-only file is one line, and a `#` in it comments out
+// every statement after it without a word. It ends as well at either of
+// Unicode's two separators, U+2028 and U+2029, which an editor shows as
+// the end of a line and which are otherwise spaces: two statements with
+// one between them would be read as one line.
+const LINE_END = /\r\n|[\r\n\u2028\u2029]/;
+// From this mark to the end of its line nothing is read, wherever the mark
+// stands: inside the quotes of a text for the displays too.
+const COMMENT = '#';
+// What a program's text is taken to be made of, for an editor that colours
+// it and numbers its lines: where a line ends, where a comment starts, what
+// a piece and a name are, and which words are the language's own. They are
+// the rules this file reads by, handed out as text, so that an editor
+// follows them and has none of its own to drift from them. A pattern is
+// given as its source: the one for a piece is used here with a place kept
+// in it, which nothing outside should be able to move.
+const LEXICON = Object.freeze({
+    lineEnd: LINE_END.source,
+    comment: COMMENT,
+    piece: PIECE.source,
+    name: NAME.source,
+    words: Object.freeze([...RESERVED])
+});
 const ARITHMETIC = new Map([['+', 'ADC'], ['-', 'SBC'], ['&', 'AND'], ['|', 'ORA'], ['^', 'EOR']]);
 // CMP leaves the carry set when A is not below what it was compared with,
 // and Z set when the two are equal. Four of the six comparisons are one
@@ -845,15 +869,9 @@ function compile(source) {
     }
 
     emit('CLD'); // RUN restores the saved status, including the previous program's D flag.
-    // A line ends at LF, at CR LF or at a CR alone, as old Macs wrote it. Split
-    // at LF only, a CR-only file is one line, and a `#` in it comments out
-    // every statement after it without a word. It ends as well at either of
-    // Unicode's two separators, U+2028 and U+2029, which an editor shows as
-    // the end of a line and which are otherwise spaces: two statements with
-    // one between them would be read as one line.
-    for (const raw of source.split(/\r\n|[\r\n\u2028\u2029]/)) {
+    for (const raw of source.split(LINE_END)) {
         line++;
-        const text = raw.split('#', 1)[0].trim();
+        const text = raw.split(COMMENT, 1)[0].trim();
         if (text) statement(text);
     }
     if (blocks.length) { line = blocks.at(-1).line; fail('Missing end: this ' + blocks.at(-1).kind + ' is never closed'); }
@@ -909,7 +927,7 @@ function compile(source) {
     return result;
 }
 
-return { compile };
+return { compile, lexicon: LEXICON };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -532,6 +532,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Amico's compiler says what it takes a program's text to be made of, as
+  `lexicon` beside `compile`: where a line ends, the mark that starts a
+  comment, the patterns for a piece and for a name, and the language's
+  eighteen words. They are the rules the compiler reads by, handed out as
+  text and frozen, for the editor of the page where Amico is to be written:
+  an editor with rules of its own would sooner or later number a line or
+  colour a word differently from the compiler. The rule for the end of a
+  line and the comment mark, which stood inside the loop that reads a
+  program, are now named constants; nothing a program compiles to has
+  changed. `tests/compiler-lexicon.test.js` holds each to what the compiler
+  does.
 - Amico's compiler can be loaded by a page as well as by Node.
   `compiler/emit.js` and `compiler/compile.js` are each wrapped so that
   Node still gets a module, and a page that loads them with two `<script>`
