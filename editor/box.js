@@ -957,7 +957,12 @@ const AmicoBox = (() => {
             applying = true;
             heard = false;
             try {
-                if (edit.from !== edit.to || edit.insert !== '') {
+                // A stretch replaced by what it holds already, as Tab over
+                // blank lines, is left alone. Replaced all the same, a
+                // selection made backwards came back forwards, its caret at
+                // the other end, where the page was told the caret's line
+                // had moved and the next Shift+arrow grew it.
+                if (before.slice(edit.from, edit.to) !== edit.insert) {
                     textarea.setSelectionRange(edit.from, edit.to);
                     let done = false;
                     try {
@@ -976,7 +981,7 @@ const AmicoBox = (() => {
                         textarea.dispatchEvent(typeof view.InputEvent === 'function' ? new view.InputEvent('input', init) : new view.Event('input', init));
                     }
                 }
-                textarea.setSelectionRange(edit.start, edit.end);
+                if (textarea.selectionStart !== edit.start || textarea.selectionEnd !== edit.end) textarea.setSelectionRange(edit.start, edit.end);
             } finally {
                 applying = false;
             }

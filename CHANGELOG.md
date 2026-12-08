@@ -1198,6 +1198,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, Tab over a selection of blank lines, which
+  has nothing to indent, turned a selection made backwards into one made
+  forwards, so that Shift and an arrow then grew it from the wrong end.
+  An edit that would change nothing is now left alone. Found by Codex.
 - A rule of the page marked `!important` could move the coloured text
   box's own text box away from the colours drawn over it, or make its
   hidden text show, and nothing noticed. What holds it in place and
