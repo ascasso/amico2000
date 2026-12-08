@@ -728,6 +728,29 @@ test('Asteroids flies as the original, read for read, with no key and with keys'
     }
 });
 
+test('Asteroids takes the count to its first row from memory, as the original, and so flies a second flight as it', () => {
+    // Neither program sets $E9. On a board just switched on it is 0 and the
+    // first row comes after 256 showings; after a flight it is what that
+    // flight left, and on a board's own memory it is anything.
+    const keys = (n) => (n % 9 === 4 ? '3' : n % 17 === 8 ? '0' : null);
+    for (const count of [0x01, 0x05, 0x30, 0x80, 0xff]) {
+        const original = boardWith('asteroidi-0200.hex', { 0xe9: count });
+        const amico = amicoBoard('asteroids.amico');
+        amico.cpu.memory[0xe9] = count;
+        assert.deepEqual(flight(amico, 0xec, 400, keys), flight(original, 0xf9, 400, keys), `$E9 at $${count.toString(16)}`);
+    }
+    // A flight, and AD 0200 RUN again: the second starts from the count
+    // the first left, $30 here, its first row 1.66 seconds in, not nine.
+    const original = boardWith('asteroidi-0200.hex');
+    const amico = amicoBoard('asteroids.amico');
+    for (const flown of [1, 2]) {
+        const o = flight(original, 0xf9, 400, null);
+        const a = flight(amico, 0xec, 400, null);
+        assert.deepEqual(a, o, `flight ${flown}`);
+        assert.equal(o.length, flown === 1 ? 70 : 28, `flight ${flown}: reads before the hit`);
+    }
+});
+
 test('Asteroids shows the original\'s field, row for row, flown along the best path through it', () => {
     // The 43 rows both read alike, from $02D5 to $02FF, with the six digits
     // as lit at each read of the keys: the field's three rows on each, and

@@ -7,14 +7,15 @@
 # the flight, and the score is shown. RES and AD 0200 RUN fly again.
 #
 # The original's numbers, at the original's places, and its timing to a
-# thousandth: a row every 48 showings of the displays, 1.66 seconds, and
-# the first after 256, as the original's comes when memory holds zero, as
-# the emulator's does. Two things are not as there:
+# thousandth over a flight: a row every 48 showings of the displays, 1.66
+# seconds. The count to the first row is not set, there or here: it is
+# what the last flight left, or 256 showings, nine seconds, on a board
+# that has just been switched on. Two things are not as there:
 # - The original's field is 48 rows long, at $02D5, and is meant to come
 #   round again, but the program wraps it as if it began a page: past
 #   $02FF it reads its own code as asteroids, and six rows into that there
-#   is nowhere left to fly. No score above 48 can be made there. Here the
-#   field comes round.
+#   is nowhere left to fly. No score above 49 can be made there, and 48
+#   from a board just switched on. Here the field comes round.
 # - The original keeps the score in the display's fields, which HLT takes
 #   for the monitor's address. Here it is kept apart and shown at the end,
 #   so that a flight halted and taken up again with RUN keeps its score.
@@ -30,7 +31,8 @@ byte row at $e2
 byte ship at $e7
 # $FF while the ship is lit, $00 while it is dark: each five showings.
 byte blink at $e8
-# Showings until the field comes down a row.
+# Showings until the field comes down a row. Never set at the start, as
+# in the original: what the last flight left, or 0 on a board just on.
 byte wait at $e9
 # The score, in decimal, lowest byte first. The original keeps it in the
 # display's fields, which HLT takes; here they are given it at the end.
@@ -50,7 +52,6 @@ row = $d5
 place = 3
 ship = $04
 blink = $ff
-wait = 0
 score[0] = 0
 score[1] = 0
 score[2] = 0

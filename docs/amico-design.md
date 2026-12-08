@@ -359,7 +359,7 @@ Filetto is the other way: 507 bytes against the original's 614, because
 it leaves out what did not fit, its forks above all, and keeps the game
 as seen; its top says what it leaves out.
 
-Asteroidi and the slot machine came the same day. Asteroidi is 428 bytes
+Asteroidi and the slot machine came the same day. Asteroidi is 426 bytes
 against 278: a shift of a bit is a table of the six digits' bits, and
 its score of three decimal bytes is a sum with a comparison for each
 carry, as the lander's are. The slot machine is 503 against 209, nearly

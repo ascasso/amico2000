@@ -1296,6 +1296,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Asteroids, the Amico version, set the count to its first row at every
+  start, where the original sets it never: on the emulator only a first
+  flight after power-on was alike, and a second one waited nine seconds
+  for its first row, where the original waits 1.66. It now leaves `$E9`
+  as it finds it, and is two bytes shorter. Found by the review; a test
+  flies both programs twice in a sitting and from five counts left in
+  memory.
 - A key row is chosen by Port B's bits 1 to 4, as the board's 74LS145 has
   it, whatever bit 0 is. The emulator heard a key only with Port B at
   exactly 1, 3 or 5, the values the monitor uses, so a program that scans
