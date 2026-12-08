@@ -662,3 +662,177 @@ test('Filetto in Amico blinks slowly enough for the page to show it, where the o
     assert.ok(shownAt > 0, 'the original\'s first mark');
     assert.equal(darkest(original, shownAt, original.getDisplay()[shownAt]), 0, 'never seen dark');
 });
+
+// ---- Asteroids -----------------------------------------------------------
+
+const { plan, fly: pilotFly, columnOf } = require('./helpers/asteroids');
+
+const KEY_READ = 0xff57;
+
+/**
+ * A flight, started at $0200, noted at each read of the keys: the field's
+ * row, the ship, its blink, the count to the next row and the score, which
+ * is at `scoreAt`, lowest byte first, and the six digits as they are lit.
+ * `choose(read, machine)` names a key to hold
+ * until the next read, or nothing. Ends at `reads` reads, or after
+ * `cycles`: once hit, neither program reads the keys again.
+ */
+function flight(m, scoreAt, reads, choose, cycles = 200e6) {
+    const seen = [];
+    let held = null;
+    const start = m.cpu.cycles;
+    m.cpu.PC = 0x0200;
+    while (seen.length < reads && m.cpu.cycles - start < cycles) {
+        if (m.cpu.PC === KEY_READ) {
+            const mem = m.cpu.memory;
+            seen.push(hex([mem[0xe2], mem[0xe7], mem[0xe8], mem[0xe9], mem[scoreAt + 2], mem[scoreAt + 1], mem[scoreAt]]) +
+                ' ' + hex(m.getDisplay()));
+            if (held) m.keyUp(held);
+            held = choose ? choose(seen.length, m) : null;
+            if (held) m.keyDown(held);
+        }
+        m.cpu.step();
+    }
+    if (held) m.keyUp(held);
+    return seen;
+}
+
+/** The score of the Amico version, at $EC-$EE, as a number. */
+function amicoScore(m) {
+    const bcd = (at) => (m.cpu.memory[at] >> 4) * 10 + (m.cpu.memory[at] & 15);
+    return bcd(0xee) * 10000 + bcd(0xed) * 100 + bcd(0xec);
+}
+
+/** The field of the Amico version, as the original's bytes at $02D5. */
+function amicoField(count) {
+    const original = boardWith('asteroidi-0200.hex').cpu.memory;
+    const rows = [];
+    for (let k = 0; rows.length < count; k = (k + 1) % 48) rows.push(original[0x02d5 + k]);
+    return rows;
+}
+
+/** A pilot along `columns`, for either program. */
+const pilot = (columns, score) => ({
+    columns,
+    atKeyRead: (m) => m.cpu.PC === KEY_READ,
+    afterKeyRead: (m) => m.cpu.PC < 0xfe00,     // back from the key routine
+    state: (m) => ({ step: score(m), ship: columnOf(m.cpu.memory[0xe7]) })
+});
+
+test('Asteroids flies as the original, read for read, with no key and with keys', () => {
+    for (const keys of [null, (n) => (n % 7 === 3 ? '0' : n % 11 === 5 ? '3' : n % 13 === 4 ? '7' : null)]) {
+        const original = flight(boardWith('asteroidi-0200.hex'), 0xf9, 400, keys);
+        const amico = flight(amicoBoard('asteroids.amico'), 0xec, 400, keys);
+        assert.deepEqual(amico, original);
+        assert.ok(original.length > 60 && original.length < 400, `${original.length} reads, then hit`);
+    }
+});
+
+test('Asteroids shows the original\'s field, row for row, flown along the best path through it', () => {
+    // The 43 rows both read alike, from $02D5 to $02FF, with the six digits
+    // as lit at each read of the keys: the field's three rows on each, and
+    // the ship.
+    const rows = amicoField(43);
+    const { columns } = plan(rows, 2);
+    const step = (m) => (m.cpu.memory[0xe2] - 0xd5) & 0xff;
+    const choose = (n, m) => {
+        const want = columns[Math.min(step(m), 42)];
+        const ship = columnOf(m.cpu.memory[0xe7]);
+        return want > ship ? '0' : want < ship ? '3' : null;
+    };
+    const reads = (m, scoreAt) => {
+        const seen = flight(m, scoreAt, 600, choose);
+        return seen.slice(0, seen.findIndex((state) => state.startsWith('00')));
+    };
+    const original = reads(boardWith('asteroidi-0200.hex'), 0xf9);
+    const amico = reads(amicoBoard('asteroids.amico'), 0xec);
+    assert.ok(original.length > 400, `${original.length} reads`);
+    assert.deepEqual(amico, original);
+});
+
+test('Asteroids keeps the original\'s time, to a thousandth', () => {
+    const time = (m, scoreAt) => {
+        const at = [];
+        m.cpu.PC = 0x0200;
+        let row = null;
+        // The rows as they come down, after the program's own first $D5.
+        while (at.length < 5) {
+            if (m.cpu.memory[0xe2] !== row) { row = m.cpu.memory[0xe2]; at.push(m.cpu.cycles); }
+            m.cpu.step();
+        }
+        return at.slice(1);
+    };
+    const original = time(boardWith('asteroidi-0200.hex'));
+    const amico = time(amicoBoard('asteroids.amico'));
+    // The first row after 256 showings, then 48 to a row: 1.66 seconds.
+    for (const n of [1, 2, 3]) {
+        const ratio = (amico[n] - amico[0]) / (original[n] - original[0]);
+        assert.ok(Math.abs(ratio - 1) < 0.001, `row ${n}: ${ratio}`);
+    }
+});
+
+test('Asteroids flies as the original until the original runs into its own code, and the field then comes round', () => {
+    // The best path through the original, which is hit at 48, flown by both:
+    // the two agree for the 43 rows of the field the original reads, the
+    // Amico version flies on through its field again, and goes past 48.
+    const original = boardWith('asteroidi-0200.hex');
+    const rowsOriginal = [];
+    for (let low = 0xd5; rowsOriginal.length < 100; low = (low + 1) & 0xff) {
+        if (low === 0x30) low = 0;
+        rowsOriginal.push(original.cpu.memory[0x0200 + low]);
+    }
+    const rowsAmico = amicoField(200);
+    assert.deepEqual(rowsAmico.slice(0, 43), rowsOriginal.slice(0, 43));
+    assert.equal(plan(rowsOriginal, 2).reached, 48);
+    const best = plan(rowsAmico, 2);
+    assert.equal(best.reached, 200, 'a pilot can fly the field round and round');
+
+    const m = amicoBoard('asteroids.amico');
+    m.cpu.PC = 0x0200;
+    pilotFly(m, { ...pilot(best.columns, amicoScore), over: (b) => amicoScore(b) >= 100, cycles: 250e6 });
+    assert.equal(amicoScore(m), 100, 'past 48, and on to 100');
+    // Left alone from there, it is hit, and the score is shown.
+    for (let t = 0; t < 600 && m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0400; t++) tick(m, 100000);
+    tick(m, 200000);
+    const score = shown(m);
+    assert.match(score, /^0001\d\d$/);
+    assert.equal(Number(score), amicoScore(m));
+});
+
+test('Asteroids moves its ship with 0 and 3 only, and stops it at either end', () => {
+    const m = amicoBoard('asteroids.amico');
+    const seen = flight(m, 0xec, 30, (n) => (n <= 4 ? '0' : n <= 12 ? '3' : n <= 16 ? 'a' : null));
+    const ships = seen.map((state) => state.slice(2, 4));
+    // A key held at a read moves it a digit by the next: from $04 left to
+    // $20, and there it stays; then right to $01, and there it stays; A
+    // does nothing.
+    assert.deepEqual(ships.slice(0, 18), ['04', '08', '10', '20', '20', '10', '08', '04', '02', '01', '01', '01', '01', '01', '01', '01', '01', '01']);
+});
+
+test('Asteroids keeps its score through HLT and RUN, where the original\'s is the monitor\'s address', () => {
+    const fieldAt = (m, rows) => {
+        // Fly by the best path until `rows` rows have come down.
+        const best = plan(amicoField(60), 2);
+        pilotFly(m, { ...pilot(best.columns, (b) => b.cpu.memory[0xe2] - 0xd5 & 0xff), over: (b) => ((b.cpu.memory[0xe2] - 0xd5) & 0xff) >= rows, cycles: 60e6 });
+    };
+    const m = amicoBoard('asteroids.amico');
+    m.cpu.PC = 0x0200;
+    while (m.cpu.memory[0xe2] !== 0xd5) m.cpu.step();
+    fieldAt(m, 5);
+    assert.equal(amicoScore(m), 5);
+    press(m, 'h');
+    assert.match(shown(m), /^0[23]/, 'HLT shows the monitor the address');
+    press(m, 'Enter');
+    fieldAt(m, 7);
+    assert.equal(amicoScore(m), 7, 'the score goes on from where it was');
+
+    const o = boardWith('asteroidi-0200.hex');
+    o.cpu.PC = 0x0200;
+    while (o.cpu.memory[0xe2] !== 0xd5) o.cpu.step();
+    const bestO = plan(amicoField(60), 2);
+    pilotFly(o, { ...pilot(bestO.columns, (b) => b.cpu.memory[0xe2] - 0xd5 & 0xff), over: (b) => ((b.cpu.memory[0xe2] - 0xd5) & 0xff) >= 5, cycles: 60e6 });
+    assert.equal(o.cpu.memory[0xf9], 0x05);
+    press(o, 'h');
+    press(o, 'Enter');
+    assert.notEqual(o.cpu.memory[0xf9], 0x05, 'the original\'s score is now part of an address');
+});

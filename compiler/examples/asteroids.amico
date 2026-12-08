@@ -1,0 +1,143 @@
+# Asteroids, after "Asteroidi" in the Sperimentare supplement (Appendice 2,
+# page 102). A ship flies into a field of asteroids. The six digits are
+# the field, three rows to a digit, their bottom, middle and top bars; the
+# ship is the bottom bar that blinks. 0 moves it left and 3 right, a digit
+# at a time, and held they go on moving it. Every so often the field comes
+# down a row, and each row passed is a point. An asteroid on the ship ends
+# the flight, and the score is shown. RES and AD 0200 RUN fly again.
+#
+# The original's numbers, at the original's places, and its timing to a
+# thousandth: a row every 48 showings of the displays, 1.66 seconds, and
+# the first after 256, as the original's comes when memory holds zero, as
+# the emulator's does. Two things are not as there:
+# - The original's field is 48 rows long, at $02D5, and is meant to come
+#   round again, but the program wraps it as if it began a page: past
+#   $02FF it reads its own code as asteroids, and six rows into that there
+#   is nowhere left to fly. No score above 48 can be made there. Here the
+#   field comes round.
+# - The original keeps the score in the display's fields, which HLT takes
+#   for the monitor's address. Here it is kept apart and shown at the end,
+#   so that a flight halted and taken up again with RUN keeps its score.
+
+byte port_a at $fd00
+byte port_b at $fd01
+byte control at $fd03
+
+# The field's bottom row, as the original's pointer to it: $D5 for the
+# first, $D6 for the next, on to $04, after which it comes round to $D5.
+byte row at $e2
+# The ship's digit, as a bit: $20 the leftmost, $01 the rightmost.
+byte ship at $e7
+# $FF while the ship is lit, $00 while it is dark: each five showings.
+byte blink at $e8
+# Showings until the field comes down a row.
+byte wait at $e9
+# The score, in decimal, lowest byte first. The original keeps it in the
+# display's fields, which HLT takes; here they are given it at the end.
+byte score[3] at $ec
+
+# The original's field, $02D5-$0307: a bit to a digit, $20 the leftmost.
+# Rows 48 and 49 show only at the top while row 47 is at the bottom.
+const field = table byte = 0, 0, 0, $04, 0, $08, 0, $06, $12, 0, $11, 0, $05, 0, $2c, 0, $16, 0, $29, 0, $16, 0, $2b, 0, $26, 0, $19, 0, $17, 0, $38, 0, $2e, 0, $09, 0, $1b, 0, $24, 0, $15, 0, $39, 0, $0d, 0, $21, 0, $10, 0, 0
+
+# The digits from the left, as bits and as Port B selects them.
+const bits = table byte = $20, $10, $08, $04, $02, $01
+const digits = table byte = $09, $0b, $0d, $0f, $11, $13
+# The bars of a row: the bottom row, the middle, the top.
+const bars = table byte = $08, $40, $01
+
+row = $d5
+place = 3
+ship = $04
+blink = $ff
+wait = 0
+score[0] = 0
+score[1] = 0
+score[2] = 0
+hit = 0
+
+loop
+    blink = blink ^ $ff
+    for showing in 1..5
+        # The six digits, each lit for some 5.8 ms, as the original's.
+        control = $89
+        at = row - $d5
+        for d in 0..5
+            bit = bits[d]
+            lit = 0
+            for r in 0..2
+                here = at + r
+                rock = field[here]
+                rock = rock & bit
+                if rock != 0
+                    bar = bars[r]
+                    lit = lit | bar
+                end
+            end
+            if blink == $ff and bit == ship
+                lit = lit | $08
+            end
+            port_b = digits[d]
+            port_a = lit
+            for slow in 1..2
+                for pause in 0..212
+                end
+            end
+            port_a = 0
+        end
+
+        # Every 48 showings the field comes down a row, and that is a point.
+        wait = wait - 1
+        if wait == 0
+            wait = $30
+            low = score[0]
+            decimal
+                low = low + 1
+            end
+            score[0] = low
+            if low == 0
+                mid = score[1]
+                decimal
+                    mid = mid + 1
+                end
+                score[1] = mid
+                if mid == 0
+                    high = score[2]
+                    decimal
+                        high = high + 1
+                    end
+                    score[2] = high
+                end
+            end
+            row = row + 1
+            if row == $05
+                row = $d5
+            end
+        end
+
+        # An asteroid in the bottom row where the ship is.
+        at = row - $d5
+        rock = field[at]
+        rock = rock & ship
+        if rock != 0
+            hit = 1
+            break
+        end
+    end
+    if hit == 1
+        break
+    end
+
+    key = keypad.read()
+    if key == 0 and place != 0
+        place = place - 1
+    else if key == 3 and place != 5
+        place = place + 1
+    end
+    ship = bits[place]
+end
+
+display.data = score[0]
+display.low = score[1]
+display.high = score[2]
+display.hold()
