@@ -1302,6 +1302,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The home page's date in `sitemap.xml` is 2026-12-08, for the fix that
+  day that lights a digit selected with Port B bit 0 low, which changes
+  what the board on the page shows. Found by the automated review of
+  pull request 61; `AGENTS.md` now names `amico2000.js` in the rule.
 - The Slot machine, the Amico version, kept the original's time only near
   25 tokens: it worked out the tokens' digits at every showing, and a
   showing at 99 tokens was 5.5% slow, at 5 tokens 2% fast. It now draws

@@ -57,7 +57,10 @@ This file provides repository guidance for agents working in this repository.
   what a visitor sees on a page, set that page's `<lastmod>` to the commit's
   date, the same local `%cs` date as the build stamp: the home page for a
   change to `index.html` or to a script that draws it (`main.js`, `lang.js`,
-  `display.js`), and `guide.html` or `guida.html` for a change to that guide.
+  `display.js`), or to `amico2000.js` when it changes what the board on the
+  page shows or does, as the fix of 2026-12-08 that lit digits selected
+  with Port B bit 0 low did; and `guide.html` or `guida.html` for a change
+  to that guide.
   A change to one guide usually means the other, since they are changed
   together. Leave the date alone for a change no visitor sees, such as a
   comment or a test. A new public page gets an entry of its own. Google uses
