@@ -700,7 +700,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the page then go to. A browser finds a window by name only among
   those related to the page, so an emulator opened on its own, not from
   this page or by the link that opened it, is not found and another
-  opens. Asked for by the owner. Tried in headless Chrome.
+  opens. A window gone to another site is brought back to the emulator,
+  an emulator at `/index` is found as at `/index.html`, and where the
+  browser refuses the window the link opens the emulator beside the page,
+  not in its place. Asked for by the owner. Tried in headless Chrome.
 - `AGENTS.md` names every browser check of the coloured text box and
   says to run them all after changing it; `docs/open-work.md`, item 15,
   lists what the two reviews of the box left open.

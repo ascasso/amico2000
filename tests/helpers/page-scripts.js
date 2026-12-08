@@ -87,9 +87,10 @@ function element(attributes, text = '') {
  */
 function pageStandIn({
     search = '', hash = '', stored = null, languages = ['en-US'],
-    storageWorks = true, replaceStateWorks = true, elements = {}
+    storageWorks = true, replaceStateWorks = true, elements = {},
+    page = 'https://example.test/index.html'
 } = {}) {
-    let address = new URL(`https://example.test/index.html${search}${hash}`);
+    let address = new URL(`${page}${search}${hash}`);
     const withoutFragment = (url) => url.href.replace(/#.*$/, '');
     const storage = new Map(stored === null ? [] : [['amico2000.lang', stored]]);
     const documentListeners = {};
@@ -131,6 +132,7 @@ function pageStandIn({
         window: { addEventListener: listen(windowListeners) },
         location: {
             get href() { return address.href; },
+            get protocol() { return address.protocol; },
             get pathname() { return address.pathname; },
             get search() { return address.search; },
             get hash() { return address.hash; },

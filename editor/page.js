@@ -330,23 +330,25 @@ const AmicoPage = (() => {
             // No address finds the window without loading anything in it,
             // and where there is none opens one, blank.
             const emulator = window.open('', link.target);
-            if (!emulator) return; // refused: the link goes where it would
+            // Refused: the link opens the emulator in a window of that
+            // name, its own target, and this page stays.
+            if (!emulator) return;
             event.preventDefault();
             if (notTheEmulator(emulator)) emulator.location.href = back.href;
             emulator.focus();
         });
         // A window that is blank, or that the emulator's window has since
-        // left for another page. One this page cannot read, another origin
-        // or a page kept apart from file://, is taken to be the emulator.
+        // left for another page. The emulator is the folder's page, whether
+        // its address ends in /, /index or /index.html. A window this page
+        // cannot read has gone to another site, unless the pages are files:
+        // a browser keeps every page from file:// apart, the emulator too.
         function notTheEmulator(win) {
+            const page = (address) => address.origin + address.pathname.replace(/\/index(\.html)?$/, '/');
             try {
                 // about:blank is a page of its own, with no origin.
-                const at = new URL(win.location.href);
-                const home = new URL(back.href);
-                const page = at.origin + at.pathname;
-                return page !== home.origin + home.pathname && page + 'index.html' !== home.origin + home.pathname;
+                return page(new URL(win.location.href)) !== page(new URL(back.href));
             } catch (err) {
-                return false;
+                return location.protocol !== 'file:';
             }
         }
 

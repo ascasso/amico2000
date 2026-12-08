@@ -101,8 +101,8 @@ const NEEDS_PROGRAM = ['save-asm', 'save-amtape', 'save-bin', 'save-wav'];
  * amico.html, started. `kept` is a program kept from an earlier visit;
  * `opener` is what window.opener is, and `open` stands for window.open().
  */
-function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null } = {}) {
-    const page = pageStandIn({ languages });
+function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null, at = undefined } = {}) {
+    const page = pageStandIn({ languages, page: at });
     if (kept !== null) page.storage.set('amico2000.source', kept);
     const elements = new Map(IDS.map((id) => [id, element(id === 'examples' ? 'select' : 'div')]));
     elements.get('to-emulator').setAttribute('target', 'amico2000-emulator');
@@ -239,34 +239,46 @@ test('the link goes to the emulator that opened the page, at that emulator\'s ow
 
 test('back to the emulator brings its window forward as it is, and opens one only where there is none', () => {
     const home = 'https://example.test/amico2000/index.html';
-    // A window as window.open() gives it, whose address is `href`, or one
-    // that cannot be read when `href` is null.
+    // A window as window.open() gives it, whose address is `href`; or, when
+    // `href` is null, one on another site, whose address this page may set
+    // and may not read.
     const windowAt = (href) => {
         const win = { focused: false, focus() { this.focused = true; } };
-        win.location = href === null ? { get href() { throw new Error('SecurityError'); }, set href(v) { throw new Error('SecurityError'); } }
+        let set = null;
+        win.location = href === null
+            ? { get href() { if (set === null) throw new Error('SecurityError'); return set; }, set href(v) { set = v; } }
             : { href };
         return win;
     };
-    for (const [at, goes] of [
+    for (const [at, goes, page] of [
         ['https://example.test/amico2000/index.html', false],
         ['https://example.test/amico2000/', false],
+        ['https://example.test/amico2000/index', false],
         ['https://example.test/amico2000/index.html?lang=it#program=0200.qg', false],
-        [null, false],
         ['about:blank', true],
-        ['https://example.test/amico2000/guide.html', true]
+        ['https://example.test/amico2000/guide.html', true],
+        ['https://example.test/amico2000/indexes.html', true],
+        [null, true],
+        // From file:// a browser keeps every page apart, the emulator too.
+        [null, false, 'file:///Users/someone/amico2000/amico.html']
     ]) {
         const win = windowAt(at);
         const asked = [];
-        const { $ } = openAmicoPage({ open: (...args) => { asked.push(args); return win; } });
+        const { $ } = openAmicoPage({ open: (...args) => { asked.push(args); return win; }, at: page });
         const click = $('back').fire('click', { button: 0 });
         assert.deepEqual(asked, [['', 'amico2000-emulator']], at);
         assert.equal(click.defaultPrevented, true, at);
         assert.equal(win.focused, true, at);
-        if (at !== null) assert.equal(win.location.href, goes ? home : at, at);
+        // A window left as it is has the address it had, or none to read.
+        if (at === null && !goes) assert.throws(() => win.location.href, /SecurityError/, 'left as it is');
+        else assert.equal(win.location.href, goes ? home : at, at);
     }
 
-    // Refused, as a popup can be: the link goes where it would.
+    // Refused, as a popup can be: the link goes where it would, which is a
+    // window of the emulator's name, so that this page stays.
     assert.equal(openAmicoPage().$('back').fire('click', { button: 0 }).defaultPrevented, false);
+    const html = fs.readFileSync(path.join(__dirname, '..', 'amico.html'), 'utf8');
+    assert.match(html, /<a id="back" class="back" href="index\.html" target="amico2000-emulator">/);
 
     // A click for a new tab or window is left to the browser.
     for (const keys of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }]) {
@@ -276,6 +288,7 @@ test('back to the emulator brings its window forward as it is, and opens one onl
         assert.equal(opened, false, JSON.stringify(keys));
     }
 });
+
 
 test('a change of language rewords what stands', () => {
     const { $, lang, runTimers, type } = openAmicoPage();
