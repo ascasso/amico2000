@@ -437,6 +437,7 @@ test('Filetto in Amico opens a game at RUN, answers our key when it comes up, an
     m.keyDown('Enter');
     tick(m, 600 * MS);
     assert.equal(count(m, THEIRS) + count(m, OURS), 0);
+    assert.equal(m.cpu.memory[at.iq], 12, 'it starts at C');
     m.keyUp('Enter');
     tick(m, 100 * MS);
     assert.equal(count(m, THEIRS), 1);
@@ -501,9 +502,11 @@ function bench() {
     m.cpu.PC = 0x0200;
     tick(m, 50 * MS);
     const toPass = () => { while (m.cpu.PC !== pass) m.cpu.step(); };
-    // A position, given two passes with nobody to move, then the turn.
-    const put = (c, turn, iq) => {
+    // A position, given two passes with nobody to move, then the turn;
+    // `frame`, if given, is the count of passes the random numbers are.
+    const put = (c, turn, iq, frame) => {
         toPass();
+        if (frame !== undefined) m.cpu.memory[at.frame] = frame;
         m.cpu.memory[at.turn] = OURS;
         m.cpu.memory[at.winner] = 8;
         m.cpu.memory[at.iq] = iq;
@@ -566,10 +569,17 @@ test('Filetto in Amico marks a line of three once, moves its IQ once and within 
     // a game the board opens.
     press(m, 'r');
     assert.equal(shown(m), '0DD509');
+    press(m, 'f');
+    assert.equal(shown(m), '0DD50F');
     press(m, '3');
     assert.equal(shown(m), '0DD503');
     press(m, 'ArrowUp');
     assert.equal(shown(m), '0DD503', 'AD, $10, is no IQ');
+    press(m, 'h');
+    assert.notEqual(shown(m).slice(0, 4), '0DD5', 'HLT shows the monitor');
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(shown(m), '0DD503', 'and RUN ODDS again');
     press(m, 'ArrowDown');
     assert.equal(m.cpu.memory[at.iq], 3);
     assert.deepEqual(squares(m).slice(1), c.slice(1).map((v) => v | DONE));
@@ -577,6 +587,42 @@ test('Filetto in Amico marks a line of three once, moves its IQ once and within 
     tick(m, 100 * MS);
     assert.equal(count(m, THEIRS), 1);
     assert.equal(count(m, OURS), 0);
+    assert.equal(m.cpu.memory[at.iq], 3, 'a new game keeps the IQ');
+    // Two lines at once, as the last move can make: the IQ moves once, and
+    // the first line in the table's order blinks.
+    for (const [ours, theirs, then, line] of [[[2, 4, 6, 8], [1, 3, 5, 7, 9], 6, [3, 5, 7]], [[1, 2, 3, 4, 7], [5, 6, 8, 9], 8, [1, 4, 7]]]) {
+        const both = Array(10).fill(0);
+        for (const s of ours) both[s] = OURS;
+        for (const s of theirs) both[s] = THEIRS;
+        put(both, THEIRS, 7);
+        tick(m, 1000 * MS);
+        assert.equal(m.cpu.memory[at.iq], then, `${ours} against ${theirs}`);
+        assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => squares(m)[s] & DONE), line);
+    }
+});
+
+test('Filetto in Amico opens with a corner or the centre, meets our first mark with the centre, and else plays an edge as often as its IQ says', () => {
+    const { m, put } = bench();
+    const theirs = (c) => [1, 2, 3, 4, 5, 6, 7, 8, 9].find((s) => !c[s] && (squares(m)[s] & ~DONE) === THEIRS);
+    // At IQ C an edge one time in four, when the clock's last digit is C to F.
+    const openings = new Map();
+    for (let frame = 0; frame < 64; frame++) {
+        put(Array(10).fill(0), THEIRS, 12, frame);
+        const square = theirs(Array(10).fill(0));
+        openings.set(square, (openings.get(square) || 0) + 1);
+    }
+    assert.deepEqual([...openings.keys()].sort(), [1, 3, 5, 7, 8], JSON.stringify([...openings]));
+    assert.equal(openings.get(8), 16);
+    for (const first of [1, 2, 3, 4, 6, 7, 8, 9]) {
+        const c = Array(10).fill(0);
+        c[first] = OURS;
+        const answers = new Set();
+        for (let frame = 0; frame < 32; frame++) {
+            put(c, THEIRS, 12, frame);
+            answers.add(theirs(c));
+        }
+        assert.ok(answers.has(5) && [...answers].every((s) => s === 5 || s % 2 === 0), `${first}: ${[...answers]}`);
+    }
 });
 
 test('Filetto in Amico blinks slowly enough for the page to show it, where the original\'s blinking does not show', () => {
@@ -597,6 +643,10 @@ test('Filetto in Amico blinks slowly enough for the page to show it, where the o
         return most;
     };
     const { m, put } = bench();
+    // Each column a display, each row a bar.
+    put([0, OURS, 0, 0, 0, 0, OURS, 0, OURS, 0], OURS, 12);
+    tick(m, 200 * MS);
+    assert.deepEqual(m.getDisplay(), [0, 0x08, 0x01, 0x40, 0, 0]);
     // Ours on 1, the board's on 9: the second and fourth displays.
     put([0, OURS, 0, 0, 0, 0, 0, 0, 0, THEIRS], OURS, 12);
     assert.equal(darkest(m, 1, 0x08), 0, 'ours steady');

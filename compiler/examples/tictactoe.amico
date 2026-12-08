@@ -128,9 +128,11 @@ loop
         key = keypad.read()
         if winner != nobody
             if key == keypad.reg
-                display.high = $0d
-                display.low = $d5
+                # Written each time round, so that after HLT and RUN the
+                # displays show ODDS again and not the monitor's address.
                 loop
+                    display.high = $0d
+                    display.low = $d5
                     display.data = iq
                     display.scan()
                     key = keypad.read()
