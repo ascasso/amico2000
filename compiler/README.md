@@ -64,12 +64,12 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 ## Games from the supplement
 
 Among the games the supplement's Appendice 2 prints in machine code are a
-lunar lander, Filetto and Battaglia navale. Each written again here keeps as
-close to the original as the language allows, says at its top where it
-does not, and starts with `AD 0200 RUN`. `tests/amico-games.test.js` plays
-each on the emulated board: the lander and the battleship against the
-original, the same keys to both, and Filetto in every position of the
-game.
+lunar lander, Filetto, Battaglia navale, Asteroidi and a slot machine. Each
+written again here keeps as close to the original as the language allows,
+says at its top where it does not, and starts with `AD 0200 RUN`.
+`tests/amico-games.test.js` plays each on the emulated board: the lander,
+the battleship, the asteroids and the slot machine against the original,
+the same keys to both, and Filetto in every position of the game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -126,6 +126,36 @@ What reading and running the originals found, faults included, is in the
   original's sea is in page zero, `$00-$99`, where Amico keeps its
   variables. 500 bytes, where the original is 334.
   [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
+- [asteroids.amico](examples/asteroids.amico) is Asteroidi: a ship flies
+  into a field of asteroids that comes down the six digits, three rows to
+  a digit on their bottom, middle and top bars. The ship is the bottom bar
+  that blinks; 0 moves it left and 3 right, and held they go on moving it.
+  Each row passed is a point, and an asteroid on the ship ends the flight
+  with the score on the displays. It flies as the original, read for read
+  of the keys and digit for digit, at the original's speed to a thousandth:
+  a row every 1.66 seconds. Two things differ. The original's field is
+  meant to come round, but the program wraps it as if it began a page:
+  past its 43rd row it reads its own code as asteroids, and no score above
+  48 can be made. Here the field comes round. And the score is kept apart
+  from the display's fields, so that HLT and RUN do not lose it. It drives
+  the digits itself, as the original does. 428 bytes, where the original
+  is 278.
+  [Original listing](../docs/manual-extraction/listings/asteroidi-0200.hex)
+- [slot.amico](examples/slot.amico) is the slot machine. The two digits on
+  the right are our tokens, 25 to begin with; a key plays one, and the
+  reels on the second, third and fourth digits turn and stop from the
+  left, each on the middle bar with nothing beside it, the upper right
+  bar, the lower, or both. Three alike pay 15, 7, 5 or 4; else a left-hand
+  reel with both bars pays 2. The tokens stop at 99, and at none the AMICO
+  gives no credit. It plays as the original, showing for showing of the
+  displays, with the same numbers in the same bytes, `$00-$09`, and its
+  time within a quarter of a hundredth. The number the reels stop by is
+  the time between letting go of a key and pressing the next, as there.
+  The original's display routine is called from five places; Amico has no
+  routines, so this is one loop that shows the displays each time round
+  and does the step of the game the showing is for. 503 bytes, where the
+  original is 209.
+  [Original listing](../docs/manual-extraction/listings/slot-machine-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

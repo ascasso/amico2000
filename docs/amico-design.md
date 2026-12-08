@@ -359,6 +359,17 @@ Filetto is the other way: 507 bytes against the original's 614, because
 it leaves out what did not fit, its forks above all, and keeps the game
 as seen; its top says what it leaves out.
 
+Asteroidi and the slot machine came the same day. Asteroidi is 428 bytes
+against 278: a shift of a bit is a table of the six digits' bits, and
+its score of three decimal bytes is a sum with a comparison for each
+carry, as the lander's are. The slot machine is 503 against 209, nearly
+all of the 508 there are. The original calls its display routine from
+five places; with no subroutines, the Amico version is one loop with a
+step for each place, and that loop, its halving by counting fours and its
+tokens' tens by counting sixteens cost what the original's `JSR`s and
+shifts do not. Subroutines and shifts (item 13 of `docs/open-work.md`)
+would bring both near their originals.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Asteroidi and Slot machine of the supplement as examples of Amico,
+  `compiler/examples/asteroids.amico` and `compiler/examples/slot.amico`,
+  on the Amico page's menu as "Asteroids" and "Asteroidi", and "Slot
+  machine" in both languages. Asked for by the owner. Each plays as its
+  original, the same keys to both, in `tests/amico-games.test.js`:
+  Asteroids read for read of the keys and digit for digit, at the
+  original's speed to a thousandth; the slot machine showing for showing
+  of the displays, for every stop of its reels. Asteroids puts right the
+  original's field, which runs into the program's own code and lets no
+  one score more than 48, and keeps its score through HLT and RUN. A
+  pilot that flies the best path through the field flies it past 100.
+  The test of every word the list of words offers found that it offers a
+  constant as a row's count where the compiler refuses it; noted under
+  item 15 of `docs/open-work.md`, not mended.
 - Asteroidi and Slot machine, two more games of the supplement's
   Appendice 2 (pages 102 and 111), transcribed in
   `docs/manual-extraction/listings/` and run on the emulated board.
