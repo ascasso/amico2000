@@ -1482,7 +1482,11 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   drawn alike for every example, by drawing the text once by the
   textarea and once by the layer, each in black, and comparing the
   pictures pixel for pixel; with the marks, the Tavola, the Italian
-  and a phone. `amico-page-keys.mjs` has the list of words, the keys,
+  and a phone. Some 120 lines down a long program, Chrome draws a pixel
+  or two of a glyph's edge a shade apart in the two, the same on every
+  run; the check allows four such pixels, 24 levels apart at most. A
+  layer a quarter of a pixel out makes thousands differ, at full
+  contrast. `amico-page-keys.mjs` has the list of words, the keys,
   undo, files with CR LF and a list longer than its room.
   `amico-page-box-more.mjs` has what those two do not ask: taking and
   closing a word, the ways out of the box, the marks, going to a line,
