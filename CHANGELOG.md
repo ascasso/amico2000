@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Everything Amico's compiler says has an Italian. The compiler refuses a
+  program in one English sentence, "Line 3: Byte literal out of range:
+  300", and stays as it is: `amicoc` and its tests keep those words.
+  `editor/messages-it.js` finds the Italian from the English, a pattern
+  and a sentence for each of the 71 things the compiler can say, as
+  `lang.js` does for what the machine says: "Riga 3: Un byte va da 0 a
+  255, e 300 non ci sta". It is for the page where Amico is to be written,
+  which is in both languages; nothing uses it yet. The Italian takes the
+  Sperimentare supplement's words where it has them (locazione, tabella,
+  contatore, giro, "vettori di restart" for the bytes at `$03FC`), leaves
+  the words of the language as they are typed, and speaks of the program
+  and not to its reader. `tests/compiler-messages-it.test.js` fails when
+  the compiler gains or rewords a message without its Italian, when an
+  Italian drops a name or a number the message took from the program, and
+  when one of 3,000 programs spoilt at random is refused in words the
+  table does not know. The Italian was read against the manual by a
+  second model, and by no person.
 - A leader as sound, to set a recorder's volume by.
   `AmicoTapeAudio.encodeLeaderWav()` makes a `.wav` that is a leader and
   nothing else, a minute of it unless told otherwise. Side 1 of the cassette
