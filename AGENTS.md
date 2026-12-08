@@ -1338,6 +1338,20 @@ produces a listing, a binary or an `.amtape` image for the board:
   line's pieces. A new kind of statement adds its questions there, each
   with a line that only it refuses: without them `x = a + b + 4` is one
   dropped check away from compiling as `x = a + b`, and nothing says so.
+- **The supplement's games.** `lander.amico`, `tictactoe.amico` and
+  `battleship.amico` are the supplement's Atterraggio lunare, Filetto and
+  Battaglia navale written again, at the owner's request of 2026-12-08,
+  "as closely as possible to the original if possible, but make
+  modifications if not possible". Each says at its top what is not as in
+  the original, and why. The originals are transcribed in
+  `docs/manual-extraction/listings/`, whose README says what running them
+  found, faults included; `tests/manual-games.test.js` holds the
+  transcriptions to it and pins their bytes by SHA-256.
+  `tests/amico-games.test.js` plays each game on the emulated board,
+  through `tests/helpers/listings.js`: the lander and the battleship
+  against the original, the same keys to both, and Filetto, which does
+  less than its original, in every position of the game. A difference
+  added to a game's top needs a test there that shows it.
 
 What an agent has to know before touching it:
 
@@ -1737,7 +1751,9 @@ reproduced every finding before passing any on.
    **Cassette: Real time**, though a program can light them at either
    setting. The NOR/SS switch was photographed only at NOR, so its SS position is
    the same drawing moved across. The displays do not show the 31 ms blink a
-   real board gives when a key is pressed. On a phone or tablet held upright the parts
+   real board gives when a key is pressed, nor any other dark time under a
+   tenth of a second, and a digit a program lights one segment at a time
+   shows only the last; see items 14 and 16 of `docs/open-work.md`. On a phone or tablet held upright the parts
    a person works are rearranged into one column (see Handheld Layout); in a
    desktop window narrower than about 800 pixels the board keeps its size and
    pans sideways, as before. The drawing has been looked at in Chrome only,

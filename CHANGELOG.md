@@ -16,6 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line, which `tests/amico-games.test.js` shows in every position of the
   game; it lays no forks, which did not fit in 508 bytes, and says so at
   its top with what else it does otherwise. Asked for by the owner.
+  Writing it found two faults of the emulator's displays, not mended: a
+  dark time under a tenth of a second is shown steady, so the original
+  Filetto's blinking marks never blink on the page, and a display lit one
+  segment at a time shows only the last segment, so a column with two
+  marks shows one. They are item 16 of `docs/open-work.md`, beside item
+  14, which has the same cause.
+- Sharpened the tests of the three games, after reviews on Codex and
+  Claude Opus planted defects of their own in copies of them and found
+  that some passed: a key of the lander never pressed, the battleship's
+  second game, Filetto's IQ at the start and the share of its weak moves,
+  among others. The listings' bytes are pinned by SHA-256, since most of
+  them change nothing a test of a game can see. Every defect the two
+  reviews planted is now caught.
 - Battaglia navale of the supplement as an example of Amico,
   `compiler/examples/battleship.amico`, on the Amico page's menu as
   "Battleship" and "Battaglia navale". It plays as the original, shot for
