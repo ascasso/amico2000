@@ -361,6 +361,38 @@ const AmicoBox = (() => {
     // something is on it. This is a character of no width, outside the text.
     const END = '\u200B';
 
+    // ---- How much is coloured ------------------------------------------------
+    //
+    // Chrome's highlights cost time in proportion to how many there are, and
+    // more than that where many are on one line. One keystroke and the two
+    // frames after it, measured in headless Chrome on 2026-12-08: about
+    // 30 ms with 2,000 coloured pieces on short lines, 100 ms with 16,000
+    // and 900 ms with 64,000; on a single line, 60 ms with 2,000 and 850 ms
+    // with 8,000. The examples have 19 to 117. Code gives one or two to a
+    // byte, so the 508 bytes that fit give about a thousand; only comments
+    // and constants, which take no room, could bring a program that fits
+    // past the limit, by the thousand. A text with more than MOST_PIECES,
+    // or longer than MOST_TEXT, which is then not read for colours at all,
+    // is drawn in the layer's own ink, so that a file of something else,
+    // opened by mistake, does not make every key wait.
+    const MOST_PIECES = 3000;
+    const MOST_TEXT = 64 * 1024;
+
+    /**
+     * colouredLines(), or the same lines with nothing coloured where there
+     * would be more than the box colours.
+     */
+    function colouredWithin(text) {
+        const value = text$(text);
+        if (value.length <= MOST_TEXT) {
+            const lines = colouredLines(value);
+            let pieces = 0;
+            for (const row of lines) for (const piece of row) if (piece.kind !== null) pieces++;
+            if (pieces <= MOST_PIECES) return lines;
+        }
+        return value.split(/\r\n|[\r\n]/).map((line) => (line === '' ? [] : [{ text: line, kind: null }]));
+    }
+
     // The kinds of piece language.tokens() gives, each with its colour in
     // the CSS.
     const KINDS = Object.freeze(['comment', 'text', 'word', 'builtin', 'number', 'name', 'mark', 'other']);
@@ -727,7 +759,7 @@ const AmicoBox = (() => {
         // a span for each coloured piece where there are none. Text nodes
         // either way, so that a `<` or an `&` in a program is a character.
         function fill(text) {
-            const lines = colouredLines(text);
+            const lines = colouredWithin(text);
             if (painter) {
                 // The lines joined as runsOf() counts them, which is the
                 // textarea's own text: it has no line end but LF.
@@ -1461,6 +1493,9 @@ const AmicoBox = (() => {
         // The parts that need no page, for the tests.
         colouredLines,
         runsOf,
+        colouredWithin,
+        MOST_PIECES,
+        MOST_TEXT,
         PLAIN,
         lineMap,
         compilerLineAt,

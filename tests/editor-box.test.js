@@ -23,7 +23,7 @@ const { AmicoExamples } = require('../editor/examples');
 const { compile, lexicon } = require('../compiler/compile');
 const { loadAsPage, ROOT } = require('./helpers/page-scripts');
 
-const { colouredLines, runsOf, PLAIN, lineMap, compilerLineAt, boxLineAt, compilerLineStart, marksFor, fitVerdict, say,
+const { colouredLines, runsOf, colouredWithin, MOST_PIECES, MOST_TEXT, PLAIN, lineMap, compilerLineAt, boxLineAt, compilerLineStart, marksFor, fitVerdict, say,
     keyEdit, completionAt, placeList, GLYPH, END } = AmicoBox;
 
 const KINDS = ['comment', 'text', 'word', 'builtin', 'number', 'name', 'mark', 'other'];
@@ -61,7 +61,7 @@ test('the script gives a page one name, and the same answers as the module', () 
     assert.deepEqual(page.names(), before);
     const on = (expression) => JSON.parse(page.evaluate('JSON.stringify(' + expression + ')'));
     assert.deepEqual(on('Object.keys(AmicoBox)'),
-        ['attach', 'colouredLines', 'runsOf', 'PLAIN', 'lineMap', 'compilerLineAt', 'boxLineAt', 'compilerLineStart', 'marksFor', 'fitVerdict', 'say',
+        ['attach', 'colouredLines', 'runsOf', 'colouredWithin', 'MOST_PIECES', 'MOST_TEXT', 'PLAIN', 'lineMap', 'compilerLineAt', 'boxLineAt', 'compilerLineStart', 'marksFor', 'fitVerdict', 'say',
             'keyEdit', 'completionAt', 'placeList', 'GLYPH', 'END']);
     for (const { source } of AmicoExamples) {
         const quoted = JSON.stringify(source);
@@ -155,6 +155,44 @@ test('CR LF and a CR alone end a line in both, as LF does', () => {
     // A program can hold what a page must never read as markup; the layer is
     // made of text nodes, and these are text.
     assert.equal(joined(colouredLines('x = "<b>&amp;</b>" # <script>')), 'x = "<b>&amp;</b>" # <script>');
+});
+
+// Too much to colour: a keystroke cost 3.3 s on a line of 25,000 coloured
+// pieces, which the box drew whole after every change.
+const colouredCount = (lines) => lines.flat().filter((piece) => piece.kind !== null).length;
+
+test('every example is coloured, far inside the limit', () => {
+    for (const { file, source } of AmicoExamples) {
+        assert.deepEqual(colouredWithin(source), colouredLines(source), file);
+        assert.ok(colouredCount(colouredLines(source)) * 10 < MOST_PIECES, file);
+    }
+});
+
+test('a text with more pieces than the box colours, or longer, is drawn whole and uncoloured', () => {
+    // '1 + ' is two coloured pieces, a number and a mark.
+    const most = '1 + '.repeat(MOST_PIECES / 2);
+    assert.equal(colouredCount(colouredLines(most)), MOST_PIECES);
+    assert.deepEqual(colouredWithin(most), colouredLines(most));
+    for (const text of [most + '1', ('x = a + 1\n').repeat(MOST_PIECES / 5 + 1), '# ' + 'x'.repeat(MOST_TEXT - 1)]) {
+        const lines = colouredWithin(text);
+        assert.equal(colouredCount(lines), 0, text.slice(0, 20));
+        assert.equal(joined(lines), joined(colouredLines(text)));
+        assert.equal(lines.length, colouredLines(text).length);
+    }
+    // The limit of length is of the text, not of its pieces.
+    assert.equal(colouredCount(colouredWithin('# ' + 'x'.repeat(MOST_TEXT - 2))), 1);
+    assert.equal(colouredCount(colouredWithin('# ' + 'x'.repeat(MOST_TEXT - 1))), 0);
+});
+
+test('uncoloured, the lines are the textarea\'s still, with U+2028 inside a line and CR LF or CR ending one', () => {
+    const text = 'a = 1\r\nb\u2028c\rd\u2029e\n\n' + '1 + '.repeat(MOST_PIECES);
+    const lines = colouredWithin(text);
+    assert.equal(colouredCount(lines), 0);
+    assert.deepEqual(lines.slice(0, 5), [[{ text: 'a = 1', kind: null }], [{ text: 'b\u2028c', kind: null }], [{ text: 'd\u2029e', kind: null }], [], [{ text: '1 + '.repeat(MOST_PIECES), kind: null }]]);
+    assert.equal(joined(lines), joined(colouredLines(text)));
+    assert.deepEqual(runsOf(lines), []);
+    assert.deepEqual(colouredWithin(''), [[]]);
+    assert.deepEqual(colouredWithin(null), [[]]);
 });
 
 test('the stretches coloured in one text node are the coloured pieces, at their places in the textarea\'s text', () => {

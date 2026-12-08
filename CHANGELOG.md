@@ -1198,6 +1198,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A text with a great deal to colour, such as a file of something else
+  opened by mistake, made every key in the coloured text box wait: three
+  and a half seconds or more for a line of 25,000 numbers and signs. A
+  text with more than 3,000 coloured pieces, or longer than 64 KB, is
+  now shown uncoloured, and a key takes as long as in a plain text box.
+  Every example has under 120, and a program that fits on the board
+  about a thousand at most. Found by Codex.
 - In the coloured text box, Tab over a selection of blank lines, which
   has nothing to indent, turned a selection made backwards into one made
   forwards, so that Shift and an arrow then grew it from the wrong end.
