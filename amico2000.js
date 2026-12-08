@@ -381,6 +381,15 @@ class Amico2000 {
                     this._updateDisplay();
                     this._driveTapeOut();
                     this._driveSpeaker();
+                } else {
+                    // Bit 7 clear sets or clears one line of Port C: bits
+                    // 3-1 choose it, bit 0 is the value (the data sheet's
+                    // Bit Set/Reset Format, Figure 7, page 3-105). Neither
+                    // ROM writes such a word; a program could click the
+                    // loudspeaker with it.
+                    const line = 1 << ((value >> 1) & 0x07);
+                    this.pia.portC = value & 0x01 ? this.pia.portC | line : this.pia.portC & ~line;
+                    this._driveSpeaker();
                 }
                 break;
         }

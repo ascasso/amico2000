@@ -154,3 +154,17 @@ test('a program that makes Port B an input after driving it: no digit, REG IN at
     amico.cpu.cycles += 50000;
     assert.equal(amico.cpu.read(PORT_A) >> 7, 1, 'and nothing clears it');
 });
+
+test('a control word with bit 7 clear sets or clears one line of Port C, and changes no direction', () => {
+    const amico = bootedMachine();
+    const speaker = amico.connectSpeaker(listener());
+    amico.cpu.write(CONTROL, 0x80);          // every port an output
+    amico.cpu.write(CONTROL, 0x0F);          // line 7 set
+    amico.cpu.write(CONTROL, 0x01);          // line 0 set
+    amico.cpu.write(CONTROL, 0x0E);          // line 7 cleared
+    amico.cpu.write(CONTROL, 0x7B);          // line 5 set: bits 6-4 do not matter
+    assert.equal(amico.pia.portC, 0x21);
+    assert.deepEqual(speaker.heard.map(([level]) => level), [1, 2, 1, 2]);
+    assert.equal(amico.pia.portCInputs, 0x00, 'still outputs');
+    assert.equal(amico.pia.portBInput, false);
+});

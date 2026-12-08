@@ -218,7 +218,8 @@ Machine emulation layer that connects CPU to hardware:
   - $FD02 (Port C): Expansion port. Nothing on the board uses it; a
     loudspeaker can be wired to it, `connectSpeaker()`
   - $FD03: Control register. A mode word sets the ports' directions: bit 4
-    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. Neither ROM
+    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. A word with
+    bit 7 clear sets or clears the line of Port C its bits 3-1 name. Neither ROM
     makes Port B an input or Port C an output. A reset makes all three
     inputs. Port B's floating lines read high to the TTL they drive,
     selecting no digit and no key row, but for PB5 and PB6, which REG IN's

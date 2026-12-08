@@ -6,7 +6,7 @@ from the board's own ROMs and the supplement's schematic. A few facts are the
 chip's and not the board's, and this file records where each was read, with
 the links, so that nobody has to take them on trust or look them up again.
 
-Checked on 2026-11-21.
+Checked on 2026-11-21; the bit set/reset of Port C read on 2026-12-08.
 
 ## The Source to Use
 
@@ -30,6 +30,7 @@ Quoted as printed, with the page of the data book.
 | A mode word clears the outputs | 3-104 | "All of the output registers, including the status flip-flops, will be reset whenever the mode is changed." |
 | Bit 4 of a mode word is Port A's direction | 3-104, Figure 6, Mode Definition Format | "PORT A 1 = INPUT 0 = OUTPUT", on D4, with "MODE SET FLAG 1 = ACTIVE" on D7 |
 | Bit 1 is Port B's, bits 3 and 0 are Port C's halves | the same figure | Port B on D1; "PORT C (UPPER)" on D3 and "PORT C (LOWER)" on D0, each "1 = INPUT 0 = OUTPUT" |
+| A control word with bit 7 clear sets or clears one line of Port C | 3-104, Single Bit Set/Reset Feature; 3-105, Figure 7, Bit Set/Reset Format | "Any of the eight bits of Port C can be Set or Reset using a single OUTput instruction." The figure: "BIT SET/RESET FLAG 0 = ACTIVE" on D7, D6-D4 "DON'T CARE", "BIT SELECT" on D3-D1 (B2, B1, B0), "BIT SET/RESET 1 = SET 0 = RESET" on D0 |
 | Mode 0 outputs hold their value | 3-105, Mode 0 Basic Functional Definitions | "Outputs are latched." "Inputs are not latched." |
 | The control register cannot be read | 3-102 | "No Read operation of the Control Word Register is allowed." |
 | The pins | 3-103, Pin Configuration | PA7 is pin 37; PB0 to PB7 are pins 18 to 25; RESET is pin 35 |
@@ -58,6 +59,11 @@ Quoted as printed, with the page of the data book.
   That floating lines read high is TTL's behaviour, and that REG IN's
   pull them low is the schematic's; neither is this sheet's fact, and
   neither is seen on a board.
+- **Port C's bit set/reset.** Modelled since 2026-12-08, when a review on
+  Claude Fable noticed that a word with bit 7 clear did nothing: it sets
+  or clears the line its bits 3-1 name, and the loudspeaker hears it if
+  the line is an output. Neither ROM writes one; Caccia al numero does
+  not either.
 - **The pins.** The supplement's schematic (page 28) labels the 8255 by pin
   number, and these are what turn its pins 37, 18, 23, 24 and 25 into Port A
   bit 7 and Port B bits 0, 5, 6 and 7. See Cassette Sound Format in

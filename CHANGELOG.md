@@ -1338,6 +1338,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A control word with bit 7 clear now sets or clears one line of Port C,
+  as the 8255's data sheet has it (Figure 7, page 3-105); it was stored
+  and did nothing. Neither ROM writes one, and no known program does; a
+  program could click the loudspeaker with it. Found by a review on
+  Claude Fable. `tests/pia-directions.test.js`.
 - The 8255's Port B and Port C now take their directions from a mode word,
   as Port A did, and a reset leaves all three inputs, as the data sheet
   has it. Port B set to input lets its lines float, and the board's TTL
