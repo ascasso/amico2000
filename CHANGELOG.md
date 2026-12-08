@@ -31,9 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   program is kept in the browser between visits. `editor/page.js` joins
   the parts; `tests/amico-page.test.js` holds the page to its scripts,
   its policy and its two languages, and compiles every sample of its
-  short reference. Nothing links to it yet, and the sitemap lists it.
-- What the editor on the page where Amico is to be written knows of the
-  language, as plain functions with no page to draw on yet:
+  short reference. The home page and the guides link to it, and the
+  sitemap lists it.
+- What the editor on the page where Amico is written knows of the
+  language, as plain functions, for the coloured text box; the plain box
+  the page has until then does not use them:
   `editor/language.js`. It colours a line, lists the names a program makes
   up, offers the words, built-in names and program names that fit where
   the cursor is, each with a short hint in English or Italian, and works
@@ -44,8 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests/editor-language.test.js` compiles every option it offers, at
   every point of every line of the seven examples, to show that the
   compiler takes it there.
-- What the page where Amico is to be written shows of a program, as plain
-  functions with no page to draw on yet: `editor/program.js`. From one
+- What the page where Amico is written shows of a program, as plain
+  functions: `editor/program.js`. From one
   compilation it makes the sizes beside the room there is ("40 of 508
   bytes, 0 of 96 in page zero"), each problem with its line and in the
   page's language, the bytes as the manual prints a dump (`0200 =D8 A5 06
@@ -58,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the PROM's own LOAD routine, and a program handed over, started with
   `AD 0200 RUN` on the real monitor, to the sum its source says.
 - Amico's seven example programs as a script, `editor/examples.js`, for the
-  page where Amico is to be written: a page opened from `file://` cannot
+  page where Amico is written: a page opened from `file://` cannot
   read the `.amico` files, so they travel inside a script, each with a
   title for the menu in English and in Italian. The file is generated,
   `node tests/helpers/editor-examples.js > editor/examples.js`, and is not
@@ -70,9 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memory from the address given, clears the fragment and says in an alert,
   in the page's language, what was loaded and how to start it. Nothing is
   started: the visitor keys `AD 0200 RUN`, as for a program keyed in by
-  hand. It is how the page where Amico is to be written will hand a
-  compiled program over, in a link that can also be copied and sent; no
-  page makes such a link yet. Arriving in a tab where the emulator is
+  hand. It is how the page where Amico is written hands a compiled
+  program over, in a link that can also be copied and sent. Arriving in a tab where the emulator is
   already open, a program stops whatever is running with RES, which keeps
   the rest of RAM as it was. The link is read strictly, because anyone can
   write one: capitals only in the address, base64url with no padding and
@@ -86,8 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `editor/messages-it.js` finds the Italian from the English, a pattern
   and a sentence for each of the 71 things the compiler can say, as
   `lang.js` does for what the machine says: "Riga 3: Un byte va da 0 a
-  255, e 300 non ci sta". It is for the page where Amico is to be written,
-  which is in both languages; nothing uses it yet. The Italian takes the
+  255, e 300 non ci sta". It is for the page where Amico is written,
+  which is in both languages. The Italian takes the
   Sperimentare supplement's words where it has them (locazione, tabella,
   contatore, giro, "vettori di restart" for the bytes at `$03FC`), leaves
   the words of the language as they are typed, and speaks of the program
@@ -104,8 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registrazione di una lunga coda (tutti zeri) e serve proprio a tarare il
   volume di uscita del registratore" (supplement, page 46). With LOAD
   running and the leader playing, D4 and D7 light, and if they do not the
-  volume is raised. It is for the page where Amico is to be written, from
-  which a program is to go to a real board as sound out of a phone or a
+  volume is raised. It is for the page where Amico is written, from
+  which a program goes to a real board as sound out of a phone or a
   computer that may be too quiet, and the six seconds of leader before a
   program are short for finding that out. Nothing on the site uses it yet.
   `tests/tape-leader.test.js` plays it to the PROM's own LOAD routine in the
@@ -120,7 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   program, and fails if a place is not reached, if a wording a place can
   give is not given, or if a part that comes from the program, a name or a
   number, is the same in every entry. It is the ground for the Italian the
-  messages are to have on the page where Amico is to be written: a refusal
+  messages have on the page where Amico is written: a refusal
   that nothing provokes is one whose Italian nobody would ever see. One
   place is left out by name, the back end's check on the compiler itself,
   which no program reaches.
@@ -129,9 +130,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   origin, a variable, a label, a comment, an instruction, bytes of data),
   its address, its bytes, and the line of the program it was made from, 0
   for what the compiler adds of its own. It is for the page where Amico is
-  to be written, which will set a program out as the manual's Tavola A
-  does, each line beside its instructions and its bytes, without reading
-  them back out of text. The text listing, the bytes and `amicoc` are
+  written, which sets a program out as the manual's Tavola A does, each
+  line beside its instructions and its bytes, without reading them back
+  out of text. The text listing, the bytes and `amicoc` are
   unchanged. `tests/compiler-rows.test.js` writes the text again from the
   rows alone and holds it to the compiler's own.
 - A test holds `NextSession.md` to 120 lines, to the documents it names,
@@ -658,7 +659,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `lexicon` beside `compile`: where a line ends, the mark that starts a
   comment, the patterns for a piece and for a name, and the language's
   eighteen words. They are the rules the compiler reads by, handed out as
-  text and frozen, for the editor of the page where Amico is to be written:
+  text and frozen, for the editor of the page where Amico is written:
   an editor with rules of its own would sooner or later number a line or
   colour a word differently from the compiler. The rule for the end of a
   line and the comment mark, which stood inside the loop that reads a
@@ -1158,6 +1159,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Sentences of the documents that a review on a second model found
+  untrue or loose: entries of this changelog that still spoke of the page
+  for Amico as to come, and one that said nothing linked to it; item 15
+  of `docs/open-work.md` gave a width the page was not checked at and
+  counted the Amico page among those with the typographic apostrophe
+  before it had it, and it now lists that a program sent from a page
+  opened by a guide goes to a second emulator; `AGENTS.md` says that the
+  editor's language file is not used by the plain text box, and that one
+  internal message of the compiler has no Italian.
 - The English of the page where Amico is written had ten apostrophes
   straight, where the home page has the typographic one; its Italian
   already had it. `tests/amico-page.test.js` now holds the English to it

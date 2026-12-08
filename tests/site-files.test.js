@@ -7,7 +7,7 @@
 // The check of 2026-11-23 (docs/logs) is what they come from. Without
 // .nojekyll, GitHub Pages ran Jekyll over the repository and published every
 // Markdown document as a web page of its own, AGENTS.md and the session
-// handover among them, 22 pages beside the three the site means to have.
+// handover among them, 22 pages beside the three the site had then.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

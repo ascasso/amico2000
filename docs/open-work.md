@@ -287,7 +287,7 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
 - **No real board has heard its sounds,** the program's or the leader's.
   The page asks whoever tries one to open an issue on GitHub.
 - **No real phone or tablet has shown it,** nor Safari or Firefox: only
-  headless Chrome, at 1400, 1024 and 390 px. Most worth a look on a
+  headless Chrome, at 1400 and 390 px. Most worth a look on a
   phone: whether the emulator's tab comes to the front when a program is
   sent, and whether the keyboard covers the problems under the box.
 - **Each program sent brings an alert** in the emulator. A browser may
@@ -302,12 +302,17 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
   program declares, also one declared further down, which the compiler
   then refuses on that line (`slide.amico`, on the line of `const text`,
   offers `last`).
-- **`guida.html` writes its apostrophes straight,** some 120 of them,
-  where the home page, `lang.js` and the Amico page use the typographic
-  one. Its new paragraph follows the guide.
+- **`guida.html` writes its apostrophes straight,** some 120 between two
+  letters, where the home page, `lang.js` and the Amico page use the
+  typographic one. Its new paragraph follows the guide.
+- **A program goes back to the emulator only from the home page's link.**
+  The guides open the Amico page in their own window, which was opened
+  without its opener, so the Amico page cannot find the emulator's window
+  by name and opens a second emulator.
 - **The codec's leader runs 0.13% slow:** it puts 56 cycles between any
   two bytes, where the real SAVE routine puts 24 between the bytes of a
-  leader. The real LOAD routine takes far more than that; left as it is.
+  leader. The real LOAD routine reads a tape from 0.82 to 1.54 times the
+  board's speed, so it is left as it is.
 
 ## Cassette work, secondary
 

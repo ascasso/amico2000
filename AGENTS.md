@@ -1253,7 +1253,7 @@ GitHub Pages publishes `master` as it is. Checked on the live site on
   runs Jekyll over the repository and publishes every Markdown document as a
   web page of its own, with a title, a canonical address and a description:
   22 of them were live, this file and `NextSession.md` among them, beside
-  the three pages the site means to have. With it the documents are served
+  the three pages the site had then. With it the documents are served
   as plain files, as the scripts are. Nothing on the site needs Jekyll.
 - **The pages are four**, the home page, the two guides and the Amico
   page, and `sitemap.xml` lists them. Each names its canonical address,
@@ -1399,7 +1399,9 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   page opened from `file://` can fetch nothing. Change an example's
   `.amico` file and make this again; `tests/editor-examples.test.js` fails
   until it is.
-- `messages-it.js`: the Italian of every message the compiler gives. A
+- `messages-it.js`: the Italian of every message the compiler gives, but
+  one, the back end's check on the compiler itself, which no program
+  should reach. A
   message added or reworded in `compile.js` needs its entry here and a
   mistake that makes it in `tests/helpers/amico-mistakes.js`;
   `tests/compiler-messages-it.test.js` fails without either.
@@ -1410,6 +1412,8 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
   copied. `tests/editor-language.test.js` compiles every word it offers.
+  It is for the coloured box; the plain box does not use it, so until
+  that box is on the page nothing is coloured or completed.
 - `page.js`: joins them on the page. It uses the coloured box,
   `AmicoBox`, if that is loaded and starts, and otherwise the bare
   `<textarea>` behind the same few functions.
