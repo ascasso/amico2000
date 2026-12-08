@@ -363,6 +363,6 @@ test('nothing of a program is put in the page as HTML', () => {
     assert.ok(scripts.includes('editor/page.js'));
     for (const file of scripts) {
         const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-        assert.doesNotMatch(text, /\.(?:innerHTML|outerHTML)\s*\+?=|insertAdjacentHTML|document\.write/, file);
+        assert.doesNotMatch(text, /\.(?:innerHTML|outerHTML)\s*\+?=|insertAdjacentHTML|document\.write|createContextualFragment|parseFromString|(?:set|parse)HTMLUnsafe|srcdoc/, file);
     }
 });

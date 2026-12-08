@@ -668,6 +668,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Sharpened the tests of the coloured text box, after a review on Claude
+  Fable planted 114 defects in copies of it and found 37 of the 77 that
+  need a page caught by no check at all. In `tests/editor-box.test.js`:
+  Backspace over a selection, every property shared with the textarea,
+  the largest inset and a pixel of rounding in both directions, the list
+  placed under the caret in a tie, no rule of the box's CSS reaching past
+  it, a piece in a span taking only a colour, a ground and a line, and
+  no rule colouring the text unread by the contrast test; and in
+  `tests/editor-page.test.js`, five more ways of putting markup in the
+  page. Each of the ten defects these were for is now caught. The
+  browser checks kept outside the repository gained the review's own 66.
 - Sharpened the tests of the page where Amico is written, after a review
   on Claude Opus planted 52 defects and the whole suite let 29 through.
   `tests/editor-page.test.js` is new: it starts the page's script in Node

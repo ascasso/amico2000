@@ -358,13 +358,23 @@ test('the box is taken down when the two differ in any other way', () => {
     no(fitVerdict({ probes: [{ box: [5, 22], layer: [9, 22] }, { box: [246, 66], layer: [250, 66] }], live: null }));
     // The inset found in the probes must be the program's too.
     no(fitVerdict({ probes: [{ box: [15, 22], layer: [9, 22] }, { box: [256, 66], layer: [250, 66] }], live: same(767, 462) }));
+    // Twelve pixels is the largest inset kept, down as across, and a pixel
+    // either way is rounding, down as across.
+    const off = (dx, dy) => [{ box: [10 + dx, 22 + dy], layer: [10, 22] }, { box: [50 + dx, 66 + dy], layer: [50, 66] }];
+    assert.deepEqual(fitVerdict({ probes: off(12, 12) }), { fits: true, inset: { x: 6, y: 6 } });
+    no(fitVerdict({ probes: off(13, 0) }));
+    no(fitVerdict({ probes: off(0, 13) }));
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, -1]]) assert.deepEqual(fitVerdict({ probes: off(dx, dy) }), { fits: true, inset: { x: 0, y: 0 } });
 });
 
-test('the properties shared with the textarea include every one that moves a glyph', () => {
-    for (const name of ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'word-spacing',
-        'tab-size', 'font-variant-ligatures', 'font-kerning', 'text-transform', 'text-indent', 'white-space']) {
-        assert.ok(GLYPH.includes(name), name);
-    }
+test('the properties shared with the textarea are every one that moves a glyph', () => {
+    // All of them, so that one taken away is missed: in Chrome a page's rule
+    // on the textarea for any of these is refused by the box's look at it.
+    assert.deepEqual([...GLYPH].sort(), ['direction', 'font-family', 'font-feature-settings', 'font-kerning', 'font-optical-sizing',
+        'font-size', 'font-size-adjust', 'font-stretch', 'font-style', 'font-synthesis', 'font-variant-caps', 'font-variant-east-asian',
+        'font-variant-ligatures', 'font-variant-numeric', 'font-variant-position', 'font-variation-settings', 'font-weight',
+        'letter-spacing', 'line-height', 'tab-size', 'text-align', 'text-indent', 'text-orientation', 'text-rendering', 'text-transform',
+        'unicode-bidi', 'white-space', 'word-spacing', 'writing-mode']);
     assert.ok(Object.isFrozen(GLYPH));
     // The layer's last character has no width, and is no character of a program.
     assert.equal(END, '\u200B');
@@ -422,6 +432,12 @@ test('Enter, Tab, Shift+Tab and Backspace are language.js\'s, and no other key i
     assert.deepEqual(keyEdit('Enter', 'loop', 4, 4), { from: 4, to: 4, insert: '\n    ', start: 9, end: 9 });
     assert.equal(keyEdit('Tab', 'x = 1', 0, 0, true), null);
     assert.equal(keyEdit('Backspace', 'x = 1', 3, 3), null);
+    // Backspace over a selection deletes it, as the browser does, also
+    // where the selection starts after a margin; with none, there, it takes
+    // a step of the margin.
+    assert.equal(keyEdit('Backspace', '    x = 1', 4, 9), null);
+    assert.equal(keyEdit('Backspace', 'loop\n    x = 1\nend', 9, 14), null);
+    assert.deepEqual(keyEdit('Backspace', '    x = 1', 4, 4), { from: 0, to: 4, insert: '', start: 0, end: 0 });
 });
 
 test('the list of words is for the word before the caret, on the compiler\'s line', () => {
@@ -476,6 +492,10 @@ test('the list goes under the caret, or over it when it has more room there, and
     at = placeList({ left: 300, top: 200, bottom: 222 }, { width: 400, height: 2000 }, seen);
     assert.equal(at.above, false);
     assert.equal(at.maxHeight, 574);
+    // As much room over the caret as under it, and too little either way:
+    // under it.
+    at = placeList({ left: 10, top: 100, bottom: 120 }, { width: 100, height: 500 }, { left: 0, top: 0, right: 400, bottom: 220 });
+    assert.deepEqual([at.above, at.top, at.maxHeight], [false, 122, 96]);
     // Near the right edge, moved left to stay in sight, its edge showing;
     // never past the left.
     assert.equal(placeList({ left: 900, top: 100, bottom: 122 }, { width: 400, height: 100 }, seen).left, 596);
@@ -582,7 +602,14 @@ test('the CSS styles nothing outside the box', () => {
     const rules = rulesOf(boxCss());
     assert.ok(rules.length > 20);
     for (const rule of rules) {
-        for (const selector of rule.selectors) assert.match(selector, /^\.amico-box(?=[\s.:]|$)/, selector);
+        for (const selector of rule.selectors) {
+            assert.match(selector, /^\.amico-box(?=[\s.:]|$)/, selector);
+            // Nor from the box to what stands beside it: what is inside ( )
+            // and [ ] is an argument or a value, not a step.
+            let bare = selector;
+            for (let before = ''; before !== bare;) { before = bare; bare = bare.replace(/\([^()]*\)|\[[^[\]]*\]/g, ''); }
+            assert.doesNotMatch(bare, /[~+]/, selector);
+        }
     }
     for (const media of new Set(rules.map((rule) => rule.media).filter(Boolean))) assert.match(media, /^@media\b/, media);
 });
@@ -631,6 +658,26 @@ test('every colour of text has 4.5 to 1 or more on the paper, on the lit band an
     assert.ok(contrast(valueOf(rules, '.amico-box .amico-box-numbers .amico-box-here', 'color'), paper) >= 4.5);
     const tip = rules.find((rule) => rule.selectors.includes('.amico-box .amico-box-tip')).declarations;
     assert.ok(contrast(tip.get('color'), tip.get('background-color')) >= 4.5);
+});
+
+test('the text is coloured by the rules its contrast is read from, and by no other', () => {
+    // A rule spelt another way for the layer or a piece would win over
+    // them unread, and its contrast would go unchecked.
+    const rules = rulesOf(boxCss());
+    const read = new Set(['.amico-box .amico-box-layer', ...KINDS.map((kind) => `.amico-box .amico-box-${kind}`),
+        ...KINDS.map((kind) => `.amico-box .amico-box-layer::highlight(amico-box-${kind})`)]);
+    const colours = /^(color|background|background-color|-webkit-text-fill-color|opacity|filter|mix-blend-mode)$/;
+    const reaches = new RegExp(`\\.amico-box-(layer|${KINDS.join('|')})(?![\\w-])|\\bpre\\b|\\bspan\\b`);
+    let checked = 0;
+    for (const rule of rules) {
+        if (![...rule.declarations.keys()].some((name) => colours.test(name))) continue;
+        for (const selector of rule.selectors) {
+            if (!reaches.test(selector)) continue;
+            checked++;
+            assert.ok(read.has(selector), `${selector} colours the text, and its contrast is not read`);
+        }
+    }
+    assert.ok(checked >= 2 * KINDS.length, checked);
 });
 
 test('a piece has the same colour drawn by a highlight as drawn in a span of its own', () => {
@@ -708,11 +755,20 @@ test('nothing in the layer is drawn larger or smaller than the textarea draws it
     // The look of the text is the layer's alone, which the script gives the
     // textarea; the pieces inside it inherit it and add nothing.
     const sizing = /^(font|font-(family|size|weight|style|stretch|variant.*|feature-settings|kerning)|line-height|letter-spacing|word-spacing|tab-size|text-transform|padding.*|margin.*|border.*)$/;
+    // A piece in a span of its own takes a colour, a ground and a line,
+    // and nothing else, as a highlight can take no more.
+    const colouring = /^(color|background-color|text-decoration|text-decoration-skip-ink|text-underline-offset)$/;
+    let pieces = 0;
     for (const kind of KINDS) {
         for (const rule of rules.filter((each) => each.selectors.includes(`.amico-box .amico-box-${kind}`))) {
-            for (const name of rule.declarations.keys()) assert.doesNotMatch(name, sizing, `${kind} declares ${name}`);
+            pieces++;
+            for (const name of rule.declarations.keys()) {
+                assert.doesNotMatch(name, sizing, `${kind} declares ${name}`);
+                assert.match(name, colouring, `${kind} declares ${name}`);
+            }
         }
     }
+    assert.equal(pieces, KINDS.length);
     const layer = rules.find((rule) => !rule.media && rule.selectors.includes('.amico-box .amico-box-layer')).declarations;
     assert.equal(layer.get('white-space'), 'pre');
     assert.equal(layer.get('font-variant-ligatures'), 'none');
