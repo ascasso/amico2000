@@ -1198,6 +1198,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Ctrl+Space in the coloured text box, with the page scrolled away from
+  the caret, threw an exception in the console. The list rightly stays
+  closed there, and now nothing is thrown. Found by Codex.
 - In the coloured text box, undo after opening a file saved with Windows
   line ends (CR LF), or old Mac ones (CR), mixed the program it replaced
   with the file's, and the page kept the mixture. The box now gives the

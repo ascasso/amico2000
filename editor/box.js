@@ -1071,7 +1071,9 @@ const AmicoBox = (() => {
             setAttribute('aria-expanded', 'true');
             setAttribute('aria-activedescendant', `${list.id}-${offer.active + 1}`);
             placeNow();
-            keepInView();
+            // Placing it closes it where the caret is out of sight, as after
+            // Ctrl+Space on a page scrolled away from the caret.
+            if (offer) keepInView();
         }
 
         function closeList() {
