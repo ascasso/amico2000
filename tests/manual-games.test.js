@@ -4,14 +4,15 @@
 // docs/manual-extraction/listings/, run on the emulated board with the real
 // monitor: Atterraggio lunare (page 108), Filetto (109) and Battaglia navale
 // (110). The README there says what reading and running them found; this
-// holds the transcriptions to it, so that a byte changed by mistake, or a
-// finding written wrong, shows.
+// holds the transcriptions to it, so that a finding written wrong shows,
+// and pins their bytes, so that a byte changed by mistake shows.
 //
 // The games written again in Amico, in compiler/examples/, are played
 // against these in tests/amico-games.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
 test('the three listings are as long as the pages print them', () => {
@@ -19,6 +20,20 @@ test('the three listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
     assert.deepEqual(lengths('battaglia-navale-0200.hex'), [[0x0200, 334]]);
+});
+
+test('the three listings hold the bytes read off the page, three readings agreeing', () => {
+    // Most of a listing's bytes change nothing that a test of the game can
+    // see: a segment of Filetto's marks, its first IQ, a step of the
+    // battleship. Change a byte here only after reading the page again.
+    const sha256 = (file) => {
+        const hash = crypto.createHash('sha256');
+        for (const { at, bytes } of listing(file)) hash.update(at.toString(16).padStart(4, '0') + ':').update(Buffer.from(bytes));
+        return hash.digest('hex');
+    };
+    assert.equal(sha256('atterraggio-lunare-0200.hex'), 'a91f2d68cbfd7af1ff45afe2cce83abf112ba8af6453229bb8969d376bbbba5a');
+    assert.equal(sha256('filetto-0100.hex'), '184a424df8fadd9af7986d23306a2eb033b3d55f9f65b23e0c72ffca398db05e');
+    assert.equal(sha256('battaglia-navale-0200.hex'), 'c3a6fb6c3957f22c9997543d7dae512b35206f756669ad41923e636f59ab5192');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -107,7 +122,7 @@ test('Filetto with the end of its routine put back: the RUN that starts it opens
     for (let t = 0; t < 40; t++) tick(m, 100000);
     const marks = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => cell(m, n) === BOARD);
     assert.equal(marks.length, 1);
-    // Its orders: four even squares, the centre, four odd ones.
+    // Its order: the four corners, the centre, the four edges.
     const order = [...m.cpu.memory.slice(0xb7, 0xc0)];
     assert.deepEqual([...order.slice(0, 4)].sort(), [1, 3, 7, 9]);
     assert.equal(order[4], 5);

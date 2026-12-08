@@ -118,16 +118,45 @@ test('the lunar lander takes the original\'s keys, climbs too high as the origin
     assert.match(flight[flight.length - 1], /^\S{12}9995000000000001 c000\d\d$/);
 });
 
-test('the lunar lander reads every key in binary, where the original reads C as another key after a key for the engines', () => {
-    // A step shows the displays twice; the first is the odd scan. 7 on the
-    // first and C on the second, which the original reads in decimal mode.
-    const keys = () => (scan) => ({ 101: '7', 102: 'c' })[scan] || null;
-    const original = fly(boardWith('atterraggio-lunare-0200.hex'), 110, keys());
-    const amico = fly(amicoBoard('lander.amico'), 110, keys());
-    assert.equal(original[104].slice(24, 26), '1e', 'the original takes it for the increment key');
-    assert.equal(amico[104].slice(24, 26), '00', 'C, the fuel');
-    assert.match(amico[104], / c7/);
+test('the lunar lander takes every key of the keypad as the original, on a showing it reads in binary', () => {
+    // One key every 40 scans, on a first showing of a step with no key for
+    // the engines before it, and nothing on the scan after.
+    const keys = ['4', 'b', '2', 'd', '6', '8', 'c', '1', 'e', '3', 'f', '5', 'a', '7', '9', '0', '6', 'ArrowUp', 'r', '+', 'ArrowDown', 'Enter'];
+    const plan = new Map(keys.map((key, n) => [41 + 40 * n, key]));
+    sameFlight(41 + 40 * keys.length + 40, () => (scan) => plan.get(scan) || null);
 });
+
+test('the lunar lander reads every key in binary, where the original gives the letters and the function keys other codes after a key for the engines', () => {
+    // C to show the fuel; then 7 on the first showing of a step, the odd
+    // scan, and a key on the second, which the original reads in decimal
+    // mode: the monitor's key routine adds 7 for each row of keys, and in
+    // decimal A becomes $10, F $15, AD $16 and RUN $19.
+    const after = (board, key) => fly(board, 110, ((scan) => ({ 11: 'c', 101: '7', 102: key })[scan] || null))[104];
+    const flights = (key) => [after(boardWith('atterraggio-lunare-0200.hex'), key), after(amicoBoard('lander.amico'), key)];
+    const fuel = / c\S{5}$/;
+    const again = /^4500/;
+    // The digits; A and B, another code there that shows the altitude all
+    // the same; and REG, which neither takes.
+    for (const key of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'r']) {
+        const [original, amico] = flights(key);
+        assert.equal(fuel.test(amico), fuel.test(original), key);
+        assert.equal(again.test(amico), again.test(original), key);
+    }
+    // C shows the fuel; the original's shows the altitude.
+    let [original, amico] = flights('c');
+    assert.ok(fuel.test(amico) && !fuel.test(original), 'c');
+    // E, F, AD, DA and + show the altitude again; the original's do nothing.
+    for (const key of ['e', 'f', 'ArrowUp', 'ArrowDown', '+']) {
+        [original, amico] = flights(key);
+        assert.ok(!fuel.test(amico) && fuel.test(original), key);
+    }
+    // RUN flies again; for the original D does, and RUN does nothing.
+    [original, amico] = flights('Enter');
+    assert.ok(again.test(amico) && !again.test(original), 'RUN');
+    [original, amico] = flights('d');
+    assert.ok(!again.test(amico) && again.test(original), 'D');
+});
+
 
 // ---- Battleship --------------------------------------------------------
 
@@ -176,7 +205,7 @@ test('the battleship plays as the original, but for a square hit again', () => {
         // The first game has every key that neither takes as a shot or a
         // digit, between a row and its column.
         const keys = game ? [] : ['3', '0', '9', 'a', 'b', 'c', 'd', 'e', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter', '5', 'f'];
-        // A game in three aims at the ship only by chance, and so runs out
+        // A game in three aims at the ship only by chance, and may run out
         // of shots.
         const aimed = game % 3 !== 2;
         while (keys.length < 90) {
@@ -321,9 +350,10 @@ test('the battleship may lie along every edge of the sea, each way', () => {
     }
 });
 
-test('the battleship takes the key that hides its ship, however short, and REG hides it too', () => {
+test('the battleship takes the key that hides its ship, however short, and any key hides it', () => {
     // Held for 4.5 ms, a little less than a showing of the displays.
-    for (const [key, after] of [['3', '302000'], ['f', '001900'], ['r', '002000']]) {
+    const others = ['0', '9', 'a', 'e', 'r', 'ArrowUp', 'ArrowDown', '+', 'Enter'].map((key) => [key, '002000']);
+    for (const [key, after] of [['3', '302000'], ['f', '001900'], ...others]) {
         const m = amicoBoard('battleship.amico');
         runFrom(m, '0200');
         tick(m, 200000);
@@ -348,4 +378,30 @@ test('the battleship shows the game again after HLT and RUN, in play and at the 
     assert.notEqual(shown(m), 'DEAD04', 'HLT shows the monitor');
     press(m, 'Enter');
     assert.equal(shown(m), 'DEAD04');
+});
+
+test('the battleship keeps its displays lit while a key is held, where the original\'s go dark', () => {
+    const original = originalBattle([0x46, 0x45, 0x44]);
+    const amico = amicoBattle([0x46, 0x45, 0x44]);
+    for (const m of [original, amico]) {
+        m.keyDown('3');
+        tick(m, 300000);
+    }
+    assert.equal(shown(original), '      ');
+    assert.equal(shown(amico), '302000');
+});
+
+test('the battleship plays again after RES and AD 0200 RUN, a new ship to sink', () => {
+    const m = amicoBattle([0x46, 0x45, 0x44]);
+    for (const key of shots(0x46, 0x45, 0x44)) press(m, key);
+    assert.equal(shown(m), 'DEAD03');
+    press(m, 'Escape');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    assert.equal(shown(m), '002000');
+    press(m, '0');
+    // The new ship as the program laid it, nothing of the last game's kept.
+    const ship = [...m.cpu.memory.slice(SHIP, SHIP + 3)];
+    for (const key of shots(...ship)) press(m, key);
+    assert.equal(shown(m), 'DEAD03', hex(ship));
 });

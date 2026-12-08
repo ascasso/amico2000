@@ -12,9 +12,10 @@
 # flight.
 #
 # Two things are not as there. After a key for the engines the original
-# reads the next key in decimal mode, where the monitor's key routine takes
-# C for another key and the fuel does not show; here every key is read in
-# binary. And a step of the flight, two showings of the displays, takes
+# reads the next key in decimal mode, where the monitor's key routine gives
+# the letters and the function keys other codes: C does not show the fuel,
+# D starts a new flight and RUN does not, and E, F, AD, DA and + do not
+# bring the altitude back. Here every key is read in binary. And a step of the flight, two showings of the displays, takes
 # some 9,750 cycles here and 9,100 there: the same flight, step for step,
 # seven parts in a hundred slower to watch.
 

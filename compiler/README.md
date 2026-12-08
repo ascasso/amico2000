@@ -63,8 +63,8 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 
 ## Games from the supplement
 
-The supplement's Appendice 2 prints three games in machine code: a lunar
-lander, Filetto and Battaglia navale. Each written again here keeps as
+Among the games the supplement's Appendice 2 prints in machine code are a
+lunar lander, Filetto and Battaglia navale. Each written again here keeps as
 close to the original as the language allows, says at its top where it
 does not, and starts with `AD 0200 RUN`. `tests/amico-games.test.js` plays
 each against the original on the emulated board, the same keys to both.
@@ -77,13 +77,16 @@ What reading and running the originals found, faults included, is in the
   out in the same order. The four digits on the left are the altitude, the
   two on the right the speed. Keys 1 to 9 set the engines, 5 holds the
   speed, 0 stops them for good; C shows the fuel, another letter the
-  altitude again. Land at a speed of 5 or less for `5AFE`. RUN flies again.
-  Two things differ: the original reads the key after a key for the
-  engines in decimal mode, where the monitor takes C for another key; and
-  a step of the flight takes 7% longer here, about 9.7 ms against 9.1, so
-  the same flight is a little slower to watch. It is 447 bytes, where the original is 218: Amico adds a byte at a time, and
-  each carry from one byte of a decimal number to the next is a test of its
-  own. [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
+  altitude again. Land at a speed of 5 or less for `5AFE`. RUN flies
+  again. Two things differ: the original reads the key after a key for the
+  engines in decimal mode, where the monitor gives the letters and the
+  function keys other codes, so that C does not show the fuel, D flies
+  again and RUN does not; and a step of the flight takes 7% longer here,
+  about 9.7 ms against 9.1, so the same flight is a little slower to
+  watch. It is 447 bytes, where the original is 218: Amico adds a byte at
+  a time, and each carry from one byte of a decimal number to the next is
+  a test of its own.
+  [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
 - [battleship.amico](examples/battleship.amico) hides a ship of three
   squares in a line in a sea of eight rows by eight columns, and gives
   twenty shots to sink it. Key a row and a column, 1 to 8 each, and F to
@@ -101,7 +104,7 @@ What reading and running the originals found, faults included, is in the
   displays, every 4.7 ms. The numbers are the original's, from memory
   that holds decimal digits, and so are the 168 ships it can lay, each as
   likely as there. It keeps only the ship's three squares, since the
-  original's sea is a hundred bytes of page zero where Amico keeps its
+  original's sea is in page zero, `$00-$99`, where Amico keeps its
   variables. 500 bytes, where the original is 334.
   [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
 

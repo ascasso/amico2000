@@ -94,8 +94,10 @@ others' reading. They agreed on 1,164 of 1,166 bytes. Both differences
 are Filetto's, and both glyphs are damaged on the page: `020A`, read `03`
 once, is `05`, as a zoomed scan and the code both say (it is the centre
 square, 5, first in the order the board tries); `037C`, read `38` once,
-is `3B`, the monitor's routine DD at `$FF3B`, where `$FF38` would land in
-the middle of an instruction.
+is `3B`. At `$FF3B` the monitor lights a digit with the segments in A,
+which is how Filetto draws its marks; at `$FF38`, the instruction before,
+it first looks A up in its table of hex digits, so that the marks would
+show as digits: run with `38`, the board's first marks show `342`.
 
 **How they were run.** On the emulated board with the real monitor, in
 Node (`tests/manual-games.test.js` keeps what is below), keys pressed as
@@ -112,16 +114,20 @@ a hundred seconds of the board's time. Two things a player may meet, both
 the KIM's own: the descent shown is its last two digits, so a fall of 105
 reads `05`, while the landing is judged on the whole of it; and for one
 pass of the display after a thrust key the key routine is called in
-decimal mode, where A and C give other codes, so a C pressed in that
-moment of a few milliseconds shows the altitude instead of the fuel.
+decimal mode, where it adds 7 for each row of keys in decimal and every
+key from A on gives another code. A key pressed in that moment of a few
+milliseconds does other things: C shows the altitude instead of the fuel,
+D starts a new flight and RUN does not, and E, F, AD, DA and + leave the
+fuel showing instead of the altitude.
 
 **Filetto** crashes as printed, before the board's first move. The routine
 at `$03F2` draws a square for the board's random order of corners and
 edges, and ends at `$03FB` in `C9 00 FE 6F F5`: a `CMP` and then the
 four bytes `$03FC-$03FF`, which are the RAM's NMI and IRQ vectors. As
 printed they hold `$FE00`, which the manual has the reader key in for
-HLT (page 85), and `$F56F`. Run, the routine compares, increments a ROM
-byte, runs into the empty memory at `$0400`, and the `BRK` there jumps
+HLT (page 85), and `$F56F`. Run, the routine compares, increments the
+byte at `$F66E`, where nothing answers, runs into the empty memory at
+`$0400`, and the `BRK` there jumps
 through `$F56F` to nowhere. Every value the routine may return has to be
 a square, 1 to 9, and the five bytes from `$03FB` that make it so are
 `C9 0A B0 F3 60`, `CMP #$0A`, `BCS $03F2`, `RTS`. With those the game
@@ -144,8 +150,10 @@ but counts a hit on a square already hit, unless that square was the shot
 just before. Hit one square of the ship, fire elsewhere, hit it again,
 fire elsewhere and hit it a third time: `DEAD`. A program that remembered
 the squares hit would need a mark in its sea, which is page zero
-`$00-$99`; it remembers only the last shot. Two quirks: the ship lies
-across twice as often as in each of the other three directions, because
-the direction is bits 1 and 2 of a decimal digit, which are clear for 0,
-1, 8 and 9; and while a key is held the displays are dark, since the
-program waits for the key's release without scanning them.
+`$00-$99`; it remembers only the last shot. Two quirks: the direction is
+across four times in ten and each other way twice, because it is bits 1
+and 2 of a decimal digit, which are clear for 0, 1, 8 and 9; fewer ships
+fit on a diagonal, so of 4,000 ships laid in games one after another 43%
+lay across, 23% down and 17% on each diagonal. And while a key is held
+the displays are dark, since the program waits for the key's release
+without scanning them.

@@ -101,13 +101,16 @@ const NEEDS_PROGRAM = ['save-asm', 'save-amtape', 'save-bin', 'save-wav'];
  * amico.html, started. `kept` is a program kept from an earlier visit;
  * `opener` is what window.opener is, and `open` stands for window.open().
  */
-function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null, at = undefined } = {}) {
+function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null, at = 'https://example.test/amico2000/amico.html' } = {}) {
     const page = pageStandIn({ languages, page: at });
     if (kept !== null) page.storage.set('amico2000.source', kept);
     const elements = new Map(IDS.map((id) => [id, element(id === 'examples' ? 'select' : 'div')]));
     elements.get('to-emulator').setAttribute('target', 'amico2000-emulator');
-    // A link's href, read in a browser, is the whole address.
-    elements.get('back').setAttribute('href', 'https://example.test/amico2000/index.html');
+    // A link's href, read in a browser, is the whole address, made from its
+    // attribute as amico.html writes it and the page's own address.
+    const back = elements.get('back');
+    back.setAttribute('href', 'index.html');
+    Object.defineProperty(back, 'href', { get: () => new URL(back.getAttribute('href'), page.globals.location.href).href });
     elements.get('examples').appendChild(element('option'));
     const body = element('body');
     const downloads = [];
@@ -281,7 +284,7 @@ test('back to the emulator brings its window forward as it is, and opens one onl
     assert.match(html, /<a id="back" class="back" href="index\.html" target="amico2000-emulator">/);
 
     // A click for a new tab or window is left to the browser.
-    for (const keys of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }]) {
+    for (const keys of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }, { button: 0, altKey: true }]) {
         let opened = false;
         const { $ } = openAmicoPage({ open: () => { opened = true; return windowAt(home); } });
         assert.equal($('back').fire('click', keys).defaultPrevented, false, JSON.stringify(keys));

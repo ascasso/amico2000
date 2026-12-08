@@ -349,9 +349,12 @@ difference is its sums of decimal numbers three bytes long: the original
 adds them with the carry going on from byte to byte, which a statement of
 Amico cannot, so each carry is a comparison and a sum of its own. A way to
 add with the carry would bring it near the original. Not put to the owner.
-Battaglia navale is 500 against 334, for the same reason in its six-byte
-generator of numbers, and for a check of a square's row and column that
-the original does with a sea of a hundred bytes it has and Amico has not.
+Battaglia navale is 500 against 334. Its generator of numbers is 118
+bytes against 24, for the same reason: three sums in decimal, each with
+its carry worked out. The game, its start and its displays and keys are
+272 against 185. Laying the ship, with the check of a square's row and
+column that the original's sea makes for it, is 102 bytes, where the
+original's sea and placement are 125. Counted by source line, so near.
 
 ## How a Step Is Done
 

@@ -7,9 +7,9 @@
 # hits. Three hits sink the ship: DEAD, and the shots it took. After twenty
 # shots the ship's three squares are shown. RES and AD 0200 RUN play again.
 #
-# The original keeps the sea as a hundred bytes of page zero, $00 to $99,
-# where Amico keeps its variables. This keeps only the ship's three squares,
-# and three things are not as there:
+# The original keeps its sea in page zero, a byte to a square from $00 to
+# $99, where Amico keeps its variables. This keeps only the ship's three
+# squares, and three things are not as there:
 # - A square of the ship counts as a hit once. The original counts a square
 #   hit again, unless it was the shot just before, so that one square found
 #   sinks the ship.

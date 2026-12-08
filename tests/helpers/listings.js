@@ -33,7 +33,7 @@ function boardWith(file, patch = {}) {
 
 const tick = (m, cycles = 60000) => m.cpu.run(cycles);
 
-/** A key held for `hold` cycles and let go, and as long again after it. */
+/** A key held for `hold` cycles and let go, and 60,000 cycles after it. */
 function press(m, key, hold = 60000) {
     m.keyDown(key);
     tick(m, hold);
