@@ -1681,6 +1681,14 @@
                 <button class="control-btn tape-btn" data-tape="realtime" aria-pressed="false" title="LOAD and SAVE are the board&rsquo;s own routines working on a tape, as on the real machine: seven seconds or more for a LOAD and thirteen for a SAVE, with the displays dark and the phase LEDs lit" data-it-title="LOAD e SAVE sono i programmi originali della scheda al lavoro su un nastro, come sulla macchina vera: sette secondi o più per un LOAD e tredici per un SAVE, con i display spenti e i LED che indicano la fase in corso"><span data-lang="en">Real time</span><span data-lang="it" lang="it">Tempo reale</span></button>
                 <span class="tape-status" id="tape-status" role="status"></span>
             </div>
+            <!-- A loudspeaker the board does not have, which the supplement's
+                 Caccia al numero (page 107) has the reader wire to Port C.
+                 main.js and speaker.js; off unless chosen. -->
+            <div class="look-toggle" role="group" aria-label="A loudspeaker on Port C" data-it-aria-label="Un altoparlante sulla porta C">
+                <span class="k"><span data-lang="en">Speaker</span><span data-lang="it" lang="it">Altoparlante</span></span>
+                <button class="control-btn speaker-btn" data-speaker="off" aria-pressed="true" title="No loudspeaker: the board has none of its own" data-it-title="Nessun altoparlante: la scheda non ne ha uno suo"><span data-lang="en">Off</span><span data-lang="it" lang="it">Scollegato</span></button>
+                <button class="control-btn speaker-btn" data-speaker="on" aria-pressed="false" title="A loudspeaker wired from Port C to ground, as the supplement has the reader wire one for Caccia al numero (page 107): a program that switches the port&rsquo;s lines is heard" data-it-title="Un altoparlante collegato un capo a massa e uno ai piedini della porta C, come il supplemento lo fa collegare per la Caccia al numero (pagina 107): si sente il programma che commuta le linee della porta"><span data-lang="en">On</span><span data-lang="it" lang="it">Collegato</span></button>
+            </div>
             <!-- Help opens separately so reading it does not discard the current RAM.
                  The Italian links go to the Italian guide, guida.html, whose
                  sections have the same ids as guide.html's. The Amico page
@@ -1821,6 +1829,7 @@
     <script src="amico2000.js"></script>
     <script src="display.js"></script>
     <script src="tape-audio.js"></script>
+    <script src="speaker.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

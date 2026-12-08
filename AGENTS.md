@@ -175,14 +175,14 @@ python3 -m http.server 8000
 
 ## Code Architecture
 
-The project consists of six modular JavaScript files, and `index.html`, which
+The project consists of seven modular JavaScript files, and `index.html`, which
 besides loading them draws the board; see Board Artwork under Important
 Implementation Notes. The guide is two more pages with no script,
 `guide.html` in English and `guida.html` in Italian. `compiler/` is a tool
 beside the emulator's page and no part of it; see Amico under Important
 Implementation Notes. A fourth page, `amico.html`, is where Amico is
 written: it loads the compiler, the scripts in `editor/`, and three of the
-six files above for the tape and the sound; see The Amico Page.
+files above for the tape and the sound; see The Amico Page.
 
 ### 1. cpu6502.js (~1100 lines)
 Complete 6502 CPU interpreter implementing:
@@ -348,6 +348,15 @@ The home page's two languages, exposed as the single global `AmicoLang`.
   say when they refuse something, and `message()` finds it
 - It knows nothing about the machine, and neither machine file knows about
   it. See Two Languages
+
+### 7. speaker.js (~210 lines)
+A loudspeaker on Port C, which the board does not have, exposed as the single
+global `AmicoSpeaker`. See The Loudspeaker on Port C.
+- `render()` turns the levels the machine reports into samples, a plain
+  function that Node tests
+- `createSpeaker()` makes the speaker `main.js` gives to
+  `amico.connectSpeaker()`; it plays through Web Audio, and only while the
+  bench's **Speaker** is On
 
 ## Important Implementation Notes
 
@@ -889,6 +898,48 @@ in headless Chrome, on the board as drawn and in the handheld layout.
 Not tried on a real board. That the lines are free is read from the
 schematic and from what the PROM does with them, not observed.
 
+### The Loudspeaker on Port C
+
+The supplement's Caccia al numero (page 107) plays its clues by ear: "Un
+semplice altoparlante collegato un capo a massa e uno ai piedini della
+porta C permette di avvertire una nota ritmica, che varia di potenza col
+numero dei piedini collegati in parallelo." The board has no loudspeaker,
+and the owner asked on 2026-12-08 for the emulator to have the one the page
+describes, so that the game can be played. It is the bench's **Speaker**,
+Off or On, remembered in `localStorage` under `amico2000.speaker`.
+
+- **What it hears.** All eight of Port C's lines are wired. The machine
+  layer counts those that are outputs and high, 0 to 8, and tells
+  `speaker.level()` with the board's time whenever the count changes
+  (`_driveSpeaker()`). A line that is an input floats and drives nothing,
+  and both ROMs leave Port C an input, so nothing sounds unless a program
+  writes a mode word that makes it an output. RES makes it an input again.
+- **How it sounds.** `render()` makes each sample the level averaged over
+  the sample's own stretch of board time, over 8, through a high-pass at
+  20 Hz, as a loudspeaker's cone does not hold a steady push, and a gain of
+  0.3. So a port left high is silence, and a tone above half the sample
+  rate is not folded into one that can be heard. Caccia's tone for a
+  number `d` is 10 `d` + 31 cycles a period: 387 Hz at `$FF`, and 20 kHz
+  and over, beyond most ears, at 2 and less.
+- **When it plays.** The processor runs a frame at a time, so `main.js`
+  calls `speaker.flush()` once a frame, from `onStateUpdate`, and the
+  frame's sound is played `LATENCY`, 80 ms, behind the board. When the
+  sound would fall behind the sound card or run 0.4 s ahead of it, as
+  after a tab in the background, it starts again from now; RES, which
+  puts the board's clock back to zero, does the same. Nothing is played
+  while it is silent.
+- **Off by default.** The board has none, and a browser starts sound only
+  after a click or a key: the click that switches it on makes the audio
+  context, and a speaker remembered as on waits for the first key or
+  click. A browser with no Web Audio gets the buttons disabled.
+- **Not the cassette.** REG IN and REG OUT are Port B and Port A, and the
+  recorder (`tape-audio.js`) has no sound.
+
+Covered by `tests/speaker.test.js` and `tests/pia-directions.test.js`. In
+headless Chrome, with a script kept outside the repository: off, nothing
+is played; on, Caccia's tone is, in buffers one after another, in both
+languages. No person has listened to it.
+
 ### Board Artwork
 
 The home page draws the board as it is, not as a diagram: every part in
@@ -940,7 +991,7 @@ unit A; the page follows unit B.
 `btn-reset`, `btn-load`, `led-run`, `reg-pc`, `reg-a`, `reg-x`, `reg-y`,
 `reg-sp`, `reg-flags`, `rom-file`, `display`, `led-d4` to `led-d7`,
 `tape-status`, `ss-switch` and `handheld-panel`, every `.key` by its
-`data-key`, and every `.look-btn` and `.tape-btn`. For the handheld layout it
+`data-key`, and every `.look-btn`, `.tape-btn` and `.speaker-btn`. For the handheld layout it
 also finds the four parts it moves as direct children of `.pcb`:
 `.part.display-block`, `.part.led-bank`, `.part.keyfield.func` and
 `.part.keyfield.hex`. Keep those when redrawing. A pressed key is styled through the
@@ -1786,6 +1837,10 @@ reproduced every finding before passing any on.
 9. **The Amico page**: its sounds have never been played into a real
    board, and it has been tried in headless Chrome only, on no real phone
    or tablet. See The Amico Page
+10. **The loudspeaker on Port C** has been heard by no person: headless
+   Chrome was seen to play the buffers, which says nothing of how they
+   sound. Nothing compares it with a real board and loudspeaker. See The
+   Loudspeaker on Port C
 
 ## Keyboard Mappings
 

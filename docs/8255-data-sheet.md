@@ -50,7 +50,7 @@ Quoted as printed, with the page of the data book.
   and selects no key row, the LEDs' gates see bit 7 high, and the latch's
   clear and REG IN see their lines high. Reading `$FD01` gives the same.
   Port C's lines that are outputs and high are what the loudspeaker hears
-  (`connectSpeaker()` in `amico2000.js`). A reset leaves all three ports
+  (`AGENTS.md`, The Loudspeaker on Port C). A reset leaves all three ports
   inputs, so a program that drives Port B without first writing a mode word
   selects nothing; the monitor's `$FEDA` writes `$99` before anything else.
   That floating lines read high is TTL's behaviour and not this sheet's

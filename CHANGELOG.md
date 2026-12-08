@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A loudspeaker on Port C, the bench's **Speaker**, Off or On, which the
+  board does not have and the supplement's Caccia al numero (page 107)
+  has the reader wire, so that the game, which is played by ear, can be
+  played. Asked for by the owner. `speaker.js` turns the level of Port
+  C's lines into sound through Web Audio, a frame at a time, with the
+  steady part taken off as a loudspeaker's cone does; off by default and
+  remembered. Both guides say what it is. `tests/speaker.test.js`; in
+  headless Chrome the tone was seen to be played, and no person has
+  listened to it yet.
 - Tests of Asteroids that the review found missing: its time row by row
   through the dense part of the field and the moment of a hit, its
   whole field, and its score carried past 9999. Five defects planted by

@@ -171,10 +171,13 @@ document.addEventListener('DOMContentLoaded', () => {
         display.update(patterns);
     };
     
-    // Connect state callback
+    // Connect state callback. It is called once a frame, after the frame's
+    // processor time has run, which is when the loudspeaker plays what the
+    // frame did.
     amico.onStateUpdate = (state) => {
         updateStatusDisplay(state);
         updateTapeStatus();
+        if (speaker) speaker.flush(amico.cpu.cycles / Amico2000.CLOCK_HZ);
     };
 
     // The cassette recorder, wired to the board's interface. It runs only
@@ -188,6 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
     amico.onCassetteTrap = reportTrap;
     setupCassetteMode();
     setupSingleStepSwitch();
+    setupSpeaker();
 
     // The machine owns its run state; the bench controls only reflect it, so
     // a console start() or stop() updates the label and the run lamp as well.
@@ -411,6 +415,56 @@ function setupCassetteMode() {
             apply(button.dataset.tape);
             try {
                 localStorage.setItem(CASSETTE_MODE_KEY, button.dataset.tape);
+            } catch (err) {
+                // Storage blocked: the choice lasts until the page is reloaded.
+            }
+        });
+    });
+}
+
+// A loudspeaker on Port C (speaker.js), which the board does not have and
+// the supplement's Caccia al numero has the reader wire. Off is the default,
+// since the board has none, and since a browser starts sound only after a
+// click or a key: the speaker's context is made at the click that switches
+// it on, and a speaker remembered as on waits for the first key or click.
+// The choice is remembered like the display look, and for the same reason
+// may not be.
+const SPEAKER_KEY = 'amico2000.speaker';
+let speaker = null;
+
+function setupSpeaker() {
+    const buttons = document.querySelectorAll('.speaker-btn');
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+        buttons.forEach((button) => { button.disabled = true; });
+        return;
+    }
+    speaker = amico.connectSpeaker(AmicoSpeaker.createSpeaker(() => new AudioContextClass()));
+
+    const apply = (choice) => {
+        speaker.setOn(choice === 'on');
+        buttons.forEach((button) => {
+            button.setAttribute('aria-pressed', String(button.dataset.speaker === choice));
+        });
+    };
+
+    let saved = null;
+    try {
+        saved = localStorage.getItem(SPEAKER_KEY);
+    } catch (err) {
+        // Storage blocked: keep the default.
+    }
+    apply(saved === 'on' ? 'on' : 'off');
+
+    for (const type of ['pointerdown', 'keydown']) {
+        document.addEventListener(type, () => speaker.wake(), { capture: true });
+    }
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            apply(button.dataset.speaker);
+            try {
+                localStorage.setItem(SPEAKER_KEY, button.dataset.speaker);
             } catch (err) {
                 // Storage blocked: the choice lasts until the page is reloaded.
             }
