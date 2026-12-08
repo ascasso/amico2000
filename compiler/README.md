@@ -166,8 +166,9 @@ What reading and running the originals found, faults included, is in the
   and lays the key's over them; make it the model and the address digits
   say "bEnE" and blink. Each player has four moves, each marked on an
   address digit. It plays as the original, showing for showing, with the
-  same numbers in the same bytes, at its pace within a hundredth and a
-  half. It keeps the original's "settematto", which is not the page's: a
+  same numbers in the same bytes, at its pace within a hundredth while
+  the segments turn and blink, and up to four and a half hundredths
+  slower while it waits for a key to be let go. It keeps the original's "settematto", which is not the page's: a
   right digit whose bits moved up are the leftmost digit's byte also wins,
   which in the first three moves is a blank right digit. It counts the
   pause between blinks in a variable, where the original uses the stack

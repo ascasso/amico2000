@@ -298,7 +298,9 @@ pattern can be reached from any other in seven keys.
   only the 128 even models come, and none of them can make the page's
   settematto, a right digit blank in three moves: that needs a model
   ending in 5. 38 of the 128 need seven keys, the most there is. A real
-  board's memory may start odd, for the first game.
+  board's memory may start odd, for the first game, and RES while the
+  segments turn, or during "bEnE", may leave the count odd, in the
+  emulator too: then the page's settematto can come.
 - **RUN for half a second** starts a new game, the page says. RUN is
   looked at once in each blink, every 1.35 s, and half a second catches
   it about one time in three; held 1.35 s, always.

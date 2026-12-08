@@ -1213,14 +1213,18 @@ test('Two sevens takes a key once however long it is held, and passes over the f
     assert.equal(amico.seen[899].slice(0, 8), '00000101');
 });
 
-test('Two sevens keeps the original\'s time, within a hundredth and a half, and its blinking within a thousandth', () => {
+test('Two sevens keeps the original\'s time, within a hundredth turning and winning, and its blinking within a thousandth', () => {
     const digits = [0, 0, 0, 0, 0, 0, 0, 1];
     const end = 300 + digits.length * 40;
     const { original, amico } = sevensBoth(sevensKeys(digits), end + 1100);
     const per = (at, from, to) => (at[to] - at[from]) / (to - from);
-    for (const [step, from, to] of [['turning', 10, 240], ['waiting for a key', 300, 600], ['winning', end + 300, end + 500]]) {
+    // Waiting for a key to be let go, Amico asks the key routine, which
+    // looks row by row, where the original asks the monitor's quick test:
+    // two hundredths slower with no key down, up to four and a half with
+    // one held (the header says so). Here key 0 is down half the time.
+    for (const [step, from, to, most] of [['turning', 10, 240, 1.01], ['waiting for a key', 300, 600, 1.05], ['winning', end + 300, end + 500, 1.01]]) {
         const ratio = per(amico.at, from, to) / per(original.at, from, to);
-        assert.ok(ratio >= 1 && ratio < 1.015, `${step}: ${ratio}`);
+        assert.ok(ratio >= 1 && ratio < most, `${step}: ${ratio}`);
     }
     // The dark spells of the blinking: "bEnE" goes out for a third of a
     // second, all but the right digit, which START leaves lit.
