@@ -57,7 +57,10 @@ This file provides repository guidance for agents working in this repository.
   what a visitor sees on a page, set that page's `<lastmod>` to the commit's
   date, the same local `%cs` date as the build stamp: the home page for a
   change to `index.html` or to a script that draws it (`main.js`, `lang.js`,
-  `display.js`), and `guide.html` or `guida.html` for a change to that guide.
+  `display.js`), or to `amico2000.js` when it changes what the board on the
+  page shows or does, as the fix of 2026-12-08 that lit digits selected
+  with Port B bit 0 low did; and `guide.html` or `guida.html` for a change
+  to that guide.
   A change to one guide usually means the other, since they are changed
   together. Leave the date alone for a change no visitor sees, such as a
   comment or a test. A new public page gets an entry of its own. Google uses
@@ -232,7 +235,8 @@ Machine emulation layer that connects CPU to hardware:
   program that does not scan, and during the real cassette routines, the
   displays go dark, as on the board. `amico.display` still holds the last
   pattern each digit was given. Covered by `tests/display-persistence.test.js`
-- Keyboard scanning matches the ROM's timing expectations (port B values: 1, 3, 5 for rows 0, 1, 2)
+- Keyboard scanning decodes Port B through the 74LS145 as the board does:
+  PB1-PB4 choose the row, so the monitor's 1, 3 and 5 are rows 0, 1 and 2
 
 ### 3. display.js (~440 lines)
 SVG-based seven-segment display renderer:
@@ -569,7 +573,12 @@ Covered by `tests/hlt-nmi.test.js` and `tests/single-step.test.js`, the
 second of which follows the manual's walk-through on pages 85 and 86.
 
 ### Keyboard Scanning
-The ROM's TESTAS routine expects specific I/O patterns. The keyboard matrix scanning in amico2000.js matches port B values (1, 3, 5) that the ROM uses to scan rows.
+The ROM's TESTAS routine scans the rows with Port B at 1, 3 and 5. The
+emulator decodes Port B as the board does, through the 74LS145 on PB1-PB4,
+whose outputs 0-2 are the key rows, so 0, 2 and 4 select the same rows and
+a digit's select reads none; bit 0 is the cassette latch's clear and takes
+no part. It once matched 1, 3 and 5 exactly, which no ROM noticed;
+`tests/keyboard-matrix.test.js` tries every value of Port B.
 Keyboard input is active-low: unpressed columns read high, and a pressed key clears the corresponding Port A bit.
 
 The key positions in `Amico2000.keyMap` are derived from the monitor's GETKEY
@@ -1338,9 +1347,10 @@ produces a listing, a binary or an `.amtape` image for the board:
   line's pieces. A new kind of statement adds its questions there, each
   with a line that only it refuses: without them `x = a + b + 4` is one
   dropped check away from compiling as `x = a + b`, and nothing says so.
-- **The supplement's games.** `lander.amico`, `tictactoe.amico` and
-  `battleship.amico` are the supplement's Atterraggio lunare, Filetto and
-  Battaglia navale written again, at the owner's request of 2026-12-08,
+- **The supplement's games.** `lander.amico`, `tictactoe.amico`,
+  `battleship.amico`, `asteroids.amico` and `slot.amico` are the
+  supplement's Atterraggio lunare, Filetto, Battaglia navale, Asteroidi
+  and Slot machine written again, at the owner's requests of 2026-12-08,
   "as closely as possible to the original if possible, but make
   modifications if not possible". Each says at its top what is not as in
   the original, and why. The originals are transcribed in
@@ -1348,10 +1358,12 @@ produces a listing, a binary or an `.amtape` image for the board:
   found, faults included; `tests/manual-games.test.js` holds the
   transcriptions to it and pins their bytes by SHA-256.
   `tests/amico-games.test.js` plays each game on the emulated board,
-  through `tests/helpers/listings.js`: the lander and the battleship
-  against the original, the same keys to both, and Filetto, which does
-  less than its original, in every position of the game. A difference
-  added to a game's top needs a test there that shows it.
+  through `tests/helpers/listings.js`: the lander, the battleship, the
+  asteroids and the slot machine against the original, the same keys to
+  both, and Filetto, which does less than its original, in every position
+  of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
+  path through a field, worked out from its bytes. A difference added to a
+  game's top needs a test there that shows it.
 
 What an agent has to know before touching it:
 

@@ -8,6 +8,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Tests of Asteroids that the review found missing: its time row by row
+  through the dense part of the field and the moment of a hit, its
+  whole field, and its score carried past 9999. Five defects planted by
+  the review that passed every test before are caught by them.
+- Asteroidi and Slot machine of the supplement as examples of Amico,
+  `compiler/examples/asteroids.amico` and `compiler/examples/slot.amico`,
+  on the Amico page's menu as "Asteroids" and "Asteroidi", and "Slot
+  machine" in both languages. Asked for by the owner. Each plays as its
+  original, the same keys to both, in `tests/amico-games.test.js`:
+  Asteroids read for read of the keys and digit for digit, at the
+  original's speed to a thousandth; the slot machine showing for showing
+  of the displays, through each kind of win and a loss, and for all 64
+  stops of its reels what it pays. Asteroids puts right the
+  original's field, which runs into the program's own code and lets no
+  one score more than 49, and keeps its score through HLT and RUN. A
+  pilot that flies the best path through the field flies it past 100.
+  The test of every word the list of words offers found that it offers a
+  constant as a row's count where the compiler refuses it; noted under
+  item 15 of `docs/open-work.md`, not mended.
+- Asteroidi and Slot machine, two more games of the supplement's
+  Appendice 2 (pages 102 and 111), transcribed in
+  `docs/manual-extraction/listings/` and run on the emulated board.
+  Three readings of the scan, on three models, agree byte for byte.
+  Asteroidi has a fault: its field runs into its own code, and no
+  player can score more than 49, or 48 on a board just switched on,
+  which a search over every key at every read shows in
+  `tests/manual-games.test.js`. Slot machine has none;
+  its payouts, 15, 7, 5, 4 and 2 tokens, are checked for all 64 stops of
+  the reels, and the page's table of them leaves out three. Asked for by
+  the owner, for the Amico page.
 - Filetto of the supplement as an example of Amico,
   `compiler/examples/tictactoe.amico`, on the Amico page's menu as
   "Tic-tac-toe" and "Filetto". The game as a player sees it: the board on
@@ -1272,6 +1302,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The home page's date in `sitemap.xml` is 2026-12-08, for the fix that
+  day that lights a digit selected with Port B bit 0 low, which changes
+  what the board on the page shows. Found by the automated review of
+  pull request 61; `AGENTS.md` now names `amico2000.js` in the rule.
+- The Slot machine, the Amico version, kept the original's time only near
+  25 tokens: it worked out the tokens' digits at every showing, and a
+  showing at 99 tokens was 5.5% slow, at 5 tokens 2% fast. It now draws
+  them only when they change, as the original does, and a showing is
+  within 0.4% of the original's at every step of a play and any count of
+  tokens. It also left 0 at `$07` after a play that won nothing, where
+  the original leaves the byte alone. 496 bytes. Both found by the
+  review, with three gaps in its tests: a key held through a play, plays
+  from tokens whose bit 3 a play changes, and the time away from 25
+  tokens.
+- Asteroids, the Amico version, set the count to its first row at every
+  start, where the original sets it never: on the emulator only a first
+  flight after power-on was alike, and a second one waited nine seconds
+  for its first row, where the original waits 1.66. It now leaves `$E9`
+  as it finds it, and is two bytes shorter. Found by the review; a test
+  flies both programs twice in a sitting and from five counts left in
+  memory.
+- A key row is chosen by Port B's bits 1 to 4, as the board's 74LS145 has
+  it, whatever bit 0 is. The emulator heard a key only with Port B at
+  exactly 1, 3 or 5, the values the monitor uses, so a program that scans
+  the keys itself with bit 0 low was deaf, and a digit's select, `$11` or
+  `$13`, read a key row. The twin of the display fix below, found by the
+  review of Asteroidi and Slot machine; nothing in either ROM or in the
+  tests had shown it. `tests/keyboard-matrix.test.js` tries every value.
+- The emulator lights a digit that a program selects with Port B bit 0
+  low. It took a Port B value with that bit low for a scan of the keys and
+  left the displays dark, but on the board the bit is only the cassette
+  latch's clear, and the 74LS145 picks a digit from PB1-PB4 alone
+  (supplement, page 28). The monitor's own scan sets the bit, so nothing
+  showed it, until the supplement's Slot machine (page 111), which drives
+  its digits with `$0A` to `$12`: on the emulator its reels and tokens
+  were dark. `tests/display-persistence.test.js` holds both, and that the
+  key rows and the monitor's resting `$07` light nothing.
 - In the coloured text box, a list of words longer than its room could
   not be scrolled: Ctrl+Space on an empty program offers 19 words, and
   in a window of ordinary height the last few could be chosen with the

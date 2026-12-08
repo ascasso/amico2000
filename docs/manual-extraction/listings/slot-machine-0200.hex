@@ -1,0 +1,22 @@
+# Title: Slot machine
+# Source: Sperimentare supplement, PDF page 111, Appendice 2
+# Status: verified (three independent readings of the scan agree byte for byte)
+# Load address: 0200
+# Entry point: 0200
+# Notes: drives five digits itself with Port B at 0A to 12, bit 0 low. No
+# fault found. See README.md, Asteroidi and Slot machine.
+@0200
+A9 25 85 05 20 BA 02 A9 00 85 06 20 8D 02 D0 FB
+E6 09 20 8D 02 F0 F9 A9 03 85 06 F8 38 A5 05 E9
+01 85 05 20 BA 02 26 09 20 8D 02 C6 08 D0 F9 A6
+06 A5 09 29 06 09 40 95 01 46 09 46 09 C6 06 D0
+E7 A5 04 C5 03 D0 37 C5 02 D0 33 A2 10 C9 40 F0
+0D A2 08 C9 42 F0 07 A2 06 C9 44 F0 01 CA 86 07
+A9 80 85 08 20 8D 02 C6 08 D0 F9 C6 07 F0 9C 18
+F8 A5 05 69 01 B0 94 85 05 20 BA 02 D0 E2 A2 03
+C9 46 F0 DA 20 8D 02 A5 05 D0 80 F0 F7 A6 06 10
+02 F6 02 CA 10 FB A9 89 8D 03 FD A0 0A A2 04 B5
+00 8C 01 FD 8D 00 FD D8 A9 89 E9 01 D0 FC 8D 01
+FD C8 C8 CA 10 E9 20 2D FF 60 A5 05 29 0F AA BD
+EA FF 85 00 A5 05 4A 4A 4A 4A AA BD EA FF 85 01
+60

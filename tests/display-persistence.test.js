@@ -66,6 +66,45 @@ test('a digit that a program selects and leaves on stays lit', () => {
         'driven without a pause, it never goes dark; the other five do');
 });
 
+test('a digit lights whatever Port B bit 0 is, as the 74LS145 has it', () => {
+    // PB1-PB4 alone choose the digit; bit 0 is the cassette latch's clear.
+    // The supplement's Slot machine (page 111) drives its digits with $0A to
+    // $12, bit 0 low, and the emulator once showed them dark. Bit 7 is the
+    // LEDs' and plays no part in it either.
+    for (const [portB, digit] of [[0x0A, 1], [0x0B, 1], [0x12, 5], [0x13, 5], [0x8A, 1]]) {
+        const amico = bootedMachine();
+        amico.cpu.memory.set([
+            0xA9, 0x89, 0x8D, 0x03, 0xFD,   // LDA #$89 / STA $FD03
+            0xA9, 0x06, 0x8D, 0x00, 0xFD,   // LDA #$06 / STA $FD00
+            0xA9, portB, 0x8D, 0x01, 0xFD,  // LDA #portB / STA $FD01
+            0x4C, 0x0F, 0x02                // JMP $020F
+        ], 0x0200);
+        runFromKeypad(amico);
+        ms(amico, 5 * Amico2000.DISPLAY_PERSISTENCE_CYCLES / 1000);
+        const expected = [0, 0, 0, 0, 0, 0];
+        expected[digit] = 0x06;
+        assert.deepEqual(amico.getDisplay(), expected, `Port B $${portB.toString(16)}`);
+    }
+});
+
+test('the key rows and the monitor\'s resting Port B light no digit', () => {
+    // Port A as an output with a pattern on it, and Port B at each value
+    // that selects no digit: the three key rows, output 3, which goes
+    // nowhere, and two the cassette's SAVE routine writes.
+    for (const portB of [0x01, 0x03, 0x05, 0x07, 0x00, 0xE1]) {
+        const amico = bootedMachine();
+        amico.cpu.memory.set([
+            0xA9, 0x89, 0x8D, 0x03, 0xFD,
+            0xA9, 0x06, 0x8D, 0x00, 0xFD,
+            0xA9, portB, 0x8D, 0x01, 0xFD,
+            0x4C, 0x0F, 0x02
+        ], 0x0200);
+        runFromKeypad(amico);
+        ms(amico, 5 * Amico2000.DISPLAY_PERSISTENCE_CYCLES / 1000);
+        assert.equal(lit(amico), 0, `Port B $${portB.toString(16)}`);
+    }
+});
+
 test('a held key does not blank the displays', () => {
     // While it waits out a key's bounce the monitor stops scanning for about
     // 31 ms, its longest pause. That is well inside the persistence, so the

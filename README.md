@@ -29,8 +29,8 @@ emulator's memory, or gives the bytes to key in on a real board and a sound for
 its cassette interface. The same compiler runs under Node.js on the command
 line. Amico is new: it was written for this project in 2026 and is not ASEL's
 software. Among its examples are three games of the 1980 Sperimentare
-supplement written again in it: the lunar lander, Filetto (tic-tac-toe) and
-Battaglia navale. Each says at its top what it does differently from the
+supplement written again in it: the lunar lander, Filetto (tic-tac-toe),
+Battaglia navale, Asteroidi and a slot machine. Each says at its top what it does differently from the
 original.
 
 **In italiano.** Il sito è anche in italiano: un browser impostato sull'italiano

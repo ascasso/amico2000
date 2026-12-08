@@ -551,17 +551,15 @@ class Amico2000 {
         const portB = this.pia.portB;
         const segmentPattern = this.pia.portA & 0x7F;
 
-        // Bit 0 of port B distinguishes keyboard scan (0) from display mode (1)
-        // Keyboard scan: portB & 0x01 == 0 (values: 0x00, 0x02, 0x04, 0x06...)
-        // Display mode: portB & 0x01 == 1 (values: 0x09, 0x0B, 0x0D, 0x0F, 0x11, 0x13, 0x15)
-        if ((portB & 0x01) === 0) {
-            // Keyboard scanning mode, don't update display
-            return;
-        }
-
-        // In display mode, bits 1-4 encode a counter value
-        // The ROM uses values 0x09-0x15, which when shifted give indices 4-10
-        // We need to subtract 4 to get digit indices 0-5
+        // PB1-PB4 drive the 74LS145, whose outputs 4 to 9 switch the six
+        // digits and 0 to 2 the key rows (supplement, schematic on page 28).
+        // Bit 0 plays no part in it: it is the cassette latch's clear line.
+        // The monitor happens to drive its digits with bit 0 high, $09 to
+        // $13, but the supplement's Slot machine drives them with $0A to
+        // $12, and on the board they light all the same. The key rows (PB
+        // $01, $03, $05), the monitor's resting $07 and every value the
+        // cassette routines write decode to no digit, so the range check
+        // below is the whole of the test.
         const digitIndex = ((portB >> 1) & 0x0F) - 4;
 
         // Update the display if digit index is valid (0-5)
@@ -604,7 +602,7 @@ class Amico2000 {
         const now = this.cpu.cycles;
         const portB = this.pia.portB;
         // The digit selected at this moment, by the test _updateDisplay() uses.
-        const driven = (portB & 0x01) && (this.pia.portA & 0x7F) ? ((portB >> 1) & 0x0F) - 4 : -1;
+        const driven = this.pia.portA & 0x7F ? ((portB >> 1) & 0x0F) - 4 : -1;
         return this.display.map((pattern, digit) => (
             digit === driven || now - this.displayDriven[digit] <= Amico2000.DISPLAY_PERSISTENCE_CYCLES
                 ? pattern
@@ -627,20 +625,13 @@ class Amico2000 {
         const portB = this.pia.portB;
         let result = 0xFF;  // No keys pressed (all bits high)
 
-        // The ROM scans with specific port B values: 1, 3, 5 (incrementing by 2)
-        // Only 3 rows are scanned based on ROM's TESTAS routine (LDY #$03)
-        // Map these exact values to keyboard matrix rows:
-        // Port B = 1 (0b0001) → Row 0 (keys 0-6)
-        // Port B = 3 (0b0011) → Row 1 (keys 7-D)
-        // Port B = 5 (0b0101) → Row 2 (keys E,F + function keys)
-
-        let row = -1;
-        const scanValue = portB & 0x0F;  // Lower 4 bits used for row selection
-
-        // Match exact port B values to rows (only 3 rows scanned)
-        if (scanValue === 0x01) row = 0;
-        else if (scanValue === 0x03) row = 1;
-        else if (scanValue === 0x05) row = 2;
+        // PB1-PB4 drive the 74LS145, whose outputs 0, 1 and 2 are the three
+        // key rows (schematic, supplement page 28). Bit 0 is the cassette
+        // latch's clear and plays no part in it: the monitor scans with
+        // Port B at 1, 3 and 5, but 0, 2 and 4 select the same rows. A
+        // program that scans the keys itself with bit 0 low is heard, as on
+        // the board, and a digit's select ($11, $13) reads no row.
+        const row = (portB >> 1) & 0x0F;
 
         // If a valid row is being scanned, check for pressed keys
         // The ROM scans 7 columns (bits 0-6)

@@ -267,6 +267,15 @@ language.
   slide.amico` shows it on the page; its test in
   `tests/compiler.test.js` waits 120,000 cycles after each step before
   it reads the digits, and says why.
+- **A digit selected before its pattern is written.** Found on
+  2026-12-08 with the supplement's Slot machine, original and Amico
+  version alike: each selects a digit with Port B and then writes its
+  pattern to Port A, so for a few cycles the digit has the previous
+  digit's pattern. A board shows nothing of it. The emulator records it
+  as the digit's pattern, and, when the pattern then written is a blank,
+  keeps it: before the first play the blank left-hand reel shows the `5`
+  of the tokens' 25. The mend below covers it, if the pattern recorded
+  for a turn is the last written in it.
 - **A way to mend it**, not tried. A digit's turn begins when Port B
   selects it and ends when Port B selects something else. If Port A
   was never anything but blank through a whole turn, the digit was
@@ -349,6 +358,13 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
   two bytes, where the real SAVE routine puts 24 between the bytes of a
   leader. The real LOAD routine reads a tape from 0.82 to 1.54 times the
   board's speed, so it is left as it is.
+- **The list of words offers a constant that cannot be a row's count.**
+  After `byte name[` the list, from `editor/language.js`, offers every
+  plain constant of the program, but the compiler takes only one declared above the line and
+  from 1 to 256. Found on 2026-12-08, when the Slot machine's steps were
+  declared below its rows and the first of them was 0: the test of every
+  word offered at every place (`tests/editor-language.test.js`) failed.
+  The example now declares them first and from 1; the list is as it was.
 
 ## 16. A blink shorter than a tenth of a second, and a bar at a time
 

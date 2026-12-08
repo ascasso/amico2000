@@ -662,3 +662,448 @@ test('Filetto in Amico blinks slowly enough for the page to show it, where the o
     assert.ok(shownAt > 0, 'the original\'s first mark');
     assert.equal(darkest(original, shownAt, original.getDisplay()[shownAt]), 0, 'never seen dark');
 });
+
+// ---- Asteroids -----------------------------------------------------------
+
+const { plan, fly: pilotFly, columnOf } = require('./helpers/asteroids');
+
+const KEY_READ = 0xff57;
+
+/**
+ * A flight, started at $0200, noted at each read of the keys: the field's
+ * row, the ship, its blink, the count to the next row and the score, which
+ * is at `scoreAt`, lowest byte first, and the six digits as they are lit.
+ * `choose(read, machine)` names a key to hold
+ * until the next read, or nothing. Ends at `reads` reads, or after
+ * `cycles`: once hit, neither program reads the keys again.
+ */
+function flight(m, scoreAt, reads, choose, cycles = 200e6) {
+    const seen = [];
+    let held = null;
+    const start = m.cpu.cycles;
+    m.cpu.PC = 0x0200;
+    while (seen.length < reads && m.cpu.cycles - start < cycles) {
+        if (m.cpu.PC === KEY_READ) {
+            const mem = m.cpu.memory;
+            seen.push(hex([mem[0xe2], mem[0xe7], mem[0xe8], mem[0xe9], mem[scoreAt + 2], mem[scoreAt + 1], mem[scoreAt]]) +
+                ' ' + hex(m.getDisplay()));
+            if (held) m.keyUp(held);
+            held = choose ? choose(seen.length, m) : null;
+            if (held) m.keyDown(held);
+        }
+        m.cpu.step();
+    }
+    if (held) m.keyUp(held);
+    return seen;
+}
+
+/** The score of the Amico version, at $EC-$EE, as a number. */
+function amicoScore(m) {
+    const bcd = (at) => (m.cpu.memory[at] >> 4) * 10 + (m.cpu.memory[at] & 15);
+    return bcd(0xee) * 10000 + bcd(0xed) * 100 + bcd(0xec);
+}
+
+/** The field of the Amico version, as the original's bytes at $02D5. */
+function amicoField(count) {
+    const original = boardWith('asteroidi-0200.hex').cpu.memory;
+    const rows = [];
+    for (let k = 0; rows.length < count; k = (k + 1) % 48) rows.push(original[0x02d5 + k]);
+    return rows;
+}
+
+/** A pilot along `columns`, for either program. */
+const pilot = (columns, score) => ({
+    columns,
+    atKeyRead: (m) => m.cpu.PC === KEY_READ,
+    afterKeyRead: (m) => m.cpu.PC < 0xfe00,     // back from the key routine
+    state: (m) => ({ step: score(m), ship: columnOf(m.cpu.memory[0xe7]) })
+});
+
+test('Asteroids flies as the original, read for read, with no key and with keys', () => {
+    for (const keys of [null, (n) => (n % 7 === 3 ? '0' : n % 11 === 5 ? '3' : n % 13 === 4 ? '7' : null)]) {
+        const original = flight(boardWith('asteroidi-0200.hex'), 0xf9, 400, keys);
+        const amico = flight(amicoBoard('asteroids.amico'), 0xec, 400, keys);
+        assert.deepEqual(amico, original);
+        assert.ok(original.length > 60 && original.length < 400, `${original.length} reads, then hit`);
+    }
+});
+
+test('Asteroids takes the count to its first row from memory, as the original, and so flies a second flight as it', () => {
+    // Neither program sets $E9. On a board just switched on it is 0 and the
+    // first row comes after 256 showings; after a flight it is what that
+    // flight left, and on a board's own memory it is anything.
+    const keys = (n) => (n % 9 === 4 ? '3' : n % 17 === 8 ? '0' : null);
+    for (const count of [0x01, 0x05, 0x30, 0x80, 0xff]) {
+        const original = boardWith('asteroidi-0200.hex', { 0xe9: count });
+        const amico = amicoBoard('asteroids.amico');
+        amico.cpu.memory[0xe9] = count;
+        assert.deepEqual(flight(amico, 0xec, 400, keys), flight(original, 0xf9, 400, keys), `$E9 at $${count.toString(16)}`);
+    }
+    // A flight, and AD 0200 RUN again: the second starts from the count
+    // the first left, $30 here, its first row 1.66 seconds in, not nine.
+    const original = boardWith('asteroidi-0200.hex');
+    const amico = amicoBoard('asteroids.amico');
+    for (const flown of [1, 2]) {
+        const o = flight(original, 0xf9, 400, null);
+        const a = flight(amico, 0xec, 400, null);
+        assert.deepEqual(a, o, `flight ${flown}`);
+        assert.equal(o.length, flown === 1 ? 70 : 28, `flight ${flown}: reads before the hit`);
+    }
+});
+
+test('Asteroids shows the original\'s field, row for row, flown along the best path through it', () => {
+    // The 43 rows both read alike, from $02D5 to $02FF, with the six digits
+    // as lit at each read of the keys: the field's three rows on each, and
+    // the ship.
+    const rows = amicoField(43);
+    const { columns } = plan(rows, 2);
+    const step = (m) => (m.cpu.memory[0xe2] - 0xd5) & 0xff;
+    const choose = (n, m) => {
+        const want = columns[Math.min(step(m), 42)];
+        const ship = columnOf(m.cpu.memory[0xe7]);
+        return want > ship ? '0' : want < ship ? '3' : null;
+    };
+    const reads = (m, scoreAt) => {
+        const seen = flight(m, scoreAt, 600, choose);
+        return seen.slice(0, seen.findIndex((state) => state.startsWith('00')));
+    };
+    const original = reads(boardWith('asteroidi-0200.hex'), 0xf9);
+    const amico = reads(amicoBoard('asteroids.amico'), 0xec);
+    assert.ok(original.length > 400, `${original.length} reads`);
+    assert.deepEqual(amico, original);
+});
+
+test('Asteroids keeps the original\'s time, to a thousandth', () => {
+    const time = (m, scoreAt) => {
+        const at = [];
+        m.cpu.PC = 0x0200;
+        let row = null;
+        // The rows as they come down, after the program's own first $D5.
+        while (at.length < 5) {
+            if (m.cpu.memory[0xe2] !== row) { row = m.cpu.memory[0xe2]; at.push(m.cpu.cycles); }
+            m.cpu.step();
+        }
+        return at.slice(1);
+    };
+    const original = time(boardWith('asteroidi-0200.hex'));
+    const amico = time(amicoBoard('asteroids.amico'));
+    // The first row after 256 showings, then 48 to a row: 1.66 seconds.
+    for (const n of [1, 2, 3]) {
+        const ratio = (amico[n] - amico[0]) / (original[n] - original[0]);
+        assert.ok(Math.abs(ratio - 1) < 0.001, `row ${n}: ${ratio}`);
+    }
+});
+
+test('Asteroids keeps the original\'s time row by row through the field, and is hit at the same moment', () => {
+    // Both flown along plan()'s path through the 43 rows they share, where
+    // the field is dense, the cycle each row comes down at.
+    const columns = plan(amicoField(43), 2).columns;
+    const rows = (m) => {
+        const at = [];
+        let row = null;
+        m.cpu.PC = 0x0200;
+        pilotFly(m, {
+            ...pilot(columns, (b) => (b.cpu.memory[0xe2] - 0xd5) & 0xff),
+            over: (b) => {
+                if (b.cpu.memory[0xe2] !== row) { row = b.cpu.memory[0xe2]; at.push(b.cpu.cycles); }
+                return at.length > 43;
+            },
+            cycles: 100e6
+        });
+        return at.slice(1);
+    };
+    const original = rows(boardWith('asteroidi-0200.hex'));
+    const amico = rows(amicoBoard('asteroids.amico'));
+    assert.equal(original.length, 43);
+    for (let n = 1; n < 43; n++) {
+        const ratio = (amico[n] - amico[n - 1]) / (original[n] - original[n - 1]);
+        assert.ok(Math.abs(ratio - 1) < 0.002, `row ${n}: ${ratio}`);
+    }
+    const whole = (amico[42] - amico[0]) / (original[42] - original[0]);
+    assert.ok(Math.abs(whole - 1) < 0.001, `rows 1 to 42: ${whole}`);
+
+    // Left alone, the ship is hit by the fourth row: the original goes to
+    // its showing of the score at $02C8, the Amico version gives the score
+    // to the display's fields. A hit noticed a showing late is 1% late.
+    const hit = (m, over) => {
+        m.cpu.PC = 0x0200;
+        while (!over(m) && m.cpu.cycles < 30e6) m.cpu.step();
+        return m.cpu.cycles;
+    };
+    const ratio = hit(amicoBoard('asteroids.amico'), (m) => m.cpu.memory[0xf9] === 3) /
+        hit(boardWith('asteroidi-0200.hex'), (m) => m.cpu.PC === 0x02c8);
+    assert.ok(Math.abs(ratio - 1) < 0.002, `${ratio}`);
+});
+
+test('Asteroids has the original\'s whole field, and carries its score as the original does', () => {
+    // The 51 bytes at $02D5-$0307, all of them, in the compiled program;
+    // the flights compare only the 43 rows the original reads.
+    const original = boardWith('asteroidi-0200.hex').cpu.memory.slice(0x02d5, 0x0308);
+    const { binary } = compile(fs.readFileSync(path.join(EXAMPLES, 'asteroids.amico'), 'utf8'));
+    assert.ok(Buffer.from(binary).indexOf(Buffer.from(original)) >= 0, 'the field is in the program as in the original');
+
+    // A score put in at the first read of the keys, both programs having
+    // cleared theirs at the start, and three rows: the carries.
+    for (const [low, mid, high, shows] of [[0x99, 0x99, 0x00, '010002'], [0x99, 0x00, 0x00, '000102'], [0x98, 0x99, 0x99, '000001']]) {
+        const put = (at) => (read, m) => {
+            if (read === 1) m.cpu.memory.set([low, mid, high], at);
+            return null;
+        };
+        const o = boardWith('asteroidi-0200.hex');
+        const a = amicoBoard('asteroids.amico');
+        assert.deepEqual(flight(a, 0xec, 200, put(0xec)), flight(o, 0xf9, 200, put(0xf9)), `from ${high.toString(16)}${mid.toString(16)}${low.toString(16)}`);
+        tick(a, 200000);
+        tick(o, 200000);
+        assert.equal(shown(a), shows);
+        assert.equal(shown(o), shows);
+    }
+});
+
+test('Asteroids flies as the original until the original runs into its own code, and the field then comes round', () => {
+    // plan()'s path through the original, which is hit at 48, flown by both:
+    // the two agree for the 43 rows of the field the original reads, the
+    // Amico version flies on through its field again, and goes past 48.
+    const original = boardWith('asteroidi-0200.hex');
+    const rowsOriginal = [];
+    for (let low = 0xd5; rowsOriginal.length < 100; low = (low + 1) & 0xff) {
+        if (low === 0x30) low = 0;
+        rowsOriginal.push(original.cpu.memory[0x0200 + low]);
+    }
+    const rowsAmico = amicoField(200);
+    assert.deepEqual(rowsAmico.slice(0, 43), rowsOriginal.slice(0, 43));
+    assert.equal(plan(rowsOriginal, 2).reached, 48);
+    const best = plan(rowsAmico, 2);
+    assert.equal(best.reached, 200, 'a pilot can fly the field round and round');
+
+    const m = amicoBoard('asteroids.amico');
+    m.cpu.PC = 0x0200;
+    pilotFly(m, { ...pilot(best.columns, amicoScore), over: (b) => amicoScore(b) >= 100, cycles: 250e6 });
+    assert.equal(amicoScore(m), 100, 'past 48, and on to 100');
+    // Left alone from there, it is hit, and the score is shown.
+    for (let t = 0; t < 600 && m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0400; t++) tick(m, 100000);
+    tick(m, 200000);
+    const score = shown(m);
+    assert.match(score, /^0001\d\d$/);
+    assert.equal(Number(score), amicoScore(m));
+});
+
+test('Asteroids moves its ship with 0 and 3 only, and stops it at either end', () => {
+    const m = amicoBoard('asteroids.amico');
+    const seen = flight(m, 0xec, 30, (n) => (n <= 4 ? '0' : n <= 12 ? '3' : n <= 16 ? 'a' : null));
+    const ships = seen.map((state) => state.slice(2, 4));
+    // A key held at a read moves it a digit by the next: from $04 left to
+    // $20, and there it stays; then right to $01, and there it stays; A
+    // does nothing.
+    assert.deepEqual(ships.slice(0, 18), ['04', '08', '10', '20', '20', '10', '08', '04', '02', '01', '01', '01', '01', '01', '01', '01', '01', '01']);
+});
+
+test('Asteroids keeps its score through HLT and RUN, where the original\'s is the monitor\'s address', () => {
+    const fieldAt = (m, rows) => {
+        // Fly by the best path until `rows` rows have come down.
+        const best = plan(amicoField(60), 2);
+        pilotFly(m, { ...pilot(best.columns, (b) => b.cpu.memory[0xe2] - 0xd5 & 0xff), over: (b) => ((b.cpu.memory[0xe2] - 0xd5) & 0xff) >= rows, cycles: 60e6 });
+    };
+    const m = amicoBoard('asteroids.amico');
+    m.cpu.PC = 0x0200;
+    while (m.cpu.memory[0xe2] !== 0xd5) m.cpu.step();
+    fieldAt(m, 5);
+    assert.equal(amicoScore(m), 5);
+    press(m, 'h');
+    assert.match(shown(m), /^0[23]/, 'HLT shows the monitor the address');
+    press(m, 'Enter');
+    fieldAt(m, 7);
+    assert.equal(amicoScore(m), 7, 'the score goes on from where it was');
+
+    const o = boardWith('asteroidi-0200.hex');
+    o.cpu.PC = 0x0200;
+    while (o.cpu.memory[0xe2] !== 0xd5) o.cpu.step();
+    const bestO = plan(amicoField(60), 2);
+    pilotFly(o, { ...pilot(bestO.columns, (b) => b.cpu.memory[0xe2] - 0xd5 & 0xff), over: (b) => ((b.cpu.memory[0xe2] - 0xd5) & 0xff) >= 5, cycles: 60e6 });
+    assert.equal(o.cpu.memory[0xf9], 0x05);
+    press(o, 'h');
+    press(o, 'Enter');
+    assert.notEqual(o.cpu.memory[0xf9], 0x05, 'the original\'s score is now part of an address');
+});
+
+// ---- Slot machine --------------------------------------------------------
+
+/**
+ * A game of the Slot machine, noted at each showing of the displays: the
+ * ten bytes at $00-$09, which both programs keep alike, and the six digits
+ * as they are lit. The original tests
+ * the keys at $FF2D once a showing and the Amico version reads them at
+ * $FF57. `choose(showing)` names a key to hold until the next showing, or
+ * nothing; `poke(showing, memory)` may change memory there, before the
+ * program goes on. `until(showings, memory)` may end it sooner.
+ */
+function slotGame(m, keyAt, showings, choose, poke, until) {
+    const seen = [];
+    let held = null;
+    m.cpu.PC = 0x0200;
+    // A showing is some 3,700 cycles; a program that stops showing the
+    // displays is stopped too, at ten times that for each one asked for.
+    const end = m.cpu.cycles + showings * 37000;
+    while (seen.length < showings && m.cpu.cycles < end) {
+        if (m.cpu.PC === keyAt) {
+            if (until && until(seen.length, m.cpu.memory)) break;
+            if (poke) poke(seen.length + 1, m.cpu.memory);
+            seen.push(hex(m.cpu.memory.slice(0, 10)) + ' ' + hex(m.getDisplay()));
+            if (held) m.keyUp(held);
+            held = choose ? choose(seen.length) : null;
+            if (held) m.keyDown(held);
+        }
+        m.cpu.step();
+    }
+    return seen;
+}
+
+const ORIGINAL_SLOT = 0xff2d;
+const AMICO_SLOT = 0xff57;
+
+/**
+ * Both programs, a key at showing 40, the reels made to stop on `stops`,
+ * 0 to 3 each from the left, by the number at $09 there: the play doubles
+ * it, and each reel takes two bits.
+ */
+function slotBoth(stops, showings, tokens = 0x25, { held = 43, pay } = {}) {
+    const [left, middle, right] = stops;
+    // The key goes down at showing 40 and comes up at `held`.
+    const choose = (n) => (n >= 40 && n < held ? '1' : null);
+    const poke = (n, mem) => {
+        if (n === 2) {
+            // The tokens, and their digits drawn as the program draws them.
+            mem[0x05] = tokens;
+            mem[0x00] = mem[0xffea + (tokens & 15)];
+            mem[0x01] = mem[0xffea + (tokens >> 4)];
+            // What a win pays, left as a real board's memory might hold it.
+            if (pay !== undefined) mem[0x07] = pay;
+        }
+        if (n === 40) mem[0x09] = left | (middle << 2) | (right << 4);
+    };
+    return {
+        original: slotGame(boardWith('slot-machine-0200.hex'), ORIGINAL_SLOT, showings, choose, poke),
+        amico: slotGame(amicoBoard('slot.amico'), AMICO_SLOT, showings, choose, poke)
+    };
+}
+
+const firstDifference = (a, b) => {
+    const n = a.findIndex((state, i) => state !== b[i]);
+    return n < 0 ? '' : `showing ${n + 1}: ${a[n]} against ${b[n]}`;
+};
+
+test('the Slot machine plays as the original, showing for showing, through every kind of win and a loss', () => {
+    // Each reel turns for 256 showings, and each token paid takes 128.
+    // A win of n tokens is paid over (n + 1) x 128 showings after the reels'
+    // 768; each game here is long enough for the play to be over.
+    for (const [stops, showings, tokens] of [[[0, 0, 0], 2900, '39'], [[1, 1, 1], 1900, '31'], [[2, 2, 2], 1700, '29'], [[3, 3, 3], 1600, '28'], [[3, 0, 1], 1250, '26'], [[1, 2, 3], 900, '24']]) {
+        const { original, amico } = slotBoth(stops, showings);
+        assert.equal(firstDifference(original, amico), '', `stops ${stops}`);
+        const last = amico[showings - 1];
+        assert.equal(last.slice(4, 10), stops.map((n) => (0x40 | (n << 1)).toString(16)).reverse().join(''));
+        assert.equal(last.slice(10, 12), tokens, `stops ${stops}`);
+        assert.equal(last.slice(12, 18), '000000', 'no reel turning, nothing left to pay');
+    }
+});
+
+test('the Slot machine plays as the original with the key held through a play, and from tokens whose bit 3 a play changes', () => {
+    // A key held through the reels and the payment: the game waits for it
+    // to come up before it counts again, through a loss and through a win.
+    for (const [stops, showings, held, tokens] of [[[1, 2, 3], 1500, 1300, 0x25], [[3, 0, 1], 1900, 1500, 0x25]]) {
+        const { original, amico } = slotBoth(stops, showings, tokens, { held });
+        assert.equal(firstDifference(original, amico), '', `stops ${stops}, key held to showing ${held}`);
+    }
+    // The bit the play shifts into the number is bit 3 of the tokens after
+    // it: from 30 or 10 tokens it is 1, where before the play it was 0.
+    for (const tokens of [0x30, 0x10, 0x18, 0x08]) {
+        const { original, amico } = slotBoth([0, 0, 0], 1200, tokens);
+        assert.equal(firstDifference(original, amico), '', `from ${tokens.toString(16)} tokens`);
+    }
+});
+
+test('the Slot machine leaves what a win pays at $07 alone when nothing is won, as the original', () => {
+    // The original sets $07 only for a win; $5F here stands for whatever a
+    // real board's memory or an earlier win left there.
+    const { original, amico } = slotBoth([1, 2, 3], 1200, 0x25, { pay: 0x5f });
+    assert.equal(firstDifference(original, amico), '');
+    assert.equal(amico[1199].slice(14, 16), '5f');
+});
+
+test('the Slot machine pays what the original pays for each of the 64 stops of its reels', () => {
+    const paid = {};
+    for (let stop = 0; stop < 64; stop++) {
+        const stops = [stop & 3, (stop >> 2) & 3, stop >> 4];
+        const m = amicoBoard('slot.amico');
+        // Until the reels have stopped and nothing is left to pay.
+        slotGame(m, AMICO_SLOT, 3000, (n) => (n >= 40 && n < 43 ? '1' : null), (n, mem) => {
+            if (n === 40) mem[0x09] = stops[0] | (stops[1] << 2) | (stops[2] << 4);
+        }, (n, mem) => n > 820 && mem[0x06] === 0 && mem[0x08] === 0);
+        assert.deepEqual([0x04, 0x03, 0x02].map((at) => m.cpu.memory[at]), stops.map((n) => 0x40 | (n << 1)));
+        const won = Number(m.cpu.memory[0x05].toString(16)) - 24;
+        paid[won] = (paid[won] || 0) + 1;
+        const triple = stops[0] === stops[1] && stops[1] === stops[2];
+        assert.equal(won, triple ? [15, 7, 5, 4][stops[0]] : stops[0] === 3 ? 2 : 0, `stops ${stops}`);
+    }
+    assert.deepEqual(paid, { 0: 45, 2: 15, 4: 1, 5: 1, 7: 1, 15: 1 });
+});
+
+test('the Slot machine stops at 99 tokens and gives no credit at none, as the original', () => {
+    const top = slotBoth([0, 0, 0], 1600, 0x99);
+    assert.equal(firstDifference(top.original, top.amico), '');
+    assert.equal(top.amico[1599].slice(10, 12), '99');
+    const broke = slotBoth([0, 1, 2], 1500, 0x01);
+    assert.equal(firstDifference(broke.original, broke.amico), '');
+    assert.equal(broke.amico[1499].slice(10, 12), '00');
+    // A key then plays nothing.
+    const m = amicoBoard('slot.amico');
+    slotGame(m, AMICO_SLOT, 1200, (n) => (n >= 40 && n < 43) || (n >= 1100 && n < 1110) ? '1' : null, (n, mem) => {
+        if (n === 2) {
+            mem[0x05] = 0x01;
+            mem[0x00] = mem[0xffeb];
+            mem[0x01] = mem[0xffea];
+        }
+        if (n === 40) mem[0x09] = 0x24;
+    });
+    tick(m, 2e6);
+    assert.equal(m.cpu.memory[0x05], 0);
+    assert.equal(shown(m).slice(4), '00');
+});
+
+test('the Slot machine keeps the original\'s time, at every step of a play and any count of tokens, and shows its tokens on the right', () => {
+    // The cycles at each showing, a play's key at showing 40, the tokens
+    // put in at the first showing.
+    const stamps = (m, keyAt, tokens) => {
+        const at = [];
+        m.cpu.PC = 0x0200;
+        let held = false;
+        while (at.length < 1400) {
+            if (m.cpu.PC === keyAt) {
+                if (at.length === 1) {
+                    const mem = m.cpu.memory;
+                    mem[0x05] = tokens;
+                    mem[0x00] = mem[0xffea + (tokens & 15)];
+                    mem[0x01] = mem[0xffea + (tokens >> 4)];
+                    mem[0x09] = 0x3f;   // three of $46: a win of 4
+                }
+                at.push(m.cpu.cycles);
+                if (at.length === 40) { m.keyDown('1'); held = true; } else if (held) { m.keyUp('1'); held = false; }
+            }
+            m.cpu.step();
+        }
+        return at;
+    };
+    const per = (at, from, to) => (at[to] - at[from]) / (to - from);
+    for (const tokens of [0x05, 0x25, 0x99]) {
+        const original = stamps(boardWith('slot-machine-0200.hex'), ORIGINAL_SLOT, tokens);
+        const amico = stamps(amicoBoard('slot.amico'), AMICO_SLOT, tokens);
+        // Waiting for the key, the reels turning, the tokens being paid.
+        for (const [step, from, to] of [['waiting', 2, 39], ['turning', 50, 800], ['paying', 830, 1300]]) {
+            const ratio = per(amico, from, to) / per(original, from, to);
+            assert.ok(Math.abs(ratio - 1) < 0.005, `${tokens.toString(16)} tokens, ${step}: ${ratio}`);
+        }
+    }
+
+    const m = amicoBoard('slot.amico');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    assert.equal(shown(m).slice(4), '25');
+});

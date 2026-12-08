@@ -54,6 +54,8 @@ They establish the workflow and are easier to check:
 | `atterraggio-lunare-0200.hex` | verified | PDF page 108, Appendix 2 | `0200` | Lunar lander. |
 | `filetto-0100.hex` | verified | PDF page 109, Appendix 2 | `0100` | Tic-tac-toe against the board; crashes as printed, see below. |
 | `battaglia-navale-0200.hex` | verified | PDF page 110, Appendix 2 | `0200` | Battleship on an 8 x 8 sea; a hit can be counted twice, see below. |
+| `asteroidi-0200.hex` | verified | PDF page 102, Appendix 2 | `0200` | A ship steered through falling asteroids; its field runs into its own code, see below. |
+| `slot-machine-0200.hex` | verified | PDF page 111, Appendix 2 | `0200` | Three reels and 25 tokens; no fault found, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -157,3 +159,83 @@ fit on a diagonal, so of 4,000 ships laid in games one after another 43%
 lay across, 23% down and 17% on each diagonal. And while a key is held
 the displays are dark, since the program waits for the key's release
 without scanning them.
+
+## Asteroidi and Slot machine
+
+The owner asked on 2026-12-08 for two more games of Appendice 2,
+Asteroidi (page 102) and Slot machine (page 111), on the Amico page as the
+three above are. This is what reading and running them found;
+`tests/manual-games.test.js` holds it.
+
+**How they were read.** The same way: cut from the scan at 400 dpi and
+read by the session on Claude Sonnet and by subagents on Claude Opus and
+Claude Haiku, none seeing the others' reading. Neither page is cut at its
+edge. They agreed on 486 of 487 bytes. Haiku read `$026B` of Asteroidi as
+`FD`, marking it as no doubt; the page, zoomed, has `F0`, the branch
+back to `$025C` that ends the loop over the three rows. The owner had a
+reading of all the Appendice's listings made outside the repository,
+with help; it agrees with these but at `$026E`, where it has `C5`. The
+page has `C4`, `CPY $E8`, which all three readings saw, and which the
+code needs: Y is `$FF` there, and `$E8` turns from `$00` to `$FF` every
+fifth showing, which is how the ship blinks.
+
+**Asteroidi.** The six digits are the field, three rows to a digit, its
+bottom, middle and top bars; the ship is a bottom bar that blinks. Keys
+0 and 3 move it left and right, one digit at each read of the keys,
+every fifth showing, so a held key goes on moving it; it stops at
+either end. The program drives the digits itself, about 5.8 ms each.
+Every 48 showings, 1.66 s, the field comes down a row and the score goes
+up by one; an asteroid in the bottom row where the ship is ends the
+game, and the monitor shows the score in decimal. The first row waits
+for a count at `$E9` that the program never sets: from zero, as the
+emulator's memory starts, it comes after 8.9 s. A ship left where it
+starts is hit by the fourth row, for a score of 3.
+
+The field is a fault. Its 51 bytes are at `$02D5-$0307`, most rows with
+an empty one after them, and the program walks a pointer through them,
+`$E2` and `$E3`, whose high byte never changes; it wraps the low byte to
+`$00` when it reaches `$30`. That is right for a field that starts at
+the beginning of a page and is 48 rows long, as this one is, with two
+more for its last window to show and a spare; it is wrong at `$02D5`.
+Past `$02FF` the low byte comes round to `$00` and the rows are the
+program's own code from `$0200`, read as asteroids, until the next `$30`
+takes them back to `$0200`. The field never comes back. The code is
+dense, and `$0215` is `FF`, a row across all six digits; but the end
+comes sooner. Searched over every key at every read of the keys, with
+the game modelled showing by showing from its bytes, the furthest flight
+from a board just switched on, `$E9` at zero, is hit by the row at
+`$0205`, six rows into the code, for 48; flown by those keys on the
+emulated board it is. The program moves the ship at a read of the keys
+and tests it after each showing, so when a read falls just before a row
+comes down the ship can step through a column the old row blocks. With
+`$E9` at a multiple of five other than zero, which a flight before can
+leave there, that happens at `$0205`, and the ship is hit by `$0206`,
+for 49; no count does better. A first reading of the bytes gave 48 for
+every flight; the review of the series found the 49 (log of
+2026-12-08, Asteroidi and Slot machine Reviewed). The listing seems to have been moved to `$0200` from a
+place where its field began a page. The delay at `$0308` that keeps each
+digit lit, `LDA $00`, `STA $00`, `ORA ($EA,X)`, two `NOP`s and
+`DEC $0100` round to the `STA`, looks like a slip for something plainer
+but runs, 22 cycles a time round 256 times.
+
+**Slot machine** has no fault. The page's text is its rules: 25 tokens
+on the right-hand display to begin, a key to play, three reels on the
+second, third and fourth digits that stop one by one from the left, one
+token a play. A reel stops on the middle bar with, beside it, nothing,
+the upper right bar, the lower one, or both: `$40`, `$42`, `$44` and
+`$46`. Three alike pay 15, 7, 5 and 4 tokens in that order, and else a
+left-hand reel at `$46` pays 2: 19 winning stops of 64, and for each
+token played 61 sixty-fourths back. The tokens stop at 99, and at none
+the game waits for ever, as the page says, "non fa credito". The
+number behind the reels is the count, at `$09`, of showings of the
+displays from the release of a key to the next press, some 270 a
+second; the reels take two bits each from it. Each reel turns for 256
+showings, the three for 2.9 s, and each token paid takes 128 more. The
+page's table of winning stops draws 16 of the 19: three of `$44`, which
+pays 5, is not among them, nor two of the fifteen that pay 2.
+
+It drives its five digits with Port B at `$0A`, `$0C`, `$0E`, `$10` and
+`$12`, bit 0 low, which the emulator took for a scan of the keys and
+lit nothing. On the board that bit is the cassette latch's clear and
+has nothing to do with the displays; the emulator was put right the same
+day (`CHANGELOG.md`, Fixed).
