@@ -1,0 +1,30 @@
+# Title: Battaglia navale
+# Source: Sperimentare supplement, PDF page 110, Appendice 2
+# Status: verified (three independent readings of the scan agree byte for byte)
+# Load address: 0200
+# Entry point: 0200
+# Notes: uses page zero 00-99 as the sea. A hit counts again on a square
+# already hit unless it was the very last shot, so one square found sinks
+# the ship. See README.md, Three Games of Appendice 2.
+@0200
+A9 02 85 00 A9 00 85 E8 A2 99 A9 02 95 00 CA D0
+F9 A9 11 85 E7 85 E3 A2 07 18 A0 07 A9 00 91 E7
+88 10 FB F8 A5 E7 69 10 85 E7 CA 10 EC F8 38 A5
+EA 65 ED 65 EE 85 E9 A2 04 B5 E9 95 EA CA 10 F9
+38 E9 99 B0 E8 A5 EB 29 06 C9 00 F0 41 C9 02 F0
+36 C9 04 F0 19 18 A0 02 A6 E9 B5 00 C9 02 F0 B1
+A9 01 95 00 8A 69 09 AA 88 10 EF 4C 95 02 A0 02
+A6 E9 B5 00 C9 02 F0 99 A9 01 95 00 8A 38 E5 E3
+AA 88 10 EE 4C 95 02 A9 10 85 E3 4C 6E 02 A9 01
+85 E3 4C 6E 02 A9 20 85 FA A9 00 85 F9 85 E4 85
+FB 85 E6 D8 20 0C FF 20 57 FF C9 0F F0 37 C9 09
+10 F1 C9 00 F0 ED 85 E5 A5 E6 C9 01 F0 16 E6 E6
+06 E5 06 E5 06 E5 06 E5 A5 E5 85 FB 20 2D FF D0
+FB 4C A3 02 18 A5 E5 65 FB 85 FB C6 E6 20 2D FF
+D0 FB 4C A3 02 A5 FB C5 E4 F0 07 AA B5 00 C9 01
+F0 17 F8 A5 FA 38 E9 01 F0 36 85 FA D8 A5 FB 85
+E4 20 2D FF D0 FB 4C A3 02 E6 F9 A5 F9 C9 03 F0
+08 20 2D FF D0 FB 4C F2 02 F8 A9 21 38 E5 FA 85
+F9 D8 A9 DE 85 FB A9 AD 85 FA 20 0C FF 4C 2A 03
+A0 02 A2 99 B5 00 C9 01 F0 06 CA D0 F7 4C 48 03
+8A 99 F9 00 88 4C 3A 03 20 0C FF 4C 48 03

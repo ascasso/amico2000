@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Three games of the supplement's Appendice 2 transcribed and checked:
+  Atterraggio lunare, Filetto and Battaglia navale, in
+  `docs/manual-extraction/listings/`, each read three times from the scan,
+  on three models, and run on the emulated board. Filetto crashes as
+  printed: its last four bytes are the RAM's interrupt vectors, not the end
+  of a routine, which is put back in the notes. Battaglia navale counts a
+  hit on a square already hit, so one square found sinks the ship. The
+  lunar lander, Jim Butterfield's for the KIM-1, has no fault and lands by
+  the manual's advice. `tests/manual-games.test.js` holds the listings to
+  what was found. Asked for by the owner.
 - The text box where Amico is written offers the words that can finish
   the one being typed, each with a line on what it is, in the page's
   language: as a word or a dot is typed, or on Ctrl+Space. Up and Down
