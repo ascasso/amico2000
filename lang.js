@@ -109,6 +109,50 @@ const AmicoLang = (() => {
             it: '{name} è di {size} byte; il file più grande che l’AMICO 2000 può caricare è di {limit} byte'
         },
 
+        // The alert after a program arrives in the page's address, from the
+        // Amico page. Nothing is started, so the alert says how to start it,
+        // and the Italian says it as the manual does on page 29: "non ci
+        // resta altro che indicare al nostro Amico 2000 l'indirizzo nel quale
+        // inizia". A program of one byte, and a refused block of one byte,
+        // have words of their own, as recording.readOne has: "1 bytes" is
+        // wrong in English, and one address need not be given twice.
+        'load.program': {
+            en: 'A program of {bytes} bytes is in memory, from ${start} to ${end}. ' +
+                'Nothing has been started: to run it, key AD {start} and then RUN.',
+            it: 'Un programma di {bytes} byte è in memoria, da ${start} a ${end}. ' +
+                'Non è stato avviato: per farlo partire non ci resta che indicare l’indirizzo nel quale inizia, ' +
+                'con AD {start}, e premere RUN.'
+        },
+        'load.programOne': {
+            en: 'A program of 1 byte is in memory, at ${start}. ' +
+                'Nothing has been started: to run it, key AD {start} and then RUN.',
+            it: 'Un programma di 1 byte è in memoria, nella locazione ${start}. ' +
+                'Non è stato avviato: per farlo partire non ci resta che indicare l’indirizzo nel quale inizia, ' +
+                'con AD {start}, e premere RUN.'
+        },
+        'load.linkDamaged': {
+            en: 'The link that opened this page should carry a program, and what it carries cannot be read. ' +
+                'Nothing was put in memory.',
+            it: 'Il collegamento che ha aperto questa pagina dovrebbe contenere un programma, ma quello che ' +
+                'contiene non si può leggere. In memoria non è stato scritto nulla.'
+        },
+        'load.linkOutside': {
+            en: 'The link carries {bytes} bytes for ${start}-${end}. A program handed over in this way lies ' +
+                'between $0200 and $03FB, so nothing was put in memory.',
+            it: 'Il collegamento contiene {bytes} byte per le locazioni da ${start} a ${end}. Un programma che ' +
+                'arriva in questo modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
+        },
+        'load.linkOutsideOne': {
+            en: 'The link carries 1 byte for ${start}. A program handed over in this way lies ' +
+                'between $0200 and $03FB, so nothing was put in memory.',
+            it: 'Il collegamento contiene 1 byte per la locazione ${start}. Un programma che arriva in questo ' +
+                'modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
+        },
+        'load.linkError': {
+            en: 'The program in the link could not be put in memory: {message}',
+            it: 'Non è stato possibile scrivere in memoria il programma del collegamento: {message}'
+        },
+
         // What was read from a sound recording of a tape
         'recording.length': { en: '{seconds} s at {rate} Hz', it: '{seconds} s a {rate} Hz' },
         'recording.nothing': {
@@ -211,6 +255,14 @@ const AmicoLang = (() => {
             (m) => `Una registrazione su nastro contiene da 1 a 65535 byte, non ${m[1]}`],
         [pattern('Tape record does not fit in the address space'),
             () => 'La registrazione su nastro non sta nello spazio di indirizzamento'],
+
+        // --- A leader to set a recorder's volume by -----------------------
+        // "Coda" is the manual's word for the leader (Fig. 27).
+        [pattern('A leader lasts a positive number of seconds, not (.+)'),
+            (m) => `Una coda dura un numero positivo di secondi, non ${m[1]}`],
+        [pattern('A leader of (.+) seconds is too long: at most (\\d+) seconds, or the file grows past what the page reads'),
+            (m) => `Una coda di ${m[1]} secondi è troppo lunga: al massimo ${m[2]} secondi, ` +
+                'altrimenti il file diventa più grande di quanto la pagina possa leggere'],
 
         // --- Why an instant SAVE or LOAD was not done ---------------------
         [pattern('the end address is before the start address'),

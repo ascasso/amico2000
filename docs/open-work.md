@@ -280,6 +280,105 @@ language.
 - It changes what a visitor sees, so its commit dates the home page
   in `sitemap.xml`.
 
+## 15. The Amico page's loose ends
+
+Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
+
+- **No real board has heard its sounds,** the program's or the leader's.
+  The page asks whoever tries one to open an issue on GitHub.
+- **No real phone or tablet has shown it,** nor Safari or Firefox: only
+  headless Chrome, at 1400 and 390 px. Most worth a look on a
+  phone: whether the emulator's tab comes to the front when a program is
+  sent, and whether the keyboard covers the problems under the box.
+- **Each program sent brings an alert** in the emulator. A browser may
+  offer to stop a page's dialogs when they come often; that was not
+  tried. If a visitor accepts, the program still arrives, since it is
+  loaded before the alert, and only the words saying what to key are
+  lost.
+- **The Italian is read by no person:** the page, the compiler's seventy
+  messages and the hints of the editor. The messages' Italian was read by
+  a second model against the manual; the page's and the hints' not yet.
+- **Completion does not know the flow rules, nor where a block is.** It
+  offers every name the program declares, also one declared further down,
+  which the compiler then refuses on that line (`slide.amico`, on the line
+  of `const text`, offers `last`). At the start of a line it offers every
+  statement word, so `break`, `next`, `else` and `end` where no block is
+  open, and `const` and `byte` after the first statement; the compiler
+  refuses each there (a review on Claude Opus). It offers `keypad.ad` as a
+  fixed index of a row, whose value, 16, is past the end of a short row,
+  and a constant of zero as a row's length (a review on Codex). Each is a
+  word the compiler then names as a mistake, so nothing is lost but a
+  moment. The test that every offer compiles cannot see these: it tries
+  each word in a program built so that the flow rules hold, and only at
+  prefixes of lines that compile; its comment says so.
+- **The coloured text box** (`editor/box.js`) has been tried in headless
+  Chrome only. Two reviews of 2026-12-08, Codex on its code and Claude
+  Fable on its tests, left these, each small:
+  - A rule of the page that parts the two layers, added while nothing
+    happens, is noticed only at the next edit, resize or font load.
+  - Going to a compiler's line that starts after a U+2028 far along a
+    row does not scroll the box sideways to it.
+  - When the box gives back the plain text box after it was made, the
+    text box's sideways scroll goes back to 0.
+  - The highlights' names stay registered, empty, after the box is
+    refused.
+  - On a line of 50,000 characters scrolled far right, the two layers
+    are about a quarter of a pixel apart.
+  - Opening a file of thousands of lines takes Chrome seconds, in a bare
+    text box too: its own `insertText`, which keeps undo.
+  - At a pixel ratio of 3, a pixel or two of blending between the
+    layers, in headless Chrome.
+  - Not known: on a Mac with a second input source, macOS takes
+    Ctrl+Space to switch between them; on Android an input method's
+    composing may keep the list from opening; the text box keeps its
+    role and carries `aria-expanded` and `aria-activedescendant`, which
+    ARIA gives a combobox, so whether a screen reader announces the
+    list is not known. No screen reader has been tried.
+  - Two parts of the fixes no check reaches: the guard that leaves
+    alone an edit replacing a stretch by what it holds, and the `try`
+    round the later look at the fit, which nothing in Chrome makes
+    throw.
+- **`guida.html` writes its apostrophes straight,** some 120 between two
+  letters, where the home page, `lang.js` and the Amico page use the
+  typographic one. Its new paragraph follows the guide.
+- **A program goes back to the emulator only from the home page's link.**
+  The guides open the Amico page in their own window, which was opened
+  without its opener, so the Amico page cannot find the emulator's window
+  by name and opens a second emulator.
+- **The codec's leader runs 0.13% slow:** it puts 56 cycles between any
+  two bytes, where the real SAVE routine puts 24 between the bytes of a
+  leader. The real LOAD routine reads a tape from 0.82 to 1.54 times the
+  board's speed, so it is left as it is.
+
+## 16. A blink shorter than a tenth of a second, and a bar at a time
+
+Two more faults of the emulator's displays, found on 2026-12-08 while
+Filetto was written again in Amico, and reproduced on the original
+listing (the log of that day, What the Emulator Shows of the Original).
+Not mended: the owner had asked for the games. They and item 14 come from
+one place, how `amico2000.js` turns what Port A and Port B are given into
+what `getDisplay()` shows, and are best mended together.
+
+- **A short blink is not seen.** `getDisplay()` shows a digit for
+  `DISPLAY_PERSISTENCE_CYCLES`, a tenth of a second, after it was last
+  lit. The original Filetto darkens the board's marks for 53 ms at a
+  time, so on the page they never go dark; on a board the eye sees them
+  blink. Any program that blinks faster than five times a second is
+  shown steady.
+- **One bar at a time is shown as one bar.** The original Filetto lights
+  a display one segment at a time, the board's marks and the player's in
+  turn, and the emulator keeps only the last pattern a digit was given.
+  So a column with two marks shows one bar or the other at each frame,
+  never both; on a board the eye sees both.
+- **A way to mend them**, not tried: keep, for each digit, which segments
+  were lit at any time since the last frame, and show those; and darken a
+  digit not lit for some 20 ms, longer than the monitor's slowest scan of
+  4 ms with room for a key's bounce, which the monitor covers by pausing
+  31 ms. That pause would then show as the blink a board gives, which
+  `AGENTS.md`, Known Limitations 7, says the page does not show now.
+- It changes what a visitor sees, so its commit dates the home page in
+  `sitemap.xml`.
+
 ## Cassette work, secondary
 
 - `#19`, document the `.amtape` format, is closed: `docs/amtape-format.md`.

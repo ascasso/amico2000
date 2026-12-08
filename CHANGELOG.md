@@ -8,6 +8,200 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Filetto of the supplement as an example of Amico,
+  `compiler/examples/tictactoe.amico`, on the Amico page's menu as
+  "Tic-tac-toe" and "Filetto". The game as a player sees it: the board on
+  three displays, the board's marks blinking, ODDS and the IQ that rises
+  after a loss and falls after a win. It takes every win and stops every
+  line, which `tests/amico-games.test.js` shows in every position of the
+  game; it lays no forks, which did not fit in 508 bytes, and says so at
+  its top with what else it does otherwise. Asked for by the owner.
+  Writing it found two faults of the emulator's displays, not mended: a
+  dark time under a tenth of a second is shown steady, so the original
+  Filetto's blinking marks never blink on the page, and a display lit one
+  segment at a time shows only the last segment, so a column with two
+  marks shows one. They are item 16 of `docs/open-work.md`, beside item
+  14, which has the same cause.
+- Sharpened the tests of the three games, after reviews on Codex and
+  Claude Opus planted defects of their own in copies of them and found
+  that some passed: a key of the lander never pressed, the battleship's
+  second game, Filetto's IQ at the start and the share of its weak moves,
+  among others. The listings' bytes are pinned by SHA-256, since most of
+  them change nothing a test of a game can see. Every defect the two
+  reviews planted is now caught.
+- Battaglia navale of the supplement as an example of Amico,
+  `compiler/examples/battleship.amico`, on the Amico page's menu as
+  "Battleship" and "Battaglia navale". It plays as the original, shot for
+  shot, with the original's fault put right: a square of the ship found
+  once no longer sinks it when it is hit three times. The ship is hidden at
+  the first key, so that the emulator, whose memory starts at zero, does
+  not lay the same first ship every time; that key is then taken as any
+  other, however short, and REG hides the ship too. The displays show the
+  game again after HLT and RUN. `tests/amico-games.test.js` plays it
+  against the original. Asked for by the owner.
+- The lunar lander of the supplement as an example of Amico,
+  `compiler/examples/lander.amico`, on the Amico page's menu as "Lunar
+  lander" and "Atterraggio lunare". Its flight is the original's, number
+  for number, and `tests/amico-games.test.js` flies both side by side to
+  show it, with every key of the keypad; what is not as there, a key read
+  in decimal mode and a step 7% slower, is written at its top, and the
+  keys that read differently are tested. Asked for by the owner.
+- Three games of the supplement's Appendice 2 transcribed and checked:
+  Atterraggio lunare, Filetto and Battaglia navale, in
+  `docs/manual-extraction/listings/`, each read three times from the scan,
+  on three models, and run on the emulated board. Filetto crashes as
+  printed: its last four bytes are the RAM's interrupt vectors, not the end
+  of a routine, which is put back in the notes. Battaglia navale counts a
+  hit on a square already hit, so one square found sinks the ship. The
+  lunar lander, Jim Butterfield's for the KIM-1, has no fault and lands by
+  the manual's advice. `tests/manual-games.test.js` holds the listings to
+  what was found. Asked for by the owner.
+- The text box where Amico is written offers the words that can finish
+  the one being typed, each with a line on what it is, in the page's
+  language: as a word or a dot is typed, or on Ctrl+Space. Up and Down
+  choose, Enter, Tab or a tap take, Escape closes. Enter keeps the
+  margin of the line, one level more after a line that opens a block;
+  Tab and Shift+Tab move lines in and out; Backspace in a margin takes a
+  whole level. Each is one step of undo. Since Tab indents, Escape then
+  Tab leaves the box, and a note read out with it says so. Step 13 of
+  the page, by the same subagent.
+- The program on the page where Amico is written is in colour, its lines
+  are numbered, the caret's line is lit, and each line the compiler has
+  something to say about has a mark beside it: a disc for a mistake, a
+  triangle for a warning, which shows the message and goes to the line.
+  The browser's own text box still does all the editing, so the caret,
+  undo, a phone's keyboard and a screen reader are its own; a coloured
+  copy of the text is laid exactly over it. Where the two would not draw
+  every character in the same place, the page keeps the plain box.
+  Step 12 of the page, `editor/box.js`, written by a subagent on Claude
+  Opus and tried on the page itself in headless Chrome.
+- Links to the page where Amico is written: one under the emulator's
+  buttons, beside the guides' ("Amico, a language of 2026 for this
+  board"), and a paragraph in each guide, after the way to load a program
+  without keying it. The emulator now names its window, and the home page
+  opens the Amico page with its opener, so a program sent from there comes
+  back to the emulator it was opened from, not to a second one.
+- The page where Amico is written, `amico.html`, in English and in
+  Italian. A program is written in a text box, plain for now, and
+  compiled a moment after each change: the page shows its size beside the
+  room there is, or its mistake, worded in the page's language, with a
+  button that takes the cursor to the line; the program line by line as
+  the manual's Tavola A, the rows of the cursor's line lit; a link that
+  puts it in the emulator's memory at 0200, in a window of its own that a
+  second program reuses; its bytes as the manual prints a program for
+  keying in; its sound for a real board's cassette interface, and a
+  minute of leader to set the volume by, both marked as never tried on a
+  real board, with the manual's steps for loading; the listing, the tape
+  image and the binary as files; and the language on one page. It says
+  that Amico is new, written in 2026, and not ASEL's. The seven examples
+  are a menu, a file of the visitor's own can be opened and saved, and the
+  program is kept in the browser between visits. `editor/page.js` joins
+  the parts; `tests/amico-page.test.js` holds the page to its scripts,
+  its policy and its two languages, and compiles every sample of its
+  short reference. The home page and the guides link to it, and the
+  sitemap lists it.
+- What the editor on the page where Amico is written knows of the
+  language, as plain functions, for the coloured text box; the plain box
+  the page has until then does not use them:
+  `editor/language.js`. It colours a line, lists the names a program makes
+  up, offers the words, built-in names and program names that fit where
+  the cursor is, each with a short hint in English or Italian, and works
+  out what Enter, Tab, Shift+Tab and Backspace do to the margins, four
+  spaces to a level, with `end` and `else` put back at the margin of the
+  line that opened their block. It reads a line by the compiler's own
+  rules, taken from the compiler and never copied, and
+  `tests/editor-language.test.js` compiles every option it offers, at
+  every point of every line of the seven examples, to show that the
+  compiler takes it there.
+- What the page where Amico is written shows of a program, as plain
+  functions: `editor/program.js`. From one
+  compilation it makes the sizes beside the room there is ("40 of 508
+  bytes, 0 of 96 in page zero"), each problem with its line and in the
+  page's language, the bytes as the manual prints a dump (`0200 =D8 A5 06
+  ...`, sixteen to a row), the manual's Tavola A for the program (each
+  line beside its instructions and their bytes), the link that hands the
+  program to the emulator, the `.amtape` image `amicoc --tape` makes, the
+  program as sound for a real board's LOAD routine, and the minute of
+  leader. `tests/editor-program.test.js` holds each to what it is for: the
+  link to the emulator's reader, the tape image to `amicoc`, the sound to
+  the PROM's own LOAD routine, and a program handed over, started with
+  `AD 0200 RUN` on the real monitor, to the sum its source says.
+- Amico's seven example programs as a script, `editor/examples.js`, for the
+  page where Amico is written: a page opened from `file://` cannot
+  read the `.amico` files, so they travel inside a script, each with a
+  title for the menu in English and in Italian. The file is generated,
+  `node tests/helpers/editor-examples.js > editor/examples.js`, and is not
+  edited by hand; `tests/editor-examples.test.js` fails if it is not what
+  the generator writes now, if a source differs from its file by a byte, or
+  if an example is added to `compiler/examples/` and not to the menu.
+- The emulator takes a program from its own address. A link of the form
+  `index.html#program=0200.<bytes>`, the bytes in base64url, puts them in
+  memory from the address given, clears the fragment and says in an alert,
+  in the page's language, what was loaded and how to start it. Nothing is
+  started: the visitor keys `AD 0200 RUN`, as for a program keyed in by
+  hand. It is how the page where Amico is written hands a compiled
+  program over, in a link that can also be copied and sent. Arriving in a tab where the emulator is
+  already open, a program stops whatever is running with RES, which keeps
+  the rest of RAM as it was. The link is read strictly, because anyone can
+  write one: capitals only in the address, base64url with no padding and
+  no spare bits, one to 508 bytes, and a block that lies inside
+  `$0200-$03FB`, where the compiler puts its code and below the vectors at
+  `$03FC`. Anything else is refused whole, memory is not touched, and the
+  alert says so without repeating any of the link.
+- Everything Amico's compiler says has an Italian. The compiler refuses a
+  program in one English sentence, "Line 3: Byte literal out of range:
+  300", and stays as it is: `amicoc` and its tests keep those words.
+  `editor/messages-it.js` finds the Italian from the English, a pattern
+  and a sentence for each of the 71 things the compiler can say, as
+  `lang.js` does for what the machine says: "Riga 3: Un byte va da 0 a
+  255, e 300 non ci sta". It is for the page where Amico is written,
+  which is in both languages. The Italian takes the
+  Sperimentare supplement's words where it has them (locazione, tabella,
+  contatore, giro, "vettori di restart" for the bytes at `$03FC`), leaves
+  the words of the language as they are typed, and speaks of the program
+  and not to its reader. `tests/compiler-messages-it.test.js` fails when
+  the compiler gains or rewords a message without its Italian, when an
+  Italian drops a name or a number the message took from the program, and
+  when one of 3,000 programs spoilt at random is refused in words the
+  table does not know. The Italian was read against the manual by a
+  second model, and by no person.
+- A leader as sound, to set a recorder's volume by.
+  `AmicoTapeAudio.encodeLeaderWav()` makes a `.wav` that is a leader and
+  nothing else, a minute of it unless told otherwise. Side 1 of the cassette
+  that came with the kit was one: "Il lato 1 della cassetta contiene solo la
+  registrazione di una lunga coda (tutti zeri) e serve proprio a tarare il
+  volume di uscita del registratore" (supplement, page 46). With LOAD
+  running and the leader playing, D4 and D7 light, and if they do not the
+  volume is raised. It is for the page where Amico is written, from
+  which a program goes to a real board as sound out of a phone or a
+  computer that may be too quiet, and the six seconds of leader before a
+  program are short for finding that out. Nothing on the site uses it yet.
+  `tests/tape-leader.test.js` plays it to the PROM's own LOAD routine in the
+  emulator: D4 and D7 are lit for as long as it plays and go dark when it
+  ends. As with the rest of the cassette's sound, no real board has heard
+  it.
+- A test holds everything Amico's compiler can say when it refuses a program
+  to a corpus of mistakes. `tests/helpers/amico-mistakes.js` has 131 small
+  programs, each with the exact words it is refused with, and two that
+  compile with a warning. `tests/compiler-messages.test.js` reads the
+  compiler's own text, numbers each of the 74 places in it that refuse a
+  program, and fails if a place is not reached, if a wording a place can
+  give is not given, or if a part that comes from the program, a name or a
+  number, is the same in every entry. It is the ground for the Italian the
+  messages have on the page where Amico is written: a refusal
+  that nothing provokes is one whose Italian nobody would ever see. One
+  place is left out by name, the back end's check on the compiler itself,
+  which no program reaches.
+- Amico's compiler gives its listing a second time, as `rows`: one record
+  for each line of the text listing, saying what kind of line it is (the
+  origin, a variable, a label, a comment, an instruction, bytes of data),
+  its address, its bytes, and the line of the program it was made from, 0
+  for what the compiler adds of its own. It is for the page where Amico is
+  written, which sets a program out as the manual's Tavola A does, each
+  line beside its instructions and its bytes, without reading them back
+  out of text. The text listing, the bytes and `amicoc` are
+  unchanged. `tests/compiler-rows.test.js` writes the text again from the
+  rows alone and holds it to the compiler's own.
 - A test holds `NextSession.md` to 120 lines, to the documents it names,
   and to an entry in `docs/open-work.md` for each open item it lists. The
   file had been cut short once before and grew back in three days.
@@ -522,6 +716,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- **Back to the emulator**, at the top of the page where Amico is
+  written, brings the emulator's own window forward as it is, if the page
+  can find it, instead of loading the emulator again in the Amico page's
+  window, which cleared its memory and left two emulators open. With no
+  emulator to find, it opens one in a new window, which the programs sent
+  from the page then go to. A browser finds a window by name only among
+  those related to the page, so an emulator opened on its own, not from
+  this page or by the link that opened it, is not found and another
+  opens. A window gone to another site is brought back to the emulator,
+  an emulator at `/index` is found as at `/index.html`, and where the
+  browser refuses the window the link opens the emulator beside the page,
+  not in its place. Asked for by the owner. Tried in headless Chrome.
+- `AGENTS.md` names every browser check of the coloured text box and
+  says to run them all after changing it; `docs/open-work.md`, item 15,
+  lists what the two reviews of the box left open.
+- Sharpened the tests of the coloured text box, after a review on Claude
+  Fable planted 114 defects in copies of it and found 37 of the 77 that
+  need a page caught by no check at all. In `tests/editor-box.test.js`:
+  Backspace over a selection, every property shared with the textarea,
+  the largest inset and a pixel of rounding in both directions, the list
+  placed under the caret in a tie, no rule of the box's CSS reaching past
+  it, a piece in a span taking only a colour, a ground and a line, and
+  no rule colouring the text unread by the contrast test; and in
+  `tests/editor-page.test.js`, five more ways of putting markup in the
+  page. Each of the ten defects these were for is now caught. The
+  browser checks kept outside the repository gained the review's own 66.
+- Sharpened the tests of the page where Amico is written, after a review
+  on Claude Opus planted 52 defects and the whole suite let 29 through.
+  `tests/editor-page.test.js` is new: it starts the page's script in Node
+  on a stand-in for the page, which nothing did before, and holds the
+  plain text box, the link and the files of a refused program, the
+  program kept, the link to the emulator that opened the page, a change
+  of language and the files. The hand-off's test holds more shapes of a
+  damaged link, the English console on an Italian page, the order of
+  main.js's start-up, and the alerts' Italian whole. The page's own test
+  holds what each Italian twin says, not only where it is, and the links
+  from the other pages. And the Tavola under every kind of line end, the
+  lexicon, the filler flag, completion after a line already refused, and
+  floors nearer what the sweep of mistakes reaches. Of the 29, all but
+  two that change nothing today are now caught.
+- What completion on the Amico page offers that the compiler then
+  refuses is written down under item 15 of `docs/open-work.md`: a
+  statement word where no block is open or after the first statement, a
+  key's code as a fixed index of a short row, and a constant of zero as a
+  row's length, found by reviews on Codex and Claude Opus. Nothing is
+  lost but a moment, since the compiler names each as a mistake.
+- The documents describe the page where Amico is written: `AGENTS.md` has
+  a section on it, The Amico Page, and no longer says the compiler is on
+  no page of the site; the README and the compiler's README point to it;
+  `NextSession.md` says the North Star's sentence as it now stands, Amico
+  having a page of its own; and `docs/open-work.md` has the page's loose
+  ends as item 15.
+- Amico's compiler says what it takes a program's text to be made of, as
+  `lexicon` beside `compile`: where a line ends, the mark that starts a
+  comment, the patterns for a piece and for a name, and the language's
+  eighteen words. They are the rules the compiler reads by, handed out as
+  text and frozen, for the editor of the page where Amico is written:
+  an editor with rules of its own would sooner or later number a line or
+  colour a word differently from the compiler. The rule for the end of a
+  line and the comment mark, which stood inside the loop that reads a
+  program, are now named constants; nothing a program compiles to has
+  changed. `tests/compiler-lexicon.test.js` holds each to what the compiler
+  does.
+- Amico's compiler can be loaded by a page as well as by Node.
+  `compiler/emit.js` and `compiler/compile.js` are each wrapped so that
+  Node still gets a module, and a page that loads them with two `<script>`
+  tags gets one global from each, `AmicoEmit` and `AmicoCompiler`. No page
+  loads them yet; it is the first step towards the one where Amico is to be
+  written. Nothing a program compiles to has changed: the compiler as it
+  was and as it is gave the same listing, bytes, warnings and refusals for
+  the seven examples, 30,000 generated programs and a spoilt copy of each.
+  `amicoc` and the existing tests are as they were, and a new test,
+  `tests/compiler-browser.test.js`, loads the two files as a page does and
+  holds them to the modules.
+- Amico is to have a page of its own on the site, by the owner's decision
+  of 2026-12-07: an editor, the compiler running in the browser, and a way
+  to hand the program to the emulator as bytes in memory, for the people
+  who have a working AMICO 2000 today. Until now the rule was that the
+  compiler stays off the site. It still stays off the emulator's page.
+  `docs/amico-design.md`, A Page of Its Own, records what the owner settled
+  and the order the page is built in; `NextSession.md` has it as the next
+  piece of work, ahead of tighter code. Nothing of the page is built by
+  this entry.
 - `NextSession.md` is short again: 89 lines where it had 1,000. It says what
   to work on next, what is waiting for the owner, and what else is open, a
   line or two to an item. Nothing was thrown away that is not in the
@@ -995,6 +1272,129 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, a list of words longer than its room could
+  not be scrolled: Ctrl+Space on an empty program offers 19 words, and
+  in a window of ordinary height the last few could be chosen with the
+  arrow keys but not seen, and the list went back to its top under the
+  wheel. Each time the list scrolled the box placed it again, measuring
+  it at its whole height, which put it back at its top; it now keeps
+  where it was scrolled to. Found by Claude Fable.
+- A text with a great deal to colour, such as a file of something else
+  opened by mistake, made every key in the coloured text box wait: three
+  and a half seconds or more for a line of 25,000 numbers and signs. A
+  text with more than 3,000 coloured pieces, or longer than 64 KB, is
+  now shown uncoloured, and a key takes as long as in a plain text box.
+  Every example has under 120, and a program that fits on the board
+  about a thousand at most. Found by Codex.
+- In the coloured text box, Tab over a selection of blank lines, which
+  has nothing to indent, turned a selection made backwards into one made
+  forwards, so that Shift and an arrow then grew it from the wrong end.
+  An edit that would change nothing is now left alone. Found by Codex.
+- A rule of the page marked `!important` could move the coloured text
+  box's own text box away from the colours drawn over it, or make its
+  hidden text show, and nothing noticed. What holds it in place and
+  hides its text is now itself `!important`, which no rule of the page
+  can beat. Found by Codex.
+- Should a browser throw while the coloured text box is made or drawn,
+  the program could be left in invisible ink: the text box's own text is
+  transparent, and the coloured copy over it was left half made or out
+  of date. The page now gets the plain text box back, as it does when
+  the two would not agree, and a browser whose highlights cannot be set
+  up gets the colours another way. Found by Codex, by making Chrome
+  throw on purpose; no browser is known to.
+- Ctrl+Space in the coloured text box, with the page scrolled away from
+  the caret, threw an exception in the console. The list rightly stays
+  closed there, and now nothing is thrown. Found by Codex.
+- In the coloured text box, undo after opening a file saved with Windows
+  line ends (CR LF), or old Mac ones (CR), mixed the program it replaced
+  with the file's, and the page kept the mixture. The box now gives the
+  browser the text with LF, which is all a text box holds, and one undo
+  brings back the program before the file. Found by Codex.
+- In the coloured text box, a program loaded from the menu of examples or
+  from a file could not be undone, where the plain box lets one undo
+  bring back what it replaced. It now goes in through the browser's
+  editing, as the plain box's does.
+- In the coloured text box, Shift+Tab on a line with no margin to take
+  away left the box backwards, where Tab never leaves it forwards. It now
+  does nothing there; Escape then Shift+Tab still leaves.
+- Two edges of the leader the Amico page makes, and one of its completion,
+  found by a review on Codex: at a sample rate above 44.1 kHz the
+  longest leader allowed made a file larger than the page reads, and the
+  limit is now the same size of file at any rate; a length too short to
+  count, such as 1e-17 seconds, made a file of no sound, and now makes
+  one pulse; and completion took a second to find the word before the
+  cursor after a name of 40,000 letters, and now takes none.
+- The Italian of the page where Amico is written, read against the manual
+  by a review on Claude Fable: "Listing", the manual's word, for the
+  listing; the instructions "del 6502"; the keys as the manual writes them,
+  `AD 0200 RUN`, and the key "Incremento"; the steps for loading by sound
+  say that the displays go dark and what D4 and D7 mean, in both
+  languages; the alerts for a refused link say "contiene", and give a
+  block's ends as "le locazioni da ... a ..."; two of the compiler's
+  messages no longer leave a one-letter name standing alone; "della ASEL",
+  on the page and in the Italian guide. A few English sentences beside
+  them say more exactly what they meant.
+- Four things on the page where Amico is written, found by a review on
+  Codex: a problem's button could scroll the text box away from the line
+  it went to, when lines before it ended in U+2028 or U+2029, which the
+  compiler counts as line ends and a text box does not; a file the page
+  had saved could be refused when opened again, past 64 KB, and the limit
+  is now 1 MB; a long message, a word with no space in it, widened the
+  page on a phone; and the Tavola showed the compiler's English note
+  beside a table made from a text, `"CIAO" on the displays`, on the
+  Italian page, now `"CIAO" sui display`.
+- A program sent from the page where Amico is written could clear the
+  emulator it was sent to. The link named `index.html`; an emulator opened
+  at the site's bare address, or at `index.html?lang=it`, is another page
+  to the browser, which loaded it afresh, its memory cleared, where it
+  should have changed only the fragment. When the emulator is the window
+  that opened the Amico page, the link now keeps the emulator's own
+  address. Also: a download or the link used in the moment between a
+  change and its compilation acted on the program as it was before the
+  change, and a reload in that moment lost the change. The page now
+  compiles first, and keeps the text at every change. Found by a review
+  on Codex.
+- Sentences of the documents that a review on a second model found
+  untrue or loose: entries of this changelog that still spoke of the page
+  for Amico as to come, and one that said nothing linked to it; item 15
+  of `docs/open-work.md` gave a width the page was not checked at and
+  counted the Amico page among those with the typographic apostrophe
+  before it had it, and it now lists that a program sent from a page
+  opened by a guide goes to a second emulator; `AGENTS.md` says that the
+  editor's language file is not used by the plain text box, and that one
+  internal message of the compiler has no Italian.
+- The English of the page where Amico is written had ten apostrophes
+  straight, where the home page has the typographic one; its Italian
+  already had it. `tests/amico-page.test.js` now holds the English to it
+  too. Found by a review of the documents on a second model.
+- A sentence of Amico's README that points to its section The ROM and the
+  memory budget had lost its shape and read as a broken sentence.
+- Amico refuses a table index named after a constant, a table or a memory
+  name. The index hid the other without a word: with `const k = 2`, the
+  table `[k in 0..3] = k` held 0, 1, 2, 3 and not four 2s, and an index
+  could even have the name of the table being declared. The compiler now
+  says the name is already a constant, a table or a memory name, as it
+  does for a declaration that takes one. Two tables may still each call
+  their index `n`.
+- `AGENTS.md` and a comment in `tape-audio.js` gave the extra time the SAVE
+  routine leaves between two bytes of a leader as 28 cycles. Measured on
+  the routine in the emulator it is 24: 3033 cycles from a byte's last cell
+  to the next byte's first, against 3009 between cells inside a byte. The
+  56 given for the header and the text is right. No code depended on the
+  number: the codec has one gap for every byte, 56, which makes its leader
+  0.13% slow, far inside what LOAD accepts.
+- Three of the things Amico's compiler says were not true, or not whole. A
+  name that cannot be one was called an "Invalid byte variable" whatever it
+  was to name, a constant or a table too, and was not told why; it is now
+  told the rule: "Max cannot be a name: a name starts with a lowercase
+  letter and may contain lowercase letters, digits and underscores". A
+  name of the language's own, declared by a program, was said to be
+  "declared twice", as `const keypad.run = 5` was, by a program that had
+  declared it once; it is now told the same rule, since no name of a
+  program's own has a dot. And an index left empty on the left of an `=`,
+  `r[] = 1`, got a sentence that ended at "got" with nothing after it; it
+  now gets what a row named with no brackets gets, "r is a row of bytes:
+  say which one, as r[0]". No program that compiled is changed.
 - Amico: a store into a row by a variable index that went past the row's
   end into the 8255 left the compiler taking Port A to be an input, so the
   next key read entered the monitor's key routine with Port A an output,

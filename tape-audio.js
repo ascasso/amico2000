@@ -43,7 +43,10 @@ const AmicoTapeAudio = (() => {
     // Times in seconds, counted in CPU cycles at 1 MHz on the real SAVE routine
     // as the emulator runs it. The routine is not perfectly regular: a cell is
     // 3008 to 3010 cycles and the gap between bytes depends on which loop is
-    // sending them, 28 cycles in the leader and 56 in the header and the text.
+    // sending them, 24 cycles in the two leaders and 55 or 56 in the header
+    // and the text. (This said 28 for the leader until 2026-12-07, when the
+    // routine was measured again for encodeLeaderWav(): 3033 cycles from a
+    // byte's last cell to the next byte's first, against 3009 inside a byte.)
     // One value for each is well inside what LOAD accepts.
     const TIMING = {
         halfPulse: 87e-6,      // each half of a pulse: $FB5A's two delay loops
@@ -258,6 +261,63 @@ const AmicoTapeAudio = (() => {
         const sampleRate = options.sampleRate || 44100;
         const silence = 0.5;
         const times = tapeBytesToPulseTimes(recordToTapeBytes(record), silence);
+        const duration = times[times.length - 1] + TIMING.bitCell + silence;
+        const samples = renderPulses(times, sampleRate, Math.ceil(duration * sampleRate));
+        return samplesToWav(samples, sampleRate);
+    }
+
+    // The longest leader encodeLeaderWav() will make, at 44.1 kHz. The size
+    // of the file is the reason: 16-bit mono at 44.1 kHz is 5.3 MB a minute,
+    // so ten minutes is 53 MB, just under the 64 MB the page accepts when it
+    // reads a .wav. At another rate the limit is the same size of file, so
+    // fewer seconds at a higher rate (a review on Codex found 350 seconds at
+    // 96 kHz making 67 MB). Setting a recorder's volume takes seconds, so
+    // nobody needs more.
+    const LEADER_MAX_SECONDS = 600;
+
+    /**
+     * The side of the kit's cassette that is only a leader, as sound: the
+     * supplement says it "serve proprio a tarare il volume di uscita del
+     * registratore" (page 46). With LOAD running and this playing, D4 and D7
+     * light; if they do not, the volume is raised.
+     *
+     * It is what SAVE writes before the start byte, zero bytes with a pulse
+     * at the start of every bit cell, made by the same two functions that
+     * make a record's sound, so the two cannot drift apart. It stops at a bit
+     * cell, not at a byte, so that its length is the length asked for to
+     * within 3 ms. Half a second of silence at each end, as encodeWav() has.
+     *
+     * @param {{seconds?: number, sampleRate?: number}} [options]
+     *   `seconds` is how long the leader lasts, 60 if not given.
+     * @returns {Uint8Array}
+     */
+    function encodeLeaderWav(options = {}) {
+        const sampleRate = options.sampleRate || 44100;
+        const seconds = options.seconds === undefined ? 60 : options.seconds;
+        // Number.isFinite is false for anything that is not a number, too.
+        if (!Number.isFinite(seconds) || seconds <= 0) {
+            throw new Error(`A leader lasts a positive number of seconds, not ${seconds}`);
+        }
+        const longest = Math.floor(LEADER_MAX_SECONDS * 44100 / sampleRate);
+        if (seconds > longest) {
+            throw new Error(
+                `A leader of ${seconds} seconds is too long: at most ${longest} seconds, ` +
+                'or the file grows past what the page reads'
+            );
+        }
+        const silence = 0.5;
+        const byteTime = 8 * TIMING.bitCell + TIMING.byteGap;
+        const bytes = new Uint8Array(Math.ceil(seconds / byteTime));
+        // Every pulse of a leader begins a cell, so cutting the list where the
+        // cells pass the length asked for cuts the leader there.
+        const all = tapeBytesToPulseTimes(bytes, silence);
+        const end = silence + seconds;
+        // At least the first pulse: a length too short to be added to the
+        // half second of silence (2.8e-17 is lost in 0.5) still asks for a
+        // leader, and none at all made a file of no sound.
+        let count = 1;
+        while (count < all.length && all[count] < end) count++;
+        const times = all.subarray(0, count);
         const duration = times[times.length - 1] + TIMING.bitCell + silence;
         const samples = renderPulses(times, sampleRate, Math.ceil(duration * sampleRate));
         return samplesToWav(samples, sampleRate);
@@ -813,6 +873,7 @@ const AmicoTapeAudio = (() => {
         renderPulses,
         samplesToWav,
         encodeWav,
+        encodeLeaderWav,
         parseWav,
         detectPulses,
         decodePulses,

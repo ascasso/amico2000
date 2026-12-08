@@ -1,0 +1,181 @@
+# Battleship, after "Battaglia navale" in the Sperimentare supplement
+# (Appendice 2, page 110). A ship of three squares in a line lies hidden in
+# a sea of eight rows by eight columns, and there are twenty shots to sink it.
+#
+# Key a row and then a column, 1 to 8 each, and F to fire. The two digits on
+# the left show the square, the middle two the shots left, the right two the
+# hits. Three hits sink the ship: DEAD, and the shots it took. After twenty
+# shots the ship's three squares are shown. RES and AD 0200 RUN play again.
+#
+# The original keeps its sea in page zero, a byte to a square from $00 to
+# $99, where Amico keeps its variables. This keeps only the ship's three
+# squares, and three things are not as there:
+# - A square of the ship counts as a hit once. The original counts a square
+#   hit again, unless it was the shot just before, so that one square found
+#   sinks the ship.
+# - The original hides its ship at once, from whatever memory holds: on a
+#   board just switched on, noise. The emulator's memory starts at zero,
+#   where the first ship would always be in the same place. Here a number is
+#   drawn at each showing of the displays, and the ship is hidden at the
+#   first key.
+# - The displays stay lit while a key is held, where the original's go
+#   dark, and after HLT and RUN they show the game, where the original's
+#   show the monitor's address and go on from it. So a key is read once to
+#   a showing of the displays, every 4.7 ms, and one let go for less than
+#   that between two others may not be seen.
+
+byte ship[3] at $e3
+byte hit[3] at $e6
+# The original's numbers, at the same places: each new one is the sum of
+# three before it, in decimal, kept with the five before it. From bytes of
+# decimal digits, as the emulator's memory holds at first, they are the
+# original's to the last; from others, which a board's memory may hold
+# when it is switched on, the two part ways, each still at random.
+byte seed[6] at $e9
+
+# The four ways a ship can lie, each a step back from the square drawn, in
+# decimal: along a row, down a column, and the two diagonals.
+const steps = table byte = $01, 0, $10, 0, $11, 0, $09
+
+aim = 0
+shots = $20
+hits = 0
+second = 0
+over = 0
+placed = 0
+placing = 0
+up = 0
+key = keypad.none
+
+# One time round for each showing of the displays. Their three fields are
+# written from the game's own bytes each time, so that after HLT and RUN
+# they show the game again and not the monitor's address.
+loop
+    # A new number, from 00 to 98.
+    loop
+        first = seed[1]
+        fourth = seed[4]
+        fifth = seed[5]
+        decimal
+            sum = first + fourth
+        end
+        carry = 0
+        if sum < first
+            carry = 1
+        end
+        decimal
+            sum = sum + 1
+        end
+        if sum == 0
+            carry = 1
+        end
+        decimal
+            sum = sum + fifth
+        end
+        if carry == 1
+            decimal
+                sum = sum + 1
+            end
+        end
+        seed[0] = sum
+        for i in 4..0
+            above = i + 1
+            seed[above] = seed[i]
+        end
+        if sum < $99
+            break
+        end
+    end
+
+    if placing == 1
+        # The ship from the new number, its highest square, and the one
+        # before it, its way. A square is a row and a column, each 1 to 8.
+        cell = seed[0]
+        way = seed[2]
+        way = way & 6
+        step = steps[way]
+        fits = 1
+        for i in 0..2
+            column = cell & $0f
+            if cell - $11 >= $78 or column - 1 >= 8
+                fits = 0
+            end
+            ship[i] = cell
+            hit[i] = 0
+            decimal
+                cell = cell - step
+            end
+        end
+        if fits == 0
+            next
+        end
+        placed = 1
+        placing = 0
+    else
+        display.high = aim
+        display.low = shots
+        display.data = hits
+        display.scan()
+        key = keypad.read()
+        # A key is taken once all the keys were up before it, the RUN that
+        # started the program among them. The first hides the ship, from
+        # the number drawn after it, and is then taken as any other.
+        if key == keypad.none
+            up = 1
+            next
+        end
+        if up == 0
+            next
+        end
+        up = 0
+        if placed == 0
+            placing = 1
+            next
+        end
+    end
+
+    if over == 1
+        next
+    end
+    if key == $0f
+        # Fire.
+        for i in 0..2
+            if ship[i] == aim and hit[i] == 0
+                hit[i] = 1
+                hits = hits + 1
+            end
+        end
+        if hits == 3
+            # Sunk, and the shots it took.
+            decimal
+                hits = $21 - shots
+            end
+            aim = $de
+            shots = $ad
+            over = 1
+        else
+            decimal
+                shots = shots - 1
+            end
+            if shots == 0
+                # None left: where the ship was.
+                aim = ship[0]
+                shots = ship[1]
+                hits = ship[2]
+                over = 1
+            end
+        end
+    else if key - 1 < 8
+        # A row, and then a column.
+        if second == 1
+            aim = aim + key
+            second = 0
+        else
+            aim = key + key
+            aim = aim + aim
+            aim = aim + aim
+            aim = aim + aim
+            second = 1
+        end
+    end
+end

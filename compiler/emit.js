@@ -1,5 +1,12 @@
 'use strict';
 
+// One file for Node and for a page. Node reads it as a module, as amicoc.js
+// and the tests do. A page reads it with a <script>, where there is no
+// module, and is left with the one global, AmicoEmit, which compile.js looks
+// for. What is between the two lines of the wrapper stays at the margin, so
+// that the wrapper is all a diff shows of it.
+const AmicoEmit = (() => {
+
 // The back end accepts only the documented NMOS instructions the language uses.
 // Both the binary and the annotated assembly are made from these same records.
 const ORIGIN = 0x0200;
@@ -72,10 +79,18 @@ function assemble(items) {
     if (variables.size > 0x80 - 0x20) throw new Error('Program exceeds 96 bytes of variable storage.');
     const symbols = new Map();
     const listing = ['* = $0200'];
+    // The listing a second time, as records, one for each of its lines: a
+    // page lays them out as a table, a line of the program beside what it
+    // became, and should not have to read them back out of the text. Each
+    // is pushed beside the line it stands for, so the two cannot differ in
+    // what they hold. `line` is the line of the program that a row was made
+    // from, and 0 for a row the compiler added of its own.
+    const rows = [{ kind: 'origin', address: ORIGIN }];
     for (const name of variables) {
         const address = 0x20 + symbols.size;
         symbols.set(name, address);
         listing.push(`${name} = $${hex(address)}`);
+        rows.push({ kind: 'variable', name, address });
     }
     // The filler goes after everything else, so adding it moves nothing.
     if ((layout(items, symbols) - ORIGIN) % 256 === 1) {
@@ -83,22 +98,34 @@ function assemble(items) {
         layout(items, symbols);
     }
     const binary = [];
-    function row(pc, bytes, asm, line) {
+    // `data` is the item of a table or of the filler, whose bytes are not
+    // instructions; a row of them says so, and whether it is the filler.
+    function row(pc, bytes, asm, line, data) {
         listing.push('    ' + asm.padEnd(27) + ' ; $' + hex(pc, 4) + '  ' +
             bytes.map(b => hex(b)).join(' ') + (line ? '  line ' + line : ''));
+        // The filler's item has no line at all, and its row says 0 as the
+        // compiler's other additions do.
+        const made = { kind: data ? 'data' : 'code', address: pc, bytes, text: asm, line: line || 0 };
+        if (data) made.filler = data.filler === true;
+        rows.push(made);
         binary.push(...bytes);
+    }
+    function note(text) {
+        listing.push('; ' + text);
+        rows.push({ kind: 'comment', text });
     }
     for (const item of items) {
         const { op, mode, arg, pc, line } = item;
         if (item.label) {
             listing.push(item.label + ':');
+            rows.push({ kind: 'label', name: item.label, address: pc });
         } else if (item.bytes) {
-            if (item.filler) listing.push('; filler: the cassette PROM loses the last byte of a block one byte over whole pages');
+            if (item.filler) note('filler: the cassette PROM loses the last byte of a block one byte over whole pages');
             // A table made from a text says which, since its bytes do not.
-            if (item.comment) listing.push('; ' + item.comment);
+            if (item.comment) note(item.comment);
             for (let i = 0; i < item.bytes.length; i += 8) {
                 const bytes = item.bytes.slice(i, i + 8);
-                row(pc + i, bytes, '.byte ' + bytes.map(b => '$' + hex(b)).join(', '), line);
+                row(pc + i, bytes, '.byte ' + bytes.map(b => '$' + hex(b)).join(', '), line, item);
             }
         } else {
             const value = typeof arg === 'string' ? symbols.get(arg) : arg;
@@ -116,7 +143,12 @@ function assemble(items) {
             }
         }
     }
-    return { assembly: listing.join('\n') + '\n', binary: Uint8Array.from(binary), origin: ORIGIN };
+    return { assembly: listing.join('\n') + '\n', binary: Uint8Array.from(binary), origin: ORIGIN, rows };
 }
 
-module.exports = { assemble };
+return { assemble };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AmicoEmit;
+}

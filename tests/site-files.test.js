@@ -7,7 +7,7 @@
 // The check of 2026-11-23 (docs/logs) is what they come from. Without
 // .nojekyll, GitHub Pages ran Jekyll over the repository and published every
 // Markdown document as a web page of its own, AGENTS.md and the session
-// handover among them, 22 pages beside the three the site means to have.
+// handover among them, 22 pages beside the three the site had then.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ test('Google\'s verification file is in place, as Google wrote it', () => {
 
 test('the sitemap lists each public page at its canonical address', () => {
     const entries = sitemap();
-    assert.deepEqual(entries.map((entry) => entry.file).sort(), ['guida.html', 'guide.html', 'index.html']);
+    assert.deepEqual(entries.map((entry) => entry.file).sort(), ['amico.html', 'guida.html', 'guide.html', 'index.html']);
     for (const { loc, file } of entries) {
         const canonical = read(file).match(/<link rel="canonical" href="([^"]+)">/);
         assert.ok(canonical, `${file} must name its canonical address`);

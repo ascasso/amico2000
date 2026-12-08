@@ -25,7 +25,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const { AmicoLang } = require(path.join(ROOT, 'lang'));
@@ -234,6 +233,10 @@ function machineMessages() {
     messages.push(refusal(() => amico.addTapeRecord({ id: 1, start: 0, data: [] })));
     messages.push(refusal(() => amico.addTapeRecord({ id: 1, start: 0xFFFF, data: [1, 2] })));
 
+    // A leader to set a recorder's volume by.
+    messages.push(refusal(() => AmicoTapeAudio.encodeLeaderWav({ seconds: 0 })));
+    messages.push(refusal(() => AmicoTapeAudio.encodeLeaderWav({ seconds: 601 })));
+
     // An instant SAVE or LOAD that is not done.
     messages.push(trapRefusal(SAVE_ENTRY, (board) => board.cpu.memory.set([0x00, 0x03, 0x00, 0x02, 0x01], 0)));
     messages.push(trapRefusal(SAVE_ENTRY, (board) => board.cpu.memory.set([0x00, 0x00, 0xFF, 0xFF, 0x01], 0)));
@@ -293,6 +296,7 @@ test('every refusal the machine can hand to the page has its Italian', () => {
         /^Tape image length does not match header$/, /^Tape image checksum mismatch$/,
         /^Not a WAV file$/, /^WAV file has no format or no sound data$/, /^Unsupported WAV encoding/, /^Unsupported WAV file: 0 channels/,
         /^Tape program identifier must be a byte, not 256$/, /^A tape record holds 1 to 65535 bytes, not 0$/, /^Tape record does not fit/,
+        /^A leader lasts a positive number of seconds, not 0$/, /^A leader of 601 seconds is too long: at most 600 seconds/,
         /^the end address is before the start address$/, /^65536 bytes is more than a tape image can hold/,
         /^program 55 is not on the cassette$/, /^program 02 would run past \$FFFF from \$FE00$/,
         /^program 13 at \$FAFE would overlap the cassette ROM \(IC10\)$/, /^program 13 at \$FDFE would overlap the monitor ROM \(IC9\)$/,
@@ -492,23 +496,12 @@ test('a picture of a part in the handheld layout carries no tooltip in either la
 // lang.js against a stand-in for the page
 // ---------------------------------------------------------------------------
 
-/** An element with attributes and text, as much of one as lang.js touches. */
-function element(attributes, text = '') {
-    const store = new Map(Object.entries(attributes));
-    const handlers = {};
-    return {
-        textContent: text,
-        hasAttribute: (name) => store.has(name),
-        getAttribute: (name) => (store.has(name) ? store.get(name) : null),
-        setAttribute: (name, value) => { store.set(name, String(value)); },
-        addEventListener: (type, handler) => { handlers[type] = handler; },
-        click: () => handlers.click(),
-        store
-    };
-}
+// The stand-in is shared with tests/handoff.test.js, which loads main.js on
+// it as well.
+const { loadAsPage, element, pageStandIn } = require('./helpers/page-scripts');
 
 /** Load lang.js as a page would, with this address, storage and browser. */
-function loadInPage({ search = '', stored = null, languages = ['en-US'], storageWorks = true } = {}) {
+function loadInPage(options = {}) {
     const elements = {
         '[data-it-title]': [element({ title: 'Cold', 'data-it-title': 'Freddo' })],
         '[data-it-aria-label]': [element({ 'aria-label': 'Single step', 'data-it-aria-label': 'Passo singolo' })],
@@ -516,27 +509,16 @@ function loadInPage({ search = '', stored = null, languages = ['en-US'], storage
         '[data-it-text]': [element({ 'data-it-text': 'Titolo' }, 'Title')],
         '[data-set-lang]': [element({ 'data-set-lang': 'it' }), element({ 'data-set-lang': 'en' })]
     };
-    const storage = new Map(stored === null ? [] : [['amico2000.lang', stored]]);
-    const listeners = {};
-    const replaced = [];
-    const context = {
-        URL,
-        document: {
-            documentElement: { lang: 'en' },
-            querySelectorAll: (selector) => elements[selector] || [],
-            addEventListener: (type, handler) => { listeners[type] = handler; }
-        },
-        location: { search, href: `https://example.test/index.html${search}` },
-        navigator: { languages, language: languages[0] },
-        localStorage: {
-            getItem: (key) => { if (!storageWorks) throw new Error('blocked'); return storage.has(key) ? storage.get(key) : null; },
-            setItem: (key, value) => { if (!storageWorks) throw new Error('blocked'); storage.set(key, value); }
-        },
-        history: { state: null, replaceState: (state, title, url) => { replaced.push(String(url)); } }
+    const page = pageStandIn({ ...options, elements });
+    const { evaluate } = loadAsPage(['lang.js'], page.globals);
+    return {
+        lang: evaluate('AmicoLang'),
+        document: page.globals.document,
+        elements,
+        storage: page.storage,
+        replaced: page.replaced,
+        ready: () => page.fireDocument('DOMContentLoaded')
     };
-    vm.createContext(context);
-    vm.runInContext(`${langSource}\nthis.AmicoLang = AmicoLang;`, context);
-    return { lang: context.AmicoLang, document: context.document, elements, storage, replaced, ready: () => listeners.DOMContentLoaded() };
 }
 
 test('in a page, <html lang> is set the moment lang.js is loaded', () => {

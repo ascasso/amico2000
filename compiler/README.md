@@ -9,6 +9,11 @@ Amico is new. It was written for this project in 2026; it is not ASEL's
 software and was never part of the machine. What was decided for it, and
 what is planned, is in [docs/amico-design.md](../docs/amico-design.md).
 
+The same compiler also runs in a browser, on the site's
+[page for Amico](https://ascasso.github.io/amico2000/amico.html), which
+shows a program line by line beside its instructions and hands it to the
+emulator. What follows is the command line.
+
 ## Try the square table
 
 From the repository root, choose the output you need. Each command writes to
@@ -55,6 +60,72 @@ modulo four. It responds as soon as a press is confirmed. Its 182-byte image
 includes debouncing, and it uses five more bytes in zero page. The manual's
 transcribed assembly listing occupies 148 bytes and has different timing and
 opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
+
+## Games from the supplement
+
+Among the games the supplement's Appendice 2 prints in machine code are a
+lunar lander, Filetto and Battaglia navale. Each written again here keeps as
+close to the original as the language allows, says at its top where it
+does not, and starts with `AD 0200 RUN`. `tests/amico-games.test.js` plays
+each on the emulated board: the lander and the battleship against the
+original, the same keys to both, and Filetto in every position of the
+game.
+What reading and running the originals found, faults included, is in the
+[listings' README](../docs/manual-extraction/listings/README.md).
+
+- [lander.amico](examples/lander.amico) is the lunar lander, Jim
+  Butterfield's for the KIM-1. Its flight is the original's to the last
+  digit: the same decimal numbers, in the same bytes at `$D5-$E2`, worked
+  out in the same order. The four digits on the left are the altitude, the
+  two on the right the speed. Keys 1 to 9 set the engines, 5 holds the
+  speed, 0 stops them for good; C shows the fuel, another letter the
+  altitude again. Land at a speed of 5 or less for `5AFE`. RUN flies
+  again. Two things differ: the original reads the key after a key for the
+  engines in decimal mode, where the monitor gives the letters and the
+  function keys other codes, so that C does not show the fuel, D flies
+  again and RUN does not; and a step of the flight takes 7% longer here,
+  about 9.7 ms against 9.1, so the same flight is a little slower to
+  watch. It is 447 bytes, where the original is 218: Amico adds a byte at
+  a time, and each carry from one byte of a decimal number to the next is
+  a test of its own.
+  [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
+- [tictactoe.amico](examples/tictactoe.amico) is Filetto, tic-tac-toe
+  against the board. The board is the second, third and fourth displays, a
+  column each, the top, middle and bottom bars its rows, numbered as on a
+  numeric keypad, 7 8 9 over 4 5 6 over 1 2 3. Key a square. Our marks are
+  steady and the board's blink; a line of three blinks slowly, and so does
+  a full board. Then RUN starts a game the board opens, + one that we
+  open, and REG shows ODDS and how well it plays, 00 to 0F, which a hex
+  key sets; DA goes back. It plays a little better after losing and a
+  little worse after winning. It takes a win, stops a line of ours, and
+  else chooses between a good square and an edge by its number, as the
+  original does; but it lays no forks and stops ours only by playing on a
+  line we have begun: the original has room for more in its 614 bytes
+  than 508 bytes of Amico hold. It answers when our key comes up, not after a pause of nearly
+  two seconds; its corners and edges come in one order, not one drawn for
+  each game; its random numbers are the time we take; and it blinks slowly
+  enough for the emulator to show it. 507 bytes.
+  [Original listing](../docs/manual-extraction/listings/filetto-0100.hex)
+- [battleship.amico](examples/battleship.amico) hides a ship of three
+  squares in a line in a sea of eight rows by eight columns, and gives
+  twenty shots to sink it. Key a row and a column, 1 to 8 each, and F to
+  fire. The left pair shows the square, the middle pair the shots left, the
+  right pair the hits. Three hits show `DEAD` and the shots it took; after
+  twenty shots the ship's squares are shown. RES and `AD 0200 RUN` play
+  again. Three things differ. A square of the ship is a hit once: the
+  original counts a square hit again, unless it was the shot just before,
+  so that one square found sinks the ship. The ship is hidden at the first
+  key, from numbers drawn while the displays waited for it, where the
+  original hides it at once from whatever memory holds: noise on a board
+  just switched on, but zeros in the emulator, which always gave the same
+  first ship. And the displays stay lit while a key is held, and show the
+  game again after HLT and RUN; so a key is read once to a showing of the
+  displays, every 4.7 ms. The numbers are the original's, from memory
+  that holds decimal digits, and so are the 168 ships it can lay, each as
+  likely as there. It keeps only the ship's three squares, since the
+  original's sea is in page zero, `$00-$99`, where Amico keeps its
+  variables. 500 bytes, where the original is 334.
+  [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 
@@ -118,7 +189,7 @@ one value. A literal above 255 is refused. Arithmetic wraps modulo 256.
 | `byte sum at $04` | Give a memory location a name. Reading the name reads that byte and assigning to it writes it, each time. Declare it before executable statements. See Memory and ports. |
 | `byte segment[6] at $8f` | Give a row of bytes a name: here six, from `$8F`. `segment[2]` is the third of them, to read or to assign to. A literal index is checked and costs what a single byte costs; a variable index is not checked, and goes through X. A row has 1 to 256 bytes, and the count may be a constant. |
 | `call $ff7e` | Call the routine at an address. When it comes back nothing is taken to be known: not what is in A, and not which way the routine has left Port A, so the next key read sets that again. Decimal mode is cleared, in case the routine set it; inside a `decimal` block it is cleared for the call and set again after it. See Memory and ports. |
-| `const squares = table byte [n in 0..15] = n * n` | Build an inclusive, zero-based table at compile time. Declare it before executable statements. Its formula is a single term or two terms joined by `+`, `-`, or `*`. |
+| `const squares = table byte [n in 0..15] = n * n` | Build an inclusive, zero-based table at compile time. Declare it before executable statements. Its formula is a single term or two terms joined by `+`, `-`, or `*`. The index has a name of its own: not a constant's, a table's or a memory name's. |
 | `const word = table byte = $77, $6d, $79, $38` | Build a table from its bytes, written out with commas between them. Each is a literal or a constant; there may be 256 of them. Declare it before executable statements. |
 | `const hello = table segments "CIAO"` | Build a table from a text, a byte of segments to each character, for the six digits. The alphabet is the manual's. Declare it before executable statements. See Words on the displays. |
 | `value = squares[key]` | Read a table entry. A literal index is checked and folded at compile time. A variable index becomes a native indexed load. Guard it with an `if` when its range is uncertain. An out-of-range variable index reads the byte at the resulting address. |
@@ -136,8 +207,8 @@ An `if` compares two bytes as unsigned numbers, with `<`, `<=`, `>`, `>=`,
 
 The 6502's compare answers four of the six with one flag, and so with one
 branch. `>` and `<=` take two flags and two branches, two bytes more when the
-statements under the `if` are short enough for a branch to cross; The ROM
-and the memory budget has what a branch costs when they are not. Against a
+statements under the `if` are short enough for a branch to cross. What a
+branch costs when they are not is under The ROM and the memory budget. Against a
 literal or a constant they cost nothing more: the compiler writes `x > 5`
 as `x >= 6` and `x <= 5` as `x < 6`, as one would by hand. That leaves
 `x > 255` and `x <= 255` with no next number, and they are refused: the first

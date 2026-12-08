@@ -6,12 +6,24 @@ where the rest goes.
 
 ## Next
 
-**Tighter code for Amico.** The owner's word on 2026-11-23: "implement the
-table segments and then tighter code". It changes no word of the language.
-`docs/amico-design.md`, under Tighter code, has what is known to tighten,
-what must be left alone inside a `decimal` block, and how to show that no
-program got longer or computes otherwise. The steps after it are asked for
-one at a time.
+**A page for Amico.** The owner asked on 2026-12-07 for a page on the site
+where Amico is written, compiled in the browser and handed to the emulator,
+for the people who have a working board today. It is `amico.html`, built
+on `develop` (`docs/amico-design.md`, A Page of Its Own), reviewed on
+four other models and mended (the log of 2026-12-07). Its coloured text
+box, steps 12 and 13, was built on 2026-12-08 and reviewed by Codex and
+Claude Fable, and their findings mended (the log of that day). The same
+day the owner asked for the supplement's lunar lander, Filetto and
+Battaglia navale as examples, and they are on its menu, written again in
+Amico and reviewed. Left: the owner tries it on a phone, and decides on a
+pull request.
+
+**Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
+the table segments and then tighter code". It changes no word of the
+language. `docs/amico-design.md`, under Tighter code, has what is known to
+tighten, what must be left alone inside a `decimal` block, and how to show
+that no program got longer or computes otherwise. The steps after it are
+asked for one at a time.
 
 ## Waiting for the Owner
 
@@ -26,9 +38,10 @@ one at a time.
 - **Smaller calls:** how visitors could write back (item 4); a picture for
   link previews and the repository's About box on GitHub (item 12); where
   the catalog's button goes (item 1).
-- **A pull request to `master`.** The live site is `master`. On `develop`
-  and not live: Amico, the sitemap's dates, and `.nojekyll`, which takes
-  the repository's documents off the site as pages.
+- **A pull request to `master`.** The live site is `master`, and has all
+  that was on `develop` on 2026-11-24 (pull request 58). The page for Amico
+  is on `develop` only while it is built, and is the owner's to try there,
+  on a telephone above all, before it goes live.
 
 ## North Star
 
@@ -45,7 +58,10 @@ either: it may make the machine easier to approach, and must not make the
 machine easier than it was. Putting a program's bytes in memory for a
 visitor passes. A button that runs the program does not, and neither would
 an assembler. The test is about the emulator, the page a visitor works at;
-Amico is a tool beside the board and is not judged by it.
+Amico is a tool beside the board and is not judged by it. Since 2026-12-07
+it has a page of its own, which the emulator's page links to and takes
+bytes from, and nothing more: the emulator still has no assembler and
+starts no program.
 
 ## Open Work
 
@@ -57,6 +73,9 @@ named. No issue is open on GitHub.
   notice of a blank sent to a digit, so a sliding text leaves ghosts. A
   mend is proposed and not tried. It comes before the sliding text of
   item 1.
+- **16. A short blink and a bar at a time** are not shown: the original
+  Filetto's blinking marks look steady on the page, and a column with two
+  marks shows one. Best mended with item 14.
 - **1. A shelf of programs and a guide on screen**
   (`docs/program-shelf.md`). Agreed with the owner on 2026-11-22 as the
   site's next piece of work. Not started. First a word on the displays,
@@ -82,6 +101,9 @@ named. No issue is open on GitHub.
   through the sound card.
 - **12. Being found:** links to the site, Search Console, a picture for
   link previews, a favicon.
+- **15. The Amico page's loose ends:** its sounds untried on a board, no
+  real phone yet, Italian read by no person; the coloured box's small
+  ends.
 - **13. Amico after tighter code** (`docs/amico-design.md`): subroutines, a
   routine for HLT, shifts, a key read or a table read as an operand, the
   listing as the manual's Tavola A.

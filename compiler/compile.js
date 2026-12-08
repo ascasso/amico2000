@@ -1,6 +1,12 @@
 'use strict';
 
-const { assemble } = require('./emit');
+// One file for Node and for a page, as emit.js is: a module to Node, and to
+// a page that has loaded emit.js before it the one global AmicoCompiler.
+const AmicoCompiler = (() => {
+
+// Under Node the back end is the module beside this one. On a page it is
+// what emit.js left behind.
+const { assemble } = typeof module !== 'undefined' && module.exports ? require('./emit') : AmicoEmit;
 
 // The hex display scan returns with Port A in input mode. TASTO itself
 // assumes that direction. Both calls can destroy A, X, and Y.
@@ -75,6 +81,30 @@ function pieces(text) {
     };
 }
 const RESERVED = new Set(['if', 'else', 'end', 'loop', 'stop', 'const', 'table', 'byte', 'in', 'display', 'keypad', 'call', 'for', 'break', 'next', 'and', 'or', 'decimal']);
+// A line ends at LF, at CR LF or at a CR alone, as old Macs wrote it. Split
+// at LF only, a CR-only file is one line, and a `#` in it comments out
+// every statement after it without a word. It ends as well at either of
+// Unicode's two separators, U+2028 and U+2029, which an editor shows as
+// the end of a line and which are otherwise spaces: two statements with
+// one between them would be read as one line.
+const LINE_END = /\r\n|[\r\n\u2028\u2029]/;
+// From this mark to the end of its line nothing is read, wherever the mark
+// stands: inside the quotes of a text for the displays too.
+const COMMENT = '#';
+// What a program's text is taken to be made of, for an editor that colours
+// it and numbers its lines: where a line ends, where a comment starts, what
+// a piece and a name are, and which words are the language's own. They are
+// the rules this file reads by, handed out as text, so that an editor
+// follows them and has none of its own to drift from them. A pattern is
+// given as its source: the one for a piece is used here with a place kept
+// in it, which nothing outside should be able to move.
+const LEXICON = Object.freeze({
+    lineEnd: LINE_END.source,
+    comment: COMMENT,
+    piece: PIECE.source,
+    name: NAME.source,
+    words: Object.freeze([...RESERVED])
+});
 const ARITHMETIC = new Map([['+', 'ADC'], ['-', 'SBC'], ['&', 'AND'], ['|', 'ORA'], ['^', 'EOR']]);
 // CMP leaves the carry set when A is not below what it was compared with,
 // and Z set when the two are equal. Four of the six comparisons are one
@@ -159,6 +189,10 @@ function compile(source) {
     function element(name, written) {
         const { where, count } = places.get(name);
         if (count === null) fail(name + ' is a single byte and takes no index');
+        // Brackets with nothing between them. Only the left of an `=` lets
+        // them come this far, and what is wrong is what is wrong with a row
+        // named with no brackets at all.
+        if (!written) fail(name + ' is a row of bytes: say which one, as ' + name + '[0]');
         const index = number(written);
         if (index === null) return { mode: where + count <= 0x100 ? 'zpX' : 'absX', where, index: written };
         if (index >= count) fail('Index out of range: ' + name + '[' + written + '], and ' + name + ' has ' + count + (count === 1 ? ' byte' : ' bytes'));
@@ -172,13 +206,24 @@ function compile(source) {
     function mayTurnPortA(where, count) {
         if (where <= 0xfdff && where + count - 1 >= 0xfd00) inputReady = false;
     }
-    function variable(name) {
-        // Three different mistakes, and the reader can only mend the one named.
+    // What a name that the program makes up has to be, whatever it is to
+    // name: a variable, a constant, a table or a location. The message gives
+    // the rule, since `Count` and `my.count` look like names to whoever
+    // wrote them. The language's own names have a dot in them and are not of
+    // this form, so a declaration that asks this first cannot call one of
+    // them "declared twice" when the program has declared it once.
+    function madeUp(name) {
         if (RESERVED.has(name)) fail(name + ' is a word of the language and cannot be a name');
+        if (!NAME.test(name)) {
+            fail(name + ' cannot be a name: a name starts with a lowercase letter and may contain lowercase letters, digits and underscores');
+        }
+    }
+    function variable(name) {
+        // Different mistakes, and the reader can only mend the one named.
         if (tables.has(name)) fail(name + ' is a table, not a variable');
         if (constants.has(name)) fail(name + ' is a constant, not a variable');
         if (places.has(name)) fail(name + ' is a memory name, not a variable');
-        if (!NAME.test(name)) fail('Invalid byte variable: ' + name);
+        madeUp(name);
         return 'var_' + name;
     }
     function operand(text) {
@@ -310,10 +355,10 @@ function compile(source) {
         if (L.term(1) === undefined || !written || /\s/.test(written)) fail('Expected byte name at address, or byte name[count] at address');
         const name = L.term(1);
         const counted = row ? L.slice(3, close) : undefined;
+        madeUp(name);
         if (places.has(name)) fail('Memory name declared twice: ' + name);
         if (tables.has(name)) fail(name + ' is already a table');
         if (constants.has(name)) fail(name + ' is already a constant');
-        variable(name);
         const where = address(written);
         // A row is as long as a byte can index: 256 at most, which is one
         // more than a byte can say, so the count is read as an address is.
@@ -342,21 +387,21 @@ function compile(source) {
         }
         const name = L.term(1);
         const written = L.term(3);
+        madeUp(name);
         if (constants.has(name)) fail('Constant declared twice: ' + name);
         if (tables.has(name)) fail(name + ' is already a table');
         if (places.has(name)) fail(name + ' is already a memory name');
-        variable(name);
         const value = number(written);
         if (value === null) fail('A constant is a byte literal or another constant, not ' + written);
         constants.set(name, value);
     }
-    // The name of a new table: not one that a table or a constant has, and
-    // otherwise by the rules for any name.
+    // The name of a new table: a name by the rules for any name, and not one
+    // that a table, a constant or a location has.
     function tableName(name) {
+        madeUp(name);
         if (tables.has(name)) fail('Table declared twice: ' + name);
         if (constants.has(name)) fail(name + ' is already a constant');
         if (places.has(name)) fail(name + ' is already a memory name');
-        variable(name);
     }
     // A table written out: its bytes, with commas between them. Each is a
     // literal or a constant, as anywhere a byte is written.
@@ -425,6 +470,14 @@ function compile(source) {
         if (number(first) !== 0) fail("A table's index starts at 0, not at " + first);
         tableName(name);
         if (!NAME.test(index) || RESERVED.has(index)) fail('Invalid table index name: ' + index);
+        // The index is a name of the formula's own. Were it a constant's,
+        // a table's or a memory name's, the formula would read the index
+        // where the reader sees the other, and say nothing: with `const k = 2`,
+        // [k in 0..3] = k made 0, 1, 2, 3 and not four 2s. The table being
+        // declared is a table already for this purpose.
+        if (constants.has(index)) fail(index + ' is already a constant');
+        if (tables.has(index) || index === name) fail(index + ' is already a table');
+        if (places.has(index)) fail(index + ' is already a memory name');
         const last = number(limit);
         if (last === null) fail('Expected a byte literal or a constant for the last table index, got ' + limit);
         function term(token, i) {
@@ -839,15 +892,9 @@ function compile(source) {
     }
 
     emit('CLD'); // RUN restores the saved status, including the previous program's D flag.
-    // A line ends at LF, at CR LF or at a CR alone, as old Macs wrote it. Split
-    // at LF only, a CR-only file is one line, and a `#` in it comments out
-    // every statement after it without a word. It ends as well at either of
-    // Unicode's two separators, U+2028 and U+2029, which an editor shows as
-    // the end of a line and which are otherwise spaces: two statements with
-    // one between them would be read as one line.
-    for (const raw of source.split(/\r\n|[\r\n\u2028\u2029]/)) {
+    for (const raw of source.split(LINE_END)) {
         line++;
-        const text = raw.split('#', 1)[0].trim();
+        const text = raw.split(COMMENT, 1)[0].trim();
         if (text) statement(text);
     }
     if (blocks.length) { line = blocks.at(-1).line; fail('Missing end: this ' + blocks.at(-1).kind + ' is never closed'); }
@@ -903,4 +950,9 @@ function compile(source) {
     return result;
 }
 
-module.exports = { compile };
+return { compile, lexicon: LEXICON };
+})();
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AmicoCompiler;
+}

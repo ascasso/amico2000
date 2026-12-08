@@ -39,7 +39,7 @@ creating runnable program assets.
 | `Caccia al numero` | 107 | relocatable, first instruction | Uses the user port and an external speaker; useful for 8255 Port C behavior. |
 | `Atterraggio lunare` | 108 | `0200` | Lunar landing game with altitude, velocity, fuel, and keypad thrust. |
 | `Filetto` | 109 | `0100` and `0200` sections | Tic-tac-toe style game against the computer. |
-| `Battaglia navale` | 110 | `0200` | Battleship-style game; OCR title is noisy and needs visual confirmation. |
+| `Battaglia navale` | 110 | `0200` | Battleship-style game on an 8 x 8 sea. Title confirmed on the scan. |
 | `Slot machine` | 111 | `0200` | Slot machine game with token counter and segment combinations. |
 
 ## High-Value Technical Extraction Targets
@@ -65,3 +65,6 @@ rendered page images.
 | `trasformazione-complemento-due-0200.hex` | 62 | candidate |
 | `master-mind-0200.hex` | 62 | candidate |
 | `21-fiammiferi-0200.hex` | 103 | candidate |
+| `atterraggio-lunare-0200.hex` | 108 | verified |
+| `filetto-0100.hex` | 109 | verified; crashes as printed |
+| `battaglia-navale-0200.hex` | 110 | verified |

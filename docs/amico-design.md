@@ -33,9 +33,10 @@ All on 2026-11-23, in conversation.
 - **The direction:** "the language should be fairly simple and be optimized
   for this board, not a generic portable language."
 - **The North Star's test does not judge it.** That test is about the
-  emulator, and Amico runs on another computer. It stays off the page
-  unless the owner asks. It is new, and both READMEs say so, so that nobody
-  takes it for ASEL's.
+  emulator, and Amico is a tool beside it. It stays off the emulator's
+  page. On 2026-12-07 the owner asked for a page of its own; see A Page of
+  Its Own. It is new, and wherever it is described it says so, so that
+  nobody takes it for ASEL's.
 - **No Italian words in the language:** "Italians prefer English for
   programming (Nuova Elettronica around the time of the Amico 2000 tried
   BASIC in Italian and it was hated)".
@@ -94,6 +95,99 @@ What the supplement has on the matter, each read on the scan:
   `0400 =00 60`: the same four bytes straight after a `DEX`, in what reads
   as the middle of a loop. Whether that routine works as printed was not
   tried.
+
+## A Page of Its Own
+
+Decided on 2026-12-07 and built on `develop` the same day: the page is
+`amico.html`, and nothing of it is on the live site until a pull request.
+`NextSession.md` says where the work stands, the log of 2026-12-07 what
+was done, and `AGENTS.md`, The Amico Page, how it is made.
+
+**Why.** Until that day Amico ran only under Node, on the command line.
+A reader of the site had written to the owner, who thought of the people
+in Italy who have a working AMICO 2000 today: Amico "could be really
+beneficial" to them. So the site should have a page where Amico is written
+in a simple editor with autocomplete, "not a full-blown IDE", compiled in
+the browser, and loaded into the emulator with little effort. "The current
+pages should not really change, but it would be cool to add a link to
+another page".
+
+**Settled by the owner**, in conversation that day:
+
+- **The editor is our own**, on the browser's own text box. The owner first
+  chose CodeMirror, "not reinvent the wheel", and dropped it the same day
+  on hearing what it costs here. Version 6 is published as modules: "it is
+  not currently practical to run the library without some kind of bundler
+  or module loader" (`https://codemirror.net/docs/guide/`), and its page on
+  bundling gives about 250 kB for a minimal editor and 400 kB for the usual
+  one, with comments and spaces taken out
+  (`https://codemirror.net/examples/bundle/`; both read on 2026-12-07). So
+  one such file would have been built with npm and checked in, the first
+  code on the site that is not ours, to replace about 400 lines. What the
+  editor knows of Amico is ours either way. The page reaches its editor
+  through a handful of functions, so another can take its place if ours
+  proves poor on a telephone.
+- **The hand-off puts bytes in memory and starts nothing.** The program
+  goes to `$0200` in the emulator and the visitor keys `AD 0200 RUN`, which
+  is what the North Star's test allows.
+- **The compiler's messages are in Italian too**, every one, as whatever
+  the site says while it is used is.
+- **The page offers the program as sound**, a `.wav` of what the board's
+  SAVE routine writes, for playing into a real board's cassette input, and
+  says plainly that no real board has heard it.
+
+**Settled by the agent** and put to the owner with the plan, which the
+owner approved without striking any of them:
+
+- The page is `amico.html`, one address for both languages, as the home
+  page is.
+- The home page gains one link, beside its links to the guide, and each
+  guide a paragraph. Nothing else on them changes for a visitor.
+- The hand-off travels in the address, as `index.html#program=0200.`
+  followed by the bytes in base64url. It needs no storage, works from
+  `file://`, and can be sent to someone. `docs/program-shelf.md` had "a
+  link that opens the page with a chosen program" as something for later.
+- The page shows a program as the manual's Tavola A does (page 16): each
+  line of Amico beside its instructions and its bytes.
+- For a real board the bytes are also printed as the manual prints a dump,
+  sixteen to a row, to be keyed in.
+- A second sound, a minute of leader to set the volume by, as side 1 of
+  the kit's cassette was: "serve proprio a tarare il volume di uscita del
+  registratore" (page 46). The manual warns that a recorder with no
+  amplifier "è possibile che non vada bene data la sua bassa tensione di
+  uscita" (page 45), so a telephone may be too quiet.
+- Whoever tries the sound on a board is asked to say so through the
+  repository's issues on GitHub, the one public way to write that exists.
+  How visitors write back is still the owner's to decide
+  (`docs/open-work.md`, item 4).
+- It comes before tighter code, which stays the next step of the language.
+
+**What it has to keep:** the statement that Amico is new; an emulator's
+page with no compiler on it and nothing that starts a program; nothing
+fetched from another host; and a page that opens from `file://`.
+
+**The steps,** one to a commit, in this order:
+
+1. these decisions, in the documents;
+2. the compiler's two files loaded by a page's `<script>` as well as by
+   Node, with no program changed by a byte;
+3. the listing as rows, beside the text, for the page's table;
+4. what the compiler takes a line and a piece to be, for an editor to use;
+5. Italian for every message of the compiler, with a test that none is
+   missing;
+6. the seven examples as a script, since a page opened from `file://` can
+   fetch nothing;
+7. the leader to set the volume by;
+8. what the page shows of a compiled program: sizes, problems, dump,
+   Tavola, link, tape and sound, as plain functions;
+9. what the editor knows of Amico: colours, completion, indentation, keys,
+   as plain functions;
+10. the emulator takes a program from its address;
+11. `amico.html` over a plain text box, the whole page working;
+12. colours, line numbers and marks on the text box;
+13. completion and indentation in it;
+14. the links from the home page and the guides;
+15. the documents.
 
 ## Built, and the Small Print the Owner Has Not Seen
 
@@ -248,6 +342,22 @@ bytes, with what a hand wrote where there is something to compare:
 They read well. Where there is a like to compare with, they are from a
 tenth to two thirds longer than the hand's, which is what tighter code is
 for.
+
+Two of the supplement's games, written again on 2026-12-08, are longer by
+more. The lunar lander is 447 bytes against the original's 218. Most of the
+difference is its sums of decimal numbers three bytes long: the original
+adds them with the carry going on from byte to byte, which a statement of
+Amico cannot, so each carry is a comparison and a sum of its own. A way to
+add with the carry would bring it near the original. Not put to the owner.
+Battaglia navale is 500 against 334. Its generator of numbers is 118
+bytes against 24, for the same reason: three sums in decimal, each with
+its carry worked out. The game, its start and its displays and keys are
+272 against 185. Laying the ship, with the check of a square's row and
+column that the original's sea makes for it, is 102 bytes, where the
+original's sea and placement are 125. Counted by source line, so near.
+Filetto is the other way: 507 bytes against the original's 614, because
+it leaves out what did not fit, its forks above all, and keeps the game
+as seen; its top says what it leaves out.
 
 ## How a Step Is Done
 

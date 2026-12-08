@@ -23,9 +23,15 @@ See [How to use the AMICO 2000](guide.html) for a walkthrough of the controls,
 program entry, supported file formats, and cassette LOAD/SAVE.
 
 You can also write a program in [Amico](compiler/README.md), a small language
-made for this board. Its Node.js compiler produces a 6502 assembly listing, raw
-machine code, or a cassette image you can load at the keypad. Amico is new: it
-was written for this project in 2026 and is not ASEL's software.
+made for this board, on [its own page](amico.html): the page compiles it in the
+browser, shows each line beside the instructions it became, and puts it in the
+emulator's memory, or gives the bytes to key in on a real board and a sound for
+its cassette interface. The same compiler runs under Node.js on the command
+line. Amico is new: it was written for this project in 2026 and is not ASEL's
+software. Among its examples are three games of the 1980 Sperimentare
+supplement written again in it: the lunar lander, Filetto (tic-tac-toe) and
+Battaglia navale. Each says at its top what it does differently from the
+original.
 
 **In italiano.** Il sito è anche in italiano: un browser impostato sull'italiano
 apre la pagina in italiano, e in alto a destra c'è il collegamento per cambiare
@@ -42,12 +48,15 @@ amico2000/
 ├── index.html          # Main page: the board, drawn from photographs of real ones, and the bench controls
 ├── guide.html          # User guide and file-format reference
 ├── guida.html          # The same guide in Italian
+├── amico.html          # The page where Amico is written and compiled
 ├── cpu6502.js          # Complete 6502 CPU emulator
 ├── amico2000.js        # Amico 2000 machine emulation
 ├── display.js           # SVG 7-segment display renderer
 ├── tape-audio.js        # The cassette as sound: WAV codec and emulated recorder
 ├── lang.js              # The page's two languages, English and Italian
 ├── main.js              # Application initialization
+├── compiler/            # Amico and its compiler, amicoc
+├── editor/              # The scripts of the Amico page
 ├── tests/               # Dependency-free regression tests
 │   └── fixtures/        # Pinned third-party test suites
 ├── docs/                # Engineering logs and reference notes

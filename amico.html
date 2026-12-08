@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Same policy as index.html; keep the two in step. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title data-it-text="Amico, un piccolo linguaggio per l’AMICO 2000">Amico, a small language for the AMICO 2000</title>
+    <meta name="description" content="Write a program in Amico, a small language made in 2026 for the AMICO 2000, compile it in the browser, and put it in the emulator or on a real board: by hand, or as sound for its cassette interface." data-it-content="Scriviamo un programma in Amico, un piccolo linguaggio fatto nel 2026 per l’AMICO 2000, compiliamolo nel browser e mettiamolo nell’emulatore o in una scheda vera: a mano, o come suono per la sua interfaccia per il registratore.">
+    <link rel="canonical" href="https://ascasso.github.io/amico2000/amico.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="AMICO 2000 Emulator">
+    <meta property="og:title" content="Amico, a small language for the AMICO 2000">
+    <meta property="og:description" content="Write a program in Amico, a small language made in 2026 for the AMICO 2000, compile it in the browser, and put it in the emulator or on a real board.">
+    <meta property="og:url" content="https://ascasso.github.io/amico2000/amico.html">
+    <meta name="twitter:card" content="summary">
+    <!-- lang.js decides the page's language and sets <html lang> before the
+         body is read, so that only one language is ever drawn: see "Two
+         languages" in the styles below, and AGENTS.md. -->
+    <script src="lang.js"></script>
+    <style>
+        /* The guides' paper, ink and green on the bench. Wider than a
+           guide, for a program beside its listing. */
+        :root { --paper: #efe7d8; --ink: #2e2822; --green: #22522c; --rule: #c4b8a4; --well: #e2d8c4; }
+        * { box-sizing: border-box; }
+        html { background: #6d5540; }
+        body {
+            margin: 0; padding: 2rem 1rem; color: var(--ink);
+            background: radial-gradient(120% 80% at 50% 0%, #c8a882, #b09070 45%, #6d5540);
+            font-family: system-ui, sans-serif; line-height: 1.6; min-height: 100vh;
+        }
+        main { max-width: 80rem; margin: auto; padding: clamp(1.25rem, 3vw, 2.5rem);
+            background: var(--paper); box-shadow: 0 6px 18px rgba(40, 26, 12, 0.28); }
+
+        /* Two languages. Each piece of text is written twice, marked
+           data-lang="en" and data-lang="it", and this hides whichever is
+           not the language of <html lang>, which lang.js sets from <head>. */
+        html[lang="it"] [data-lang="en"],
+        html:not([lang="it"]) [data-lang="it"] { display: none !important; }
+
+        h1, h2, code, kbd, pre, textarea, .back, .lang-switch, .tavola td, .tavola th.amico {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.2; margin: 1rem 0 0.5rem; }
+        h2 { font-size: 1.2rem; line-height: 1.35; margin: 0 0 0.75rem; }
+        a { color: var(--green); text-underline-offset: 0.18em; }
+        a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid #8a6a2f; outline-offset: 2px;
+        }
+        header { position: relative; }
+        .lang-switch {
+            position: absolute; top: 0; right: 0; padding: 0.2rem 0.4rem; border: 0; background: none;
+            font-size: 0.85rem; letter-spacing: 0.08em; color: var(--green); text-decoration: underline;
+            text-underline-offset: 0.22em; cursor: pointer;
+        }
+        .intro { font-size: 1.05rem; max-width: 52rem; }
+        .callout { border-left: 3px solid var(--green); padding: 0.6rem 1rem; background: var(--well); max-width: 52rem; }
+        .untried { border-left-color: #8a3a1a; }
+        section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+        section > p, section > ol { max-width: 52rem; }
+        li + li { margin-top: 0.4rem; }
+        kbd { padding: 0.05em 0.3em; border: 1px solid #b9ae99; border-radius: 2px; background: var(--well); font-size: 0.92em; }
+        code { font-size: 0.92em; }
+        button, select {
+            font: inherit; font-size: 0.95rem; color: var(--ink); background: var(--well);
+            border: 1px solid #9c8f78; border-radius: 3px; padding: 0.35rem 0.7rem; cursor: pointer;
+        }
+        button:disabled { cursor: not-allowed; opacity: 0.5; }
+        .visually-hidden {
+            position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+            clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+        }
+
+        /* The program and its listing: side by side where there is room,
+           one under the other on a narrow screen. */
+        .workspace { display: grid; gap: 1.5rem 2rem; grid-template-columns: minmax(0, 1fr); }
+        @media (min-width: 70rem) { .workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+        .workspace > section { margin-top: 0; padding-top: 0; border-top: 0; min-width: 0; }
+        .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+        /* The plain text box. editor/box.js, when it can, puts its own round
+           it and styles that under its own class, in the block between
+           box:begin and box:end below. */
+        #source {
+            display: block; width: 100%; min-height: 22rem; padding: 0.6rem 0.75rem; resize: vertical;
+            font-size: 15px; line-height: 1.5; tab-size: 4; white-space: pre; overflow-wrap: normal;
+            color: var(--ink); background: #f7f2e8; border: 1px solid #9c8f78; border-radius: 3px;
+        }
+        /* Below 16px, Safari on a phone zooms the page when the box is focused. */
+        @media (pointer: coarse) { #source { font-size: 16px; } }
+        .kept { font-size: 0.85rem; margin: 0.4rem 0 0; color: #5a4e40; }
+        #status { margin: 0.75rem 0 0.25rem; font-weight: 600; }
+        #problems { list-style: none; margin: 0; padding: 0; }
+        #problems li { margin-top: 0.3rem; padding-left: 0.6rem; border-left: 3px solid #8a3a1a; }
+        #problems li.warning { border-left-color: #8a6a2f; border-left-style: dashed; }
+        /* A message can hold a whole line of the program, a word of any
+           length among it: it wraps anywhere rather than widen the page. */
+        #problems li { overflow-wrap: anywhere; }
+        #problems button {
+            display: block; width: 100%; padding: 0.2rem 0; border: 0; background: none; text-align: left;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem;
+            text-decoration: underline; text-decoration-color: #b9ae99; text-underline-offset: 0.2em;
+        }
+
+        /* The manual's Tavola A, made from the program. */
+        .tavola-wrap { overflow-x: auto; max-height: 40rem; overflow-y: auto; border: 1px solid var(--rule); }
+        .tavola { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .tavola thead th {
+            position: sticky; top: 0; background: var(--well); text-align: left; font-size: 0.78rem;
+            padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule);
+        }
+        .tavola td, .tavola th.amico { padding: 0.15rem 0.5rem; vertical-align: top; white-space: pre; }
+        .tavola tbody { border-top: 1px solid var(--rule); }
+        /* The line of Amico may wrap, so that a long one does not push the
+           instructions out of sight; they keep to one line each. */
+        .tavola th.amico { font-weight: normal; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 9rem; }
+        /* A table's eight bytes to a row wrap after their commas, too. */
+        .tavola td.symbolic { white-space: pre-wrap; min-width: 9rem; }
+        .tavola td.machine { min-width: 6.5rem; }
+        .tavola th.own { font-style: italic; color: #5a4e40; font-family: system-ui, sans-serif; white-space: normal; }
+        .tavola .address { color: #5a4e40; }
+        .tavola tbody.current { background: #f7eccc; }
+        .when-refused { display: none; font-style: italic; }
+        body.refused .when-refused { display: block; }
+        body.refused .tavola-wrap { display: none; }
+
+        pre.dump { padding: 1rem; background: var(--well); overflow-x: auto; font-size: 0.95rem; line-height: 1.7; }
+        body.refused pre.dump { display: none; }
+        .to-emulator { font-size: 1.05rem; font-weight: 600; }
+        a[aria-disabled="true"] { color: #8c8275; text-decoration: none; cursor: not-allowed; }
+        .files { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+
+        .reference { width: 100%; border-collapse: collapse; max-width: 64rem; }
+        .reference th, .reference td { padding: 0.45rem 0.5rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+        .reference td:first-child { white-space: nowrap; }
+        footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: 0.9rem; }
+        @media (max-width: 480px) {
+            body { padding: 0.5rem; }
+            .reference td:first-child { white-space: normal; }
+        }
+
+        /* box:begin */
+        /*
+         * The text box where Amico is written, made by editor/box.js around
+         * the page's <textarea>. Every rule here is under .amico-box, the
+         * element the script makes, and styles nothing else on the page.
+         *
+         * The text is drawn twice, by the textarea, whose own characters are
+         * transparent, and by the layer over it, in colour. The textarea is
+         * given the layer's font, spacing and padding by the script, so the
+         * look of the text is set on .amico-box-layer alone. Nothing in the
+         * layer may be bold or italic, or take room of its own: a glyph wider
+         * than the textarea's would part the colours from the caret.
+         *
+         * The colours are for the page's paper, #efe7d8. Each colour of text
+         * has a contrast of 4.5 to 1 or more on the paper, on the lit band
+         * and on a selection, and each mark's shape 3 to 1 or more:
+         * tests/editor-box.test.js reads them from this block and checks.
+         */
+        .amico-box {
+            position: relative;
+            display: grid;
+            grid-template-columns: auto auto minmax(0, 1fr);
+            box-sizing: border-box;
+            max-width: 100%;
+            border: 1px solid #8f8272;
+            background-color: #efe7d8;
+            color: #2e2822;
+            text-align: left;
+        }
+        .amico-box:focus-within {
+            outline: 2px solid #22522c;
+            outline-offset: 1px;
+        }
+        /* The line numbers. Their top padding is set by the script, to the layer's. */
+        .amico-box .amico-box-numbers {
+            grid-column: 2;
+            grid-row: 1;
+            box-sizing: content-box;
+            min-width: 2ch;
+            margin: 0;
+            padding: 8px 8px 8px 0;
+            border-right: 1px solid #d6cab3;
+            font: 15px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-variant-ligatures: none;
+            white-space: pre;
+            text-align: right;
+            color: #6a5e4f;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .amico-box .amico-box-numbers .amico-box-here {
+            color: #2e2822;
+        }
+        /* The text, and the textarea over it, scroll sideways together. */
+        .amico-box .amico-box-scroller {
+            grid-column: 3;
+            grid-row: 1;
+            display: flex;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+        .amico-box .amico-box-stack {
+            position: relative;
+            display: grid;
+            flex: 1 0 auto;
+        }
+        .amico-box .amico-box-band {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 0;
+            background-color: #e5dac4;
+            pointer-events: none;
+        }
+        .amico-box .amico-box-stack:focus-within .amico-box-band {
+            display: block;
+        }
+        .amico-box .amico-box-layer {
+            grid-area: 1 / 1;
+            position: relative;
+            z-index: 2;
+            box-sizing: border-box;
+            min-width: 0;
+            margin: 0;
+            padding: 8px 10px;
+            border: 0;
+            background: transparent;
+            overflow: visible;
+            white-space: pre;
+            font: 15px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-variant-ligatures: none;
+            font-kerning: none;
+            letter-spacing: normal;
+            word-spacing: normal;
+            tab-size: 4;
+            text-transform: none;
+            text-indent: 0;
+            text-align: left;
+            /* A comment's colour: where the browser colours by highlights,
+               comments are the text left as it is (editor/box.js says why).
+               The caret is ink, and the script gives the textarea this
+               caret-color. */
+            color: #5f5546;
+            caret-color: #2e2822;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .amico-box .amico-box-layer span {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            font: inherit;
+            letter-spacing: inherit;
+            word-spacing: inherit;
+            vertical-align: baseline;
+        }
+        .amico-box .amico-box-comment { color: #5f5546; }
+        .amico-box .amico-box-text { color: #0b5a5a; }
+        .amico-box .amico-box-word { color: #22522c; }
+        .amico-box .amico-box-builtin { color: #1f4b8a; }
+        .amico-box .amico-box-number { color: #8c3a12; }
+        .amico-box .amico-box-name { color: #2e2822; }
+        .amico-box .amico-box-mark { color: #5c4c3a; }
+        /* What the compiler would not take: in red, on a faint red ground, and
+           underlined, so that it does not rest on the colour alone. The ground
+           is what shows under every character: a highlight's underline skips
+           the ink of a glyph, and under an @ there is almost none left. It is
+           seen through, so the caret and a selection under it still show. */
+        .amico-box .amico-box-other {
+            color: #9c171a;
+            background-color: rgba(156, 23, 26, 0.12);
+            text-decoration: underline wavy #9c171a;
+            text-decoration-skip-ink: none;
+            text-underline-offset: 3px;
+        }
+        /* The same colours where the layer is one text node, coloured by
+           highlights, which is how it is drawn wherever the browser has them
+           (editor/box.js says why); a comment is the layer's own colour. A
+           browser without them drops these rules and keeps the ones above. */
+        .amico-box .amico-box-layer::highlight(amico-box-text) { color: #0b5a5a; }
+        .amico-box .amico-box-layer::highlight(amico-box-word) { color: #22522c; }
+        .amico-box .amico-box-layer::highlight(amico-box-builtin) { color: #1f4b8a; }
+        .amico-box .amico-box-layer::highlight(amico-box-number) { color: #8c3a12; }
+        .amico-box .amico-box-layer::highlight(amico-box-name) { color: #2e2822; }
+        .amico-box .amico-box-layer::highlight(amico-box-mark) { color: #5c4c3a; }
+        .amico-box .amico-box-layer::highlight(amico-box-other) {
+            color: #9c171a;
+            background-color: rgba(156, 23, 26, 0.12);
+            text-decoration: underline wavy #9c171a;
+        }
+        .amico-box .amico-box-stack > textarea::selection {
+            background-color: #cfdcc3;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .amico-box .amico-box-stack > textarea::placeholder {
+            color: #6a5e4f;
+            -webkit-text-fill-color: #6a5e4f;
+            opacity: 1;
+        }
+        /* A mark beside a line with a problem: a disc for an error, a triangle
+           for a warning. Hovered or focused, it shows what the problem is. */
+        .amico-box .amico-box-marks {
+            grid-column: 1;
+            grid-row: 1;
+            position: relative;
+            width: 20px;
+        }
+        .amico-box .amico-box-problem {
+            position: absolute;
+            left: 0;
+            width: 20px;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #2e2822;
+            font: inherit;
+            cursor: pointer;
+        }
+        .amico-box .amico-box-problem:focus-visible {
+            outline: 2px solid #22522c;
+            outline-offset: -2px;
+        }
+        .amico-box .amico-box-shape {
+            position: absolute;
+            left: 4px;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            margin-top: -6px;
+        }
+        .amico-box .amico-box-error .amico-box-shape {
+            background-color: #a3191c;
+            border-radius: 50%;
+        }
+        .amico-box .amico-box-warning .amico-box-shape {
+            background-color: #8a5300;
+            clip-path: polygon(50% 0, 100% 100%, 0 100%);
+        }
+        .amico-box .amico-box-tip {
+            display: none;
+            position: absolute;
+            left: 0;
+            top: 100%;
+            z-index: 5;
+            width: max-content;
+            max-width: min(32rem, 80vw);
+            padding: 4px 8px;
+            border: 1px solid #2e2822;
+            background-color: #fbf7ef;
+            color: #2e2822;
+            font-size: 14px;
+            line-height: 1.35;
+            text-align: left;
+            white-space: pre-line;
+        }
+        .amico-box .amico-box-problem:hover .amico-box-tip,
+        .amico-box .amico-box-problem:focus .amico-box-tip {
+            display: block;
+        }
+        .amico-box .amico-box-problem.amico-box-quiet .amico-box-tip {
+            display: none;
+        }
+        /* How to leave the box: read out with it, not seen. */
+        .amico-box .amico-box-note {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+        /* The words that may finish the one being typed, placed by the script
+           under the caret or over it, inside what is seen of the page. It is
+           as tall as its words, or as the room it has, and then scrolls. */
+        .amico-box .amico-box-list {
+            position: fixed;
+            z-index: 10;
+            box-sizing: border-box;
+            min-width: 14rem;
+            max-width: min(30rem, calc(100vw - 8px));
+            margin: 0;
+            padding: 2px 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            list-style: none;
+            border: 1px solid #2e2822;
+            background-color: #fbf7ef;
+            color: #2e2822;
+            box-shadow: 0 2px 6px rgba(46, 40, 34, 0.25);
+            font: 14px/1.35 system-ui, sans-serif;
+            text-align: left;
+        }
+        .amico-box .amico-box-list[hidden] {
+            display: none;
+        }
+        .amico-box .amico-box-option {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1.5em;
+            margin: 0;
+            padding: 3px 10px;
+            cursor: pointer;
+        }
+        .amico-box .amico-box-option:hover {
+            background-color: #e5dac4;
+        }
+        /* The word whole, and what it is beside it, wrapped where it is long. */
+        .amico-box .amico-box-label {
+            flex: none;
+            font: 15px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            white-space: pre;
+        }
+        .amico-box .amico-box-hint {
+            flex: 1 1 auto;
+            min-width: 0;
+            color: #5f5546;
+            font-size: 13px;
+        }
+        .amico-box .amico-box-option.amico-box-active {
+            background-color: #22522c;
+            color: #fbf7ef;
+        }
+        .amico-box .amico-box-option.amico-box-active .amico-box-hint {
+            color: #dfe8d9;
+        }
+        /* Below 16 pixels, iOS enlarges the page when a text box takes the focus. */
+        @media (pointer: coarse) {
+            .amico-box .amico-box-layer,
+            .amico-box .amico-box-numbers {
+                font-size: 16px;
+                line-height: 24px;
+            }
+            /* A word to be taken by a finger. */
+            .amico-box .amico-box-option {
+                padding: 10px 12px;
+            }
+        }
+        /* box:end */
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <a id="back" class="back" href="index.html" target="amico2000-emulator"><span data-lang="en">Back to the emulator</span><span data-lang="it" lang="it">Torna all’emulatore</span></a>
+        <button type="button" class="lang-switch" data-lang="en" data-set-lang="it" lang="it" title="Leggi questa pagina in italiano">Italiano</button>
+        <button type="button" class="lang-switch" data-lang="it" data-set-lang="en" lang="en" title="Read this page in English">English</button>
+        <h1>Amico</h1>
+        <p class="intro" data-lang="en">A small language for the AMICO 2000. A line of Amico becomes a
+            handful of instructions that could be keyed in by hand, and this page shows which:
+            write a program here, and as you write it, it is compiled into the bytes the board runs.</p>
+        <p class="intro" data-lang="it" lang="it">Un piccolo linguaggio per l’AMICO 2000. Una riga di
+            Amico diventa poche istruzioni del 6502, che si potrebbero introdurre a mano, e questa pagina mostra
+            quali: scriviamo qui il nostro programma, e mentre lo scriviamo viene tradotto nei byte
+            che la scheda esegue.</p>
+        <p class="callout" data-lang="en">Amico is new. It was written in 2026, long after the machine,
+            and is not ASEL’s: nothing like it came with the board, which was programmed in machine
+            code, a byte at a time, on its keys.</p>
+        <p class="callout" data-lang="it" lang="it">Amico è nuovo. È stato scritto nel 2026, molto dopo
+            la macchina, e non è della ASEL: con la scheda non veniva fornito niente di simile, e la si
+            programmava in linguaggio macchina, un byte alla volta, dalla tastiera.</p>
+    </header>
+
+    <div class="workspace">
+        <section id="write" aria-labelledby="write-title">
+            <h2 id="write-title"><span data-lang="en">The program</span><span data-lang="it" lang="it">Il programma</span></h2>
+            <div class="tools">
+                <label class="visually-hidden" for="examples"><span data-lang="en">Examples</span><span data-lang="it" lang="it">Esempi</span></label>
+                <select id="examples"><option value="">Load an example</option></select>
+                <button type="button" id="open"><span data-lang="en">Open a file</span><span data-lang="it" lang="it">Apri un file</span></button>
+                <button type="button" id="save"><span data-lang="en">Save as a file</span><span data-lang="it" lang="it">Salva in un file</span></button>
+                <input type="file" id="open-file" accept=".amico,.txt,text/plain" hidden>
+            </div>
+            <textarea id="source" aria-labelledby="write-title" spellcheck="false" autocapitalize="off"
+                autocomplete="off" autocorrect="off" wrap="off"></textarea>
+            <p class="kept" data-lang="en">The program is kept in this browser for your next visit.</p>
+            <p class="kept" data-lang="it" lang="it">Il programma resta in questo browser per la prossima visita.</p>
+            <p id="status" role="status" aria-live="polite"></p>
+            <ul id="problems"></ul>
+        </section>
+
+        <section id="listing" aria-labelledby="listing-title">
+            <h2 id="listing-title"><span data-lang="en">Line by line</span><span data-lang="it" lang="it">Riga per riga</span></h2>
+            <p data-lang="en">As in the manual’s Tavola A: each line of the program beside the
+                instructions it became, in symbolic language and in machine language, at the address
+                of each. The rows of the line the cursor is on are lit.</p>
+            <p data-lang="it" lang="it">Come nella Tavola A del manuale: ogni riga del programma accanto
+                alle istruzioni del 6502 in cui è stata tradotta, in linguaggio simbolico e in
+                linguaggio macchina, con l’indirizzo di ciascuna. Nella tavola sono evidenziate le
+                istruzioni della riga su cui si trova il cursore.</p>
+            <p class="when-refused" data-lang="en">Nothing to show while the program has a mistake.</p>
+            <p class="when-refused" data-lang="it" lang="it">Finché nel programma c’è un errore, qui non
+                c’è niente da mostrare.</p>
+            <div class="tavola-wrap">
+                <table class="tavola" id="tavola">
+                    <thead>
+                        <tr>
+                            <th scope="col"><span data-lang="en">Address</span><span data-lang="it" lang="it">Indirizzo</span></th>
+                            <th scope="col">Amico</th>
+                            <th scope="col"><span data-lang="en">Symbolic language</span><span data-lang="it" lang="it">Linguaggio simbolico</span></th>
+                            <th scope="col"><span data-lang="en">Machine language</span><span data-lang="it" lang="it">Linguaggio macchina</span></th>
+                        </tr>
+                    </thead>
+                    <!-- editor/page.js puts a tbody here for each line of the program. -->
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <section id="emulator" aria-labelledby="emulator-title">
+        <h2 id="emulator-title"><span data-lang="en">Into the emulator</span><span data-lang="it" lang="it">Nell’emulatore</span></h2>
+        <p><a id="to-emulator" class="to-emulator" target="amico2000-emulator"><span data-lang="en">Put the program in the
+            emulator’s memory</span><span data-lang="it" lang="it">Metti il programma nella memoria dell’emulatore</span></a></p>
+        <p data-lang="en">The emulator opens in a window of its own, or takes the program in the one
+            already open, at address 0200. Nothing is started: there, key <kbd>AD</kbd> <kbd>0200</kbd>
+            <kbd>RUN</kbd>, as for a program keyed in by hand. The link can be copied and sent: it
+            carries the whole program.</p>
+        <p data-lang="it" lang="it">L’emulatore si apre in una finestra a parte, o riceve il programma
+            in quella già aperta, a partire dall’indirizzo 0200. Il programma non viene avviato: per
+            farlo partire premiamo <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>, come per un
+            programma introdotto a mano. Il collegamento si può copiare e mandare a qualcuno: contiene
+            tutto il programma.</p>
+        <p class="when-refused" data-lang="en">The program has a mistake, so there is nothing to put in the emulator yet.</p>
+        <p class="when-refused" data-lang="it" lang="it">Nel programma c’è un errore, e non c’è ancora
+            niente da mettere nell’emulatore.</p>
+    </section>
+
+    <section id="by-hand" aria-labelledby="by-hand-title">
+        <h2 id="by-hand-title"><span data-lang="en">Into a real board, by hand</span><span data-lang="it" lang="it">In una scheda vera, a mano</span></h2>
+        <p data-lang="en">The bytes as the manual prints a program, sixteen to a row after their
+            address. On the board, press <kbd>RES</kbd>, then <kbd>AD</kbd> <kbd>0200</kbd>
+            <kbd>DA</kbd>, and key each byte followed by Increment, the key with the up arrow. Then
+            <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</p>
+        <p data-lang="it" lang="it">I byte del programma, riportati come nel manuale: sedici per riga,
+            preceduti dal loro indirizzo. Sulla scheda premiamo <kbd>RES</kbd>, poi <kbd>AD</kbd>
+            <kbd>0200</kbd> <kbd>DA</kbd>, e introduciamo ogni byte seguito dal tasto Incremento, quello
+            con la freccia in su. Infine <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</p>
+        <pre class="dump" id="dump"></pre>
+        <p class="when-refused" data-lang="en">The program has a mistake, so there are no bytes to key in yet.</p>
+        <p class="when-refused" data-lang="it" lang="it">Nel programma c’è un errore, e non ci sono
+            ancora byte da introdurre.</p>
+    </section>
+
+    <section id="by-cassette" aria-labelledby="by-cassette-title">
+        <h2 id="by-cassette-title"><span data-lang="en">Into a real board, as sound</span><span data-lang="it" lang="it">In una scheda vera, come suono</span></h2>
+        <p class="callout untried" data-lang="en"><strong>Untried.</strong> No real board has heard
+            these sounds yet. They are made to be what the board’s own SAVE routine would have
+            recorded, and in the emulator the board’s own LOAD routine reads them; a real recorder,
+            cable and board may still behave otherwise. If you try one, please say how it went in an
+            <a href="https://github.com/ascasso/amico2000/issues">issue on GitHub</a>.</p>
+        <p class="callout untried" data-lang="it" lang="it"><strong>Mai provato.</strong> Nessuna scheda
+            vera ha ancora ascoltato questi suoni. Sono fatti in modo da riprodurre ciò che la scheda
+            avrebbe mandato al registratore con il suo programma di registrazione, e nell’emulatore il suo
+            programma di lettura li legge; ma un registratore, un cavo e una scheda veri possono comportarsi
+            diversamente. Chi ne prova uno ci faccia sapere com’è andata, con una segnalazione
+            (<a href="https://github.com/ascasso/amico2000/issues">issue su GitHub</a>).</p>
+        <div class="files">
+            <button type="button" id="save-wav" class="needs-program"><span data-lang="en">The program as sound (.wav)</span><span data-lang="it" lang="it">Il programma come suono (.wav)</span></button>
+            <button type="button" id="save-leader"><span data-lang="en">A minute of leader, to set the volume (.wav)</span><span data-lang="it" lang="it">Un minuto di coda, per regolare il volume (.wav)</span></button>
+        </div>
+        <ol data-lang="en">
+            <li>Connect the board’s <strong>OUT</strong> and <strong>GND</strong> terminals to the
+                headphone or speaker output of whatever plays the sound: a computer, a phone, or a
+                cassette recorder on which the sound has been recorded. The manual warns that an output
+                with little voltage may not be enough.</li>
+            <li>Set the volume with the leader. Press <kbd>RES</kbd>, then <kbd>DA</kbd> <kbd>01</kbd>
+                <kbd>↑</kbd> <kbd>↑</kbd> <kbd>FF</kbd>, then <kbd>AD</kbd> <kbd>FC54</kbd> <kbd>RUN</kbd>,
+                and play the leader. Within a few seconds LEDs D4 and D7 should light; if they do not,
+                turn the volume up. Then press <kbd>RES</kbd>.</li>
+            <li>Load the program. Press <kbd>RES</kbd>, then <kbd>DA</kbd> <kbd>01</kbd> <kbd>↑</kbd>
+                <kbd>↑</kbd> <kbd>FF</kbd>: the program’s number, 01, in 0000, and FF in 0002, so that it
+                loads at the address it was recorded from. Then <kbd>AD</kbd> <kbd>FC54</kbd>
+                <kbd>RUN</kbd>, and play the program’s sound at once. The displays go dark. D4 and D7
+                light while the leader is read, and after about six seconds D5 and D7, while the
+                program is read.</li>
+            <li>At the end the displays show <code>0000 01</code>. FF in place of 01 means it was read
+                badly: try again, perhaps louder. Then <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</li>
+        </ol>
+        <ol data-lang="it" lang="it">
+            <li>Colleghiamo i capicorda <strong>OUT</strong> e <strong>GND</strong> della scheda
+                all’uscita per cuffia o per altoparlante dell’apparecchio da cui faremo partire il suono:
+                un computer, un telefono, o un registratore a cassette, con il suono registrato sul
+                nastro. Il manuale
+                avverte che un’uscita con una bassa tensione può non andare bene.</li>
+            <li>Regoliamo il volume con la coda. Premiamo <kbd>RES</kbd>, poi <kbd>DA</kbd>
+                <kbd>01</kbd> <kbd>↑</kbd> <kbd>↑</kbd> <kbd>FF</kbd>, poi <kbd>AD</kbd> <kbd>FC54</kbd>
+                <kbd>RUN</kbd>, e facciamo partire la coda. Dopo qualche secondo si devono accendere i
+                LED D4 e D7; se ciò non avviene, aumentiamo il volume. Premiamo poi <kbd>RES</kbd>.</li>
+            <li>Carichiamo il programma. Premiamo <kbd>RES</kbd>, poi <kbd>DA</kbd> <kbd>01</kbd>
+                <kbd>↑</kbd> <kbd>↑</kbd> <kbd>FF</kbd>: il numero del programma, 01, nella locazione
+                0000, e FF nella 0002, perché venga caricato a partire dall’indirizzo registrato. Poi
+                <kbd>AD</kbd> <kbd>FC54</kbd> <kbd>RUN</kbd>, e facciamo partire subito il suono del
+                programma. A questo punto i display si spengono. Dopo qualche secondo si accendono i LED
+                D4 e D7, segno che l’elaboratore sta leggendo la coda; dopo sei secondi circa D5 e D7,
+                segno che sta leggendo il programma.</li>
+            <li>Quando la lettura è finita sul display appare <code>0000 01</code>. Se al posto di 01
+                appare FF la lettura è avvenuta male: ripetiamola, magari con il volume più alto. Infine
+                <kbd>AD</kbd> <kbd>0200</kbd> <kbd>RUN</kbd>.</li>
+        </ol>
+    </section>
+
+    <section id="files" aria-labelledby="files-title">
+        <h2 id="files-title"><span data-lang="en">Files</span><span data-lang="it" lang="it">File</span></h2>
+        <div class="files">
+            <button type="button" id="save-asm" class="needs-program"><span data-lang="en">Listing (.asm)</span><span data-lang="it" lang="it">Listing (.asm)</span></button>
+            <button type="button" id="save-amtape" class="needs-program"><span data-lang="en">Tape image (.amtape)</span><span data-lang="it" lang="it">Immagine del nastro (.amtape)</span></button>
+            <button type="button" id="save-bin" class="needs-program"><span data-lang="en">Binary (.bin)</span><span data-lang="it" lang="it">Binario (.bin)</span></button>
+        </div>
+        <p data-lang="en">The listing is what the compiler writes on the command line with
+            <code>amicoc --asm</code>. The tape image is for the emulator’s <em>Load ROM or tape</em>
+            button, which puts the program on its cassette, to be loaded as on the board. A binary
+            file loaded with that button goes to address 0000, not 0200: for the emulator, use the
+            link above or the tape image.</p>
+        <p data-lang="it" lang="it">Il listing è quello che il compilatore scrive dalla riga di comando
+            con <code>amicoc --asm</code>. L’immagine del nastro è per il pulsante <em>Carica ROM o
+            nastro</em> dell’emulatore, che mette il programma sulla sua cassetta, da caricare come
+            sulla scheda. Un file binario caricato con quel pulsante va all’indirizzo 0000, non 0200:
+            per l’emulatore conviene usare il collegamento qui sopra o l’immagine del nastro.</p>
+    </section>
+
+    <section id="language" aria-labelledby="language-title">
+        <h2 id="language-title"><span data-lang="en">The language on one page</span><span data-lang="it" lang="it">Il linguaggio in una pagina</span></h2>
+        <p data-lang="en">One statement to a line, and everything is a byte: a value is from 0 to 255,
+            written <code>21</code> or <code>$15</code>, and sums wrap round past 255. Names are small
+            letters, digits and underscores. A <code>#</code> begins a comment. The whole reference,
+            in English, is the <a href="https://github.com/ascasso/amico2000/blob/master/compiler/README.md">compiler’s README</a>.</p>
+        <p data-lang="it" lang="it">Un’istruzione per riga, e tutto è un byte: un valore va da 0 a 255,
+            si scrive <code>21</code> oppure <code>$15</code>, e oltre 255 le somme ricominciano da
+            zero. I nomi sono fatti di lettere minuscole, cifre e trattini bassi. Un <code>#</code>
+            comincia un commento. Il riferimento completo, in inglese, è il
+            <a href="https://github.com/ascasso/amico2000/blob/master/compiler/README.md">README del compilatore</a>.</p>
+        <table class="reference">
+            <tbody>
+                <tr><td><code>count = 21</code></td>
+                    <td><span data-lang="en">Give a variable a value.</span><span data-lang="it" lang="it">Dà un valore a una variabile.</span></td></tr>
+                <tr><td><code>left = left - take</code></td>
+                    <td><span data-lang="en">One operation to a line: <code>+</code> <code>-</code> <code>&amp;</code> <code>|</code> <code>^</code>.</span><span data-lang="it" lang="it">Un’operazione per riga: <code>+</code> <code>-</code> <code>&amp;</code> <code>|</code> <code>^</code>.</span></td></tr>
+                <tr><td><code>if key &lt; 16</code> … <code>else</code> … <code>end</code></td>
+                    <td><span data-lang="en">What follows runs only if the condition holds. The comparisons are <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>==</code> <code>!=</code>, joined by <code>and</code> or by <code>or</code>.</span><span data-lang="it" lang="it">Quello che segue viene eseguito solo se la condizione è vera. I confronti sono <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>==</code> <code>!=</code>, uniti da <code>and</code> oppure da <code>or</code>.</span></td></tr>
+                <tr><td><code>loop</code> … <code>end</code></td>
+                    <td><span data-lang="en">Goes round until a <code>break</code>, or for ever.</span><span data-lang="it" lang="it">Gira finché un <code>break</code> non lo ferma, o per sempre.</span></td></tr>
+                <tr><td><code>for i in 0..5</code> … <code>end</code></td>
+                    <td><span data-lang="en">Counts <code>i</code> from 0 to 5. <code>break</code> leaves it, <code>next</code> goes on to the next turn.</span><span data-lang="it" lang="it">Fa contare <code>i</code> da 0 a 5. <code>break</code> ne esce, <code>next</code> passa al giro seguente.</span></td></tr>
+                <tr><td><code>decimal</code> … <code>end</code></td>
+                    <td><span data-lang="en">The sums inside it are in decimal, two digits to a byte.</span><span data-lang="it" lang="it">Le somme al suo interno sono in decimale, due cifre per byte.</span></td></tr>
+                <tr><td><code>stop</code></td>
+                    <td><span data-lang="en">Ends the program and goes back to the monitor, as reaching its end does.</span><span data-lang="it" lang="it">Termina il programma e torna al monitor, come quando il programma arriva alla fine.</span></td></tr>
+                <tr><td><code>const limit = 9</code></td>
+                    <td><span data-lang="en">A name for a number.</span><span data-lang="it" lang="it">Un nome per un numero.</span></td></tr>
+                <tr><td><code>const squares = table byte [n in 0..15] = n * n</code></td>
+                    <td><span data-lang="en">A table the compiler works out; <code>squares[key]</code> reads it.</span><span data-lang="it" lang="it">Una tabella calcolata dal compilatore; <code>squares[key]</code> la legge.</span></td></tr>
+                <tr><td><code>const word = table segments "CIAO"</code></td>
+                    <td><span data-lang="en">A text for the six displays, a byte of segments to a letter.</span><span data-lang="it" lang="it">Un testo per i sei display, un byte di segmenti per lettera.</span></td></tr>
+                <tr><td><code>byte sum at $04</code></td>
+                    <td><span data-lang="en">A name for a memory location.</span><span data-lang="it" lang="it">Un nome per una locazione di memoria.</span></td></tr>
+                <tr><td><code>call $ff7e</code></td>
+                    <td><span data-lang="en">Calls the routine that starts at the address given.</span><span data-lang="it" lang="it">Chiama la routine che inizia all’indirizzo dato.</span></td></tr>
+                <tr><td><code>display.high</code> <code>display.low</code> <code>display.data</code></td>
+                    <td><span data-lang="en">The three pairs of digits, from the left, shown in hex.</span><span data-lang="it" lang="it">Le tre coppie di display, da sinistra, in esadecimale.</span></td></tr>
+                <tr><td><code>display.scan()</code> <code>display.hold()</code></td>
+                    <td><span data-lang="en">Light the displays once; keep them lit for ever.</span><span data-lang="it" lang="it">Accende i display una volta; li tiene accesi per sempre.</span></td></tr>
+                <tr><td><code>display.segment[0]</code> <code>display.show()</code></td>
+                    <td><span data-lang="en">The six digits segment by segment, from the left, and lighting them once.</span><span data-lang="it" lang="it">I sei display segmento per segmento, da sinistra, e la routine che li accende una volta.</span></td></tr>
+                <tr><td><code>keypad.press()</code> <code>keypad.read()</code></td>
+                    <td><span data-lang="en">Wait for a key and give its code; the code of the key down now.</span><span data-lang="it" lang="it">Aspetta un tasto e ne dà il codice; il codice del tasto premuto in questo momento.</span></td></tr>
+                <tr><td><code>keypad.ad</code> … <code>keypad.none</code></td>
+                    <td><span data-lang="en">The codes of AD, DA, Increment, RUN and REG, and of no key.</span><span data-lang="it" lang="it">I codici di AD, DA, Incremento, RUN e REG, e di nessun tasto.</span></td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <footer>
+        <p data-lang="en">Amico was written in 2026 for this site. The compiler runs in your browser:
+            nothing you write leaves it.</p>
+        <p data-lang="it" lang="it">Amico è stato scritto nel 2026 per questo sito. Il compilatore
+            funziona nel browser: niente di quello che scriviamo esce da qui.</p>
+    </footer>
+</main>
+<script src="cpu6502.js"></script>
+<script src="amico2000.js"></script>
+<script src="tape-audio.js"></script>
+<script src="compiler/emit.js"></script>
+<script src="compiler/compile.js"></script>
+<script src="editor/examples.js"></script>
+<script src="editor/messages-it.js"></script>
+<script src="editor/program.js"></script>
+<script src="editor/language.js"></script>
+<script src="editor/box.js"></script>
+<script src="editor/page.js"></script>
+</body>
+</html>

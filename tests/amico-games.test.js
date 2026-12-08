@@ -1,0 +1,664 @@
+'use strict';
+
+// The supplement's games written again in Amico, in compiler/examples/,
+// played against the originals as transcribed in
+// docs/manual-extraction/listings/: the same keys to both, on the emulated
+// board with the real monitor, and what they show compared. Where an Amico
+// version is meant to differ, its header says so and a test here shows it.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { bootedMachine } = require('./helpers/machine');
+const { compile } = require('../compiler/compile');
+const { boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
+
+const EXAMPLES = path.join(__dirname, '..', 'compiler', 'examples');
+
+/** A board with an example compiled and loaded at $0200. */
+function amicoBoard(file) {
+    const { origin, binary } = compile(fs.readFileSync(path.join(EXAMPLES, file), 'utf8'));
+    const m = bootedMachine();
+    m.loadProgram(binary, origin);
+    return m;
+}
+
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// ---- Lunar lander ------------------------------------------------------
+
+const SCAN = 0xff0c;
+
+/**
+ * A flight, started at $0200 with no key down. At each call of the monitor's
+ * scan the flight's fourteen bytes and the three display fields are noted;
+ * a key chosen there is held until the next scan, so that both programs read
+ * it on the same scan. `choose(scan, bytes)` names the key, or nothing;
+ * `fuel`, three bytes, is put in at the first scan.
+ */
+function fly(m, scans, choose, fuel) {
+    const seen = [];
+    let held = null;
+    m.cpu.PC = 0x0200;
+    while (seen.length < scans) {
+        if (m.cpu.PC === SCAN) {
+            if (fuel && !seen.length) m.cpu.memory.set(fuel, 0xde);
+            const bytes = [...m.cpu.memory.slice(0xd5, 0xe3)];
+            seen.push(hex(bytes) + ' ' + hex([m.cpu.memory[0xfb], m.cpu.memory[0xfa], m.cpu.memory[0xf9]]));
+            if (held) m.keyUp(held);
+            held = choose ? choose(seen.length, bytes) : null;
+            if (held) m.keyDown(held);
+        }
+        m.cpu.step();
+    }
+    return seen;
+}
+
+function sameFlight(scans, choose, fuel) {
+    const original = fly(boardWith('atterraggio-lunare-0200.hex'), scans, choose && choose(), fuel);
+    const amico = fly(amicoBoard('lander.amico'), scans, choose && choose(), fuel);
+    const first = original.findIndex((state, n) => state !== amico[n]);
+    assert.equal(first, -1, first < 0 ? '' : `scan ${first + 1}: ${original[first]} against ${amico[first]}`);
+    return original;
+}
+
+/**
+ * The manual's advice, and below 120 feet a pilot who holds the descent
+ * between `low` and `high`, with 9, 5 and 1.
+ */
+const manualPilot = (low, high) => () => {
+    let step = 'start';
+    return (scan, bytes) => {
+        const bcd = (b) => (b >> 4) * 10 + (b & 15);
+        const altitude = bcd(bytes[0]) * 100 + bcd(bytes[1]);
+        const velocity = bcd(bytes[3]) * 100 + bcd(bytes[4]) + bcd(bytes[5]) / 100;
+        const descent = velocity >= 5000 ? 10000 - velocity : -velocity;
+        const power = bcd(bytes[8]);
+        if (step === 'start') { step = 'fall'; return '1'; }
+        if (step === 'fall' && descent >= 90) { step = 'steady'; return '5'; }
+        if (step === 'steady' && altitude <= 1500) { step = 'brake'; return '9'; }
+        if (step === 'brake' && descent <= 15) { step = 'down'; return '5'; }
+        if (step === 'down' && altitude < 120) step = 'land';
+        if (step === 'land') {
+            const want = descent > high ? 9 : descent < low ? 1 : 5;
+            if (want !== power) return String(want);
+        }
+        return null;
+    };
+};
+
+test('the lunar lander flies as the original, step for step, by the manual\'s advice, to either side of a safe landing', () => {
+    // Down at 4.91: safe, and the display shows 05.
+    let flight = sameFlight(21300, manualPilot(4.75, 4.95));
+    assert.match(flight[flight.length - 1], /^0000009995\S{18} 5afe05$/);
+    // Down at 5.23: too fast, though the display shows only that it is 06.
+    flight = sameFlight(20700, manualPilot(5.05, 5.25));
+    assert.match(flight[flight.length - 1], /^0000009994\S{18} dead06$/);
+});
+
+test('the lunar lander falls as the original with no key, and shows DEAD', () => {
+    const flight = sameFlight(12000);
+    assert.match(flight[flight.length - 1], / dead[0-9]{2}$/);
+});
+
+test('the lunar lander takes the original\'s keys, climbs too high as the original, and runs out of fuel as it', () => {
+    sameFlight(3000, () => (scan) => ({
+        10: 'c', 50: '9', 400: 'a', 600: '0', 700: '7', 900: 'c', 1000: 'e', 1500: '3', 2000: 'c',
+        2200: 'ArrowUp', 2300: 'c', 2400: '+', 2500: 'ArrowDown', 2600: 'r', 2700: 'Enter'
+    })[scan] || null);
+    // Climbing on 9 past 7999 feet, which looks to both like the ground:
+    // the flight is over, the engines are off, the fuel is left.
+    let flight = sameFlight(20000, () => (scan) => ({ 5: '9', 3000: 'c' })[scan] || null);
+    assert.match(flight[flight.length - 1], /^\S{16}000530030000 c53000$/);
+    // With 1.00 of fuel, on 9: it is gone in twelve steps, the engines stop
+    // and no key starts them again.
+    flight = sameFlight(6000, () => (scan) => ({ 3: '9', 300: '9', 400: 'c' })[scan] || null, [0x00, 0x01, 0x00]);
+    assert.match(flight[30], /^\S{12}9995000000000101 /);
+    assert.match(flight[flight.length - 1], /^\S{12}9995000000000001 c000\d\d$/);
+});
+
+test('the lunar lander takes every key of the keypad as the original, on a showing it reads in binary', () => {
+    // One key every 40 scans, on a first showing of a step with no key for
+    // the engines before it, and nothing on the scan after.
+    const keys = ['4', 'b', '2', 'd', '6', '8', 'c', '1', 'e', '3', 'f', '5', 'a', '7', '9', '0', '6', 'ArrowUp', 'r', '+', 'ArrowDown', 'Enter'];
+    const plan = new Map(keys.map((key, n) => [41 + 40 * n, key]));
+    sameFlight(41 + 40 * keys.length + 40, () => (scan) => plan.get(scan) || null);
+});
+
+test('the lunar lander reads every key in binary, where the original gives the letters and the function keys other codes after a key for the engines', () => {
+    // C to show the fuel; then 7 on the first showing of a step, the odd
+    // scan, and a key on the second, which the original reads in decimal
+    // mode: the monitor's key routine adds 7 for each row of keys, and in
+    // decimal A becomes $10, F $15, AD $16 and RUN $19.
+    const after = (board, key) => fly(board, 110, ((scan) => ({ 11: 'c', 101: '7', 102: key })[scan] || null))[104];
+    const flights = (key) => [after(boardWith('atterraggio-lunare-0200.hex'), key), after(amicoBoard('lander.amico'), key)];
+    const fuel = / c\S{5}$/;
+    const again = /^4500/;
+    // The digits; A and B, another code there that shows the altitude all
+    // the same; and REG, which neither takes.
+    for (const key of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'r']) {
+        const [original, amico] = flights(key);
+        assert.equal(fuel.test(amico), fuel.test(original), key);
+        assert.equal(again.test(amico), again.test(original), key);
+    }
+    // C shows the fuel; the original's shows the altitude.
+    let [original, amico] = flights('c');
+    assert.ok(fuel.test(amico) && !fuel.test(original), 'c');
+    // E, F, AD, DA and + show the altitude again; the original's do nothing.
+    for (const key of ['e', 'f', 'ArrowUp', 'ArrowDown', '+']) {
+        [original, amico] = flights(key);
+        assert.ok(!fuel.test(amico) && fuel.test(original), key);
+    }
+    // RUN flies again; for the original D does, and RUN does nothing.
+    [original, amico] = flights('Enter');
+    assert.ok(again.test(amico) && !again.test(original), 'RUN');
+    [original, amico] = flights('d');
+    assert.ok(!again.test(amico) && again.test(original), 'D');
+});
+
+
+// ---- Battleship --------------------------------------------------------
+
+const SHIP = 0xe3;
+const HIT = 0xe6;
+const SEED = 0xe9;
+
+/** The original, with its ship moved to `ship`. */
+function originalBattle(ship) {
+    const m = boardWith('battaglia-navale-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    for (let at = 0x11; at <= 0x88; at++) if (m.cpu.memory[at] === 1) m.cpu.memory[at] = 0;
+    for (const square of ship) m.cpu.memory[square] = 1;
+    press(m, '0');
+    return m;
+}
+
+/** The Amico version, its ship hidden by a 0 and then moved to `ship`. */
+function amicoBattle(ship) {
+    const m = amicoBoard('battleship.amico');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    m.keyDown('0');
+    tick(m);
+    [...ship].sort((a, b) => b - a).forEach((square, i) => {
+        m.cpu.memory[SHIP + i] = square;
+        m.cpu.memory[HIT + i] = 0;
+    });
+    m.keyUp('0');
+    tick(m);
+    return m;
+}
+
+/** The keys of shots at squares, each a row, a column and F. */
+const shots = (...squares) => squares.flatMap((s) => [(s >> 4).toString(16), (s & 15).toString(16), 'f']);
+
+test('the battleship plays as the original, but for a square hit again', () => {
+    const ships = [[0x35, 0x34, 0x33], [0x35, 0x25, 0x15], [0x35, 0x24, 0x13], [0x35, 0x44, 0x53], [0x88, 0x87, 0x86], [0x11, 0x22, 0x33]];
+    let seed = 2026;
+    // The high bits: the low bits of such a generator repeat in short cycles.
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    let sunk = 0, revealed = 0;
+    for (let game = 0; game < 36; game++) {
+        const ship = ships[game % ships.length];
+        // The first game has every key that neither takes as a shot or a
+        // digit, between a row and its column.
+        const keys = game ? [] : ['3', '0', '9', 'a', 'b', 'c', 'd', 'e', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter', '5', 'f'];
+        // A game in three aims at the ship only by chance, and may run out
+        // of shots.
+        const aimed = game % 3 !== 2;
+        while (keys.length < 90) {
+            const r = random(20);
+            if (r < 2) keys.push(['0', '9', 'a', 'c', 'e', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter'][random(10)]);
+            else if (r < 3) keys.push('f');
+            else if (r < 5) keys.push(String(1 + random(8)));
+            else keys.push(...shots(aimed && random(3) ? ship[random(3)] : 0x11 + random(8) * 16 + random(8)));
+        }
+        const original = originalBattle(ship);
+        const amico = amicoBattle(ship);
+        // Where the shots are, to stop where the original counts a square
+        // hit again: a shot at it, not the one just before.
+        const hitBefore = new Set();
+        let aim = 0, second = false, last = -1;
+        for (const key of keys) {
+            if (key === 'f') {
+                if (hitBefore.has(aim) && aim !== last) break;
+                if (ship.includes(aim)) hitBefore.add(aim);
+                last = aim;
+            } else if (/^[1-8]$/.test(key)) {
+                aim = second ? aim + Number(key) : Number(key) * 16;
+                second = !second;
+            }
+            press(original, key);
+            press(amico, key);
+            assert.equal(shown(amico), shown(original), `game ${game}, after ${key}`);
+            if (/^DEAD/.test(shown(original))) { sunk++; break; }
+            if (shown(original) === ship.map((s) => s.toString(16).toUpperCase()).join('')) { revealed++; break; }
+        }
+    }
+    assert.ok(sunk >= 3 && revealed >= 3, `${sunk} sunk, ${revealed} revealed`);
+});
+
+test('the battleship counts a square of the ship as a hit once', () => {
+    const ship = [0x46, 0x45, 0x44];
+    const original = originalBattle(ship);
+    const amico = amicoBattle(ship);
+    for (const key of shots(0x45, 0x11, 0x45, 0x11, 0x45)) {
+        press(original, key);
+        press(amico, key);
+    }
+    assert.equal(shown(original), 'DEAD05');
+    assert.equal(shown(amico), '451501');
+    for (const key of shots(0x46, 0x44)) press(amico, key);
+    assert.equal(shown(amico), 'DEAD07');
+});
+
+test('the battleship shows where the ship was after twenty shots, the highest square first', () => {
+    const amico = amicoBattle([0x53, 0x44, 0x35]);
+    for (let n = 0; n < 19; n++) for (const key of shots(n % 2 ? 0x11 : 0x88)) press(amico, key);
+    assert.equal(shown(amico), '880100');
+    for (const key of shots(0x44)) press(amico, key);
+    assert.equal(shown(amico), '534435');
+});
+
+test('the battleship draws the original\'s numbers, one to each showing of the displays while it waits', () => {
+    const states = [[0, 0, 0, 0, 0, 0], [0x12, 0x34, 0x56, 0x78, 0x98, 0x01], [0x99, 0x98, 0x99, 0x97, 0x99, 0x99], [0x50, 0x49, 0x00, 0x51, 0x48, 0x99]];
+    for (const state of states) {
+        // The original's own generator, from $022D to where it leaves.
+        const original = boardWith('battaglia-navale-0200.hex');
+        original.cpu.memory.set(state, SEED);
+        const theirs = [];
+        for (let n = 0; n < 200; n++) {
+            original.cpu.PC = 0x022d;
+            while (original.cpu.PC !== 0x0245) original.cpu.step();
+            theirs.push(hex(original.cpu.memory.slice(SEED, SEED + 6)));
+        }
+        const amico = amicoBoard('battleship.amico');
+        amico.cpu.memory.set(state, SEED);
+        amico.cpu.PC = 0x0200;
+        const ours = [];
+        while (ours.length < 200) {
+            if (amico.cpu.PC === SCAN) ours.push(hex(amico.cpu.memory.slice(SEED, SEED + 6)));
+            amico.cpu.step();
+        }
+        assert.deepEqual(ours, theirs, hex(state));
+    }
+});
+
+/** AD 0200 and RUN, the RUN held for `hold` cycles and let go. */
+function startHoldingRun(m, hold) {
+    tick(m);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+    m.keyDown('Enter');
+    tick(m, hold);
+    m.keyUp('Enter');
+}
+
+test('the battleship hides its ship at the first key after RUN, in a line of three inside the sea, and where depends on when', () => {
+    const ships = new Set();
+    const ways = new Set();
+    for (let wait = 1; wait <= 60; wait++) {
+        const m = amicoBoard('battleship.amico');
+        m.cpu.memory.fill(0x77, SHIP, SHIP + 3);
+        startHoldingRun(m, 350000);
+        assert.equal(shown(m), '002000');
+        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '777777', 'none while RUN is held');
+        for (let scans = 0; scans < wait;) {
+            if (m.cpu.PC === SCAN) scans++;
+            m.cpu.step();
+        }
+        press(m, '0');
+        const ship = [...m.cpu.memory.slice(SHIP, SHIP + 3)];
+        for (const square of ship) {
+            assert.ok((square >> 4) >= 1 && (square >> 4) <= 8 && (square & 15) >= 1 && (square & 15) <= 8, hex(ship));
+        }
+        const number = (b) => (b >> 4) * 10 + (b & 15);
+        const step = number(ship[0]) - number(ship[1]);
+        assert.ok([1, 10, 11, 9].includes(step), hex(ship));
+        assert.equal(number(ship[1]) - number(ship[2]), step, hex(ship));
+        ships.add(hex(ship));
+        ways.add(step);
+    }
+    assert.ok(ships.size >= 20, `${ships.size} ships in 60 games`);
+    assert.deepEqual([...ways].sort((a, b) => a - b), [1, 9, 10, 11], 'all four ways');
+});
+
+test('the battleship may lie along every edge of the sea, each way', () => {
+    const number = (b) => (b >> 4) * 10 + (b & 15);
+    const bcd = (n) => Math.floor(n / 10) * 16 + (n % 10);
+    // Each the ship that the next number lays: its highest square, and the
+    // bits of the number before it that give the way.
+    const edges = [
+        [[0x13, 0x12, 0x11], 0], [[0x88, 0x87, 0x86], 0],
+        [[0x31, 0x21, 0x11], 2], [[0x88, 0x78, 0x68], 2],
+        [[0x33, 0x22, 0x11], 4], [[0x88, 0x77, 0x66], 4],
+        [[0x36, 0x27, 0x18], 6], [[0x81, 0x72, 0x63], 6]
+    ];
+    for (const [ship, way] of edges) {
+        const m = amicoBoard('battleship.amico');
+        runFrom(m, '0200');
+        m.keyUp('Enter');
+        tick(m);
+        while (m.cpu.PC !== SCAN) m.cpu.step();
+        // The next number is the second, the fifth and the sixth before it,
+        // and one: way + 0 + (ship[0] - 1 - way) + 1. The way is read from
+        // the number before it, which is then the second.
+        m.cpu.memory.set([0, bcd(way), 0, 0, 0, bcd(number(ship[0]) - 1 - way)], SEED);
+        press(m, '0');
+        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), hex(ship));
+    }
+});
+
+test('the battleship takes the key that hides its ship, however short, and any key hides it', () => {
+    // Held for 4.5 ms, a little less than a showing of the displays.
+    const others = ['0', '9', 'a', 'e', 'r', 'ArrowUp', 'ArrowDown', '+', 'Enter'].map((key) => [key, '002000']);
+    for (const [key, after] of [['3', '302000'], ['f', '001900'], ...others]) {
+        const m = amicoBoard('battleship.amico');
+        runFrom(m, '0200');
+        tick(m, 200000);
+        while (m.cpu.PC !== SCAN) m.cpu.step();
+        press(m, key, 4500);
+        assert.notEqual(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '000000', key + ' hides the ship');
+        assert.equal(shown(m), after, key);
+    }
+});
+
+test('the battleship shows the game again after HLT and RUN, in play and at the end', () => {
+    const m = amicoBattle([0x46, 0x45, 0x44]);
+    for (const key of [...shots(0x11), '4', '5']) press(m, key);
+    assert.equal(shown(m), '451900');
+    press(m, 'h');
+    assert.notEqual(shown(m), '451900', 'HLT shows the monitor');
+    press(m, 'Enter');
+    assert.equal(shown(m), '451900');
+    for (const key of ['f', ...shots(0x46, 0x44)]) press(m, key);
+    assert.equal(shown(m), 'DEAD04');
+    press(m, 'h');
+    assert.notEqual(shown(m), 'DEAD04', 'HLT shows the monitor');
+    press(m, 'Enter');
+    assert.equal(shown(m), 'DEAD04');
+});
+
+test('the battleship keeps its displays lit while a key is held, where the original\'s go dark', () => {
+    const original = originalBattle([0x46, 0x45, 0x44]);
+    const amico = amicoBattle([0x46, 0x45, 0x44]);
+    for (const m of [original, amico]) {
+        m.keyDown('3');
+        tick(m, 300000);
+    }
+    assert.equal(shown(original), '      ');
+    assert.equal(shown(amico), '302000');
+});
+
+test('the battleship plays again after RES and AD 0200 RUN, a new ship to sink', () => {
+    const m = amicoBattle([0x46, 0x45, 0x44]);
+    for (const key of shots(0x46, 0x45, 0x44)) press(m, key);
+    assert.equal(shown(m), 'DEAD03');
+    press(m, 'Escape');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    assert.equal(shown(m), '002000');
+    press(m, '0');
+    // The new ship as the program laid it, nothing of the last game's kept.
+    const ship = [...m.cpu.memory.slice(SHIP, SHIP + 3)];
+    for (const key of shots(...ship)) press(m, key);
+    assert.equal(shown(m), 'DEAD03', hex(ship));
+});
+
+// ---- Filetto -------------------------------------------------------------
+
+const OURS = 0x0f;
+const THEIRS = 0x10;
+const DONE = 0x40;
+const LINES = [[3, 6, 9], [2, 5, 8], [1, 4, 7], [1, 2, 3], [4, 5, 6], [7, 9, 8], [3, 7, 5], [1, 9, 5]];
+const MS = 1000;
+
+/** Filetto in Amico on a board, and where the compiler put its variables. */
+function ticTacToe() {
+    const { origin, binary, rows } = compile(fs.readFileSync(path.join(EXAMPLES, 'tictactoe.amico'), 'utf8'));
+    const m = bootedMachine();
+    m.loadProgram(binary, origin);
+    const at = Object.fromEntries(rows.filter((row) => row.kind === 'variable').map((row) => [row.name.slice(4), row.address]));
+    // Where a pass over the lines begins, to put a position in between two.
+    const line = fs.readFileSync(path.join(EXAMPLES, 'tictactoe.amico'), 'utf8').split('\n').findIndex((text) => text.trim() === 'frame = frame + 1') + 1;
+    const pass = rows.find((row) => row.kind === 'code' && row.line === line).address;
+    return { m, at, pass };
+}
+
+const squares = (m) => [...m.cpu.memory.slice(0, 10)];
+const count = (m, mark) => squares(m).slice(1).filter((value) => (value & ~DONE) === mark).length;
+
+test('Filetto in Amico opens a game at RUN, answers our key when it comes up, and takes no other key in play', () => {
+    const { m, at } = ticTacToe();
+    tick(m);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+    // RUN is still down: the board waits for it to come up, and opens.
+    m.keyDown('Enter');
+    tick(m, 600 * MS);
+    assert.equal(count(m, THEIRS) + count(m, OURS), 0);
+    assert.equal(m.cpu.memory[at.iq], 12, 'it starts at C');
+    m.keyUp('Enter');
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 1);
+    // A key held a second and a half: our mark, and the board waits.
+    const free = () => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => squares(m)[s] === 0);
+    const [first] = free();
+    m.keyDown(String(first));
+    tick(m, 1500 * MS);
+    assert.equal(squares(m)[first], OURS);
+    assert.equal(count(m, THEIRS), 1, 'it waits for the key');
+    m.keyUp(String(first));
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 2, 'and answers once');
+    const position = squares(m).join();
+    const theirs = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((s) => squares(m)[s] === THEIRS);
+    for (const key of [String(first), String(theirs), '0', 'a', 'f', 'ArrowUp', 'ArrowDown', 'r', 'Enter', '+']) press(m, key, 300 * MS);
+    assert.equal(squares(m).join(), position, 'a taken square and the other keys do nothing');
+    // HLT, and RUN takes the game up again.
+    const before = squares(m).join();
+    const iq = m.cpu.memory[at.iq];
+    press(m, 'h');
+    assert.match(shown(m), /^[0-9A-F]{6}$/, 'the monitor shows where the program stopped');
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(squares(m).join(), before);
+    assert.equal(m.cpu.memory[at.iq], iq);
+    // A second finger while the first is down chooses nothing, and the
+    // game goes on after HLT.
+    const [one, two] = free();
+    m.keyDown(String(one));
+    tick(m, 300 * MS);
+    m.keyDown(String(two));
+    tick(m, 300 * MS);
+    m.keyUp(String(one));
+    tick(m, 300 * MS);
+    assert.equal(squares(m)[two], 0);
+    assert.equal(count(m, THEIRS), 2, 'the board waits for both keys');
+    m.keyUp(String(two));
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 3);
+});
+
+/** Every position of a game with the board to move, whoever opened. */
+function positionsToMove() {
+    const found = new Map();
+    const over = (c) => LINES.some((l) => c[l[0]] && l.every((s) => c[s] === c[l[0]])) || c.slice(1).every((v) => v);
+    const walk = (c, turn) => {
+        if (over(c)) return;
+        if (turn === THEIRS) found.set(c.join(), c.slice());
+        for (let s = 1; s <= 9; s++) if (!c[s]) { c[s] = turn; walk(c, turn ^ 0x1f); c[s] = 0; }
+    };
+    walk(Array(10).fill(0), OURS);
+    walk(Array(10).fill(0), THEIRS);
+    return [...found.values()];
+}
+
+/** A board stopped between two passes, to put positions to. */
+function bench() {
+    const { m, at, pass } = ticTacToe();
+    // Whatever the displays' bytes held: a game clears them.
+    m.cpu.memory.fill(0x7f, 0x8f, 0x95);
+    m.cpu.PC = 0x0200;
+    tick(m, 50 * MS);
+    const toPass = () => { while (m.cpu.PC !== pass) m.cpu.step(); };
+    // A position, given two passes with nobody to move, then the turn;
+    // `frame`, if given, is the count of passes the random numbers are.
+    const put = (c, turn, iq, frame) => {
+        toPass();
+        if (frame !== undefined) m.cpu.memory[at.frame] = frame;
+        m.cpu.memory[at.turn] = OURS;
+        m.cpu.memory[at.winner] = 8;
+        m.cpu.memory[at.iq] = iq;
+        m.cpu.memory.set(c.slice(1), 1);
+        tick(m, 25 * MS);
+        m.cpu.memory[at.turn] = turn;
+        tick(m, 25 * MS);
+    };
+    return { m, at, put };
+}
+
+test('Filetto in Amico takes every win and stops every line of ours, in every position of the game', () => {
+    const { m, at, put } = bench();
+    const holes = (c, mark) => LINES.filter((l) => l.filter((s) => c[s] === mark).length === 2 && l.some((s) => !c[s])).map((l) => l.find((s) => !c[s]));
+    let wins = 0, blocks = 0, edges = 0;
+    const positions = positionsToMove();
+    assert.equal(positions.length, 4520);
+    for (const [n, c] of positions.entries()) {
+        // Half of them at IQ 0, where every move that is neither a win nor
+        // a block is a weak one: an edge, if one is free.
+        const iq = n % 2 ? 0 : 12;
+        put(c, THEIRS, iq);
+        const after = squares(m);
+        // A line it makes is marked in the pass after.
+        const moved = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => (after[s] & ~DONE) !== c[s]);
+        assert.equal(moved.length, 1, c.join());
+        assert.equal(c[moved[0]], 0);
+        assert.equal(after[moved[0]] & ~DONE, THEIRS);
+        const win = holes(c, THEIRS);
+        const block = holes(c, OURS);
+        // Our turn, unless the game is over.
+        if (!win.length) assert.equal(m.cpu.memory[at.turn], OURS, c.join());
+        if (win.length) { wins++; assert.ok(win.includes(moved[0]), 'a win missed: ' + c.join()); }
+        else if (block.length) { blocks++; assert.ok(block.includes(moved[0]), 'a line not stopped: ' + c.join()); }
+        else if (iq === 0 && [2, 4, 6, 8].some((s) => !c[s])) { edges++; assert.equal(moved[0] % 2, 0, 'not an edge: ' + c.join()); }
+    }
+    assert.ok(wins > 2000 && blocks > 1000 && edges > 100, `${wins} wins, ${blocks} blocks, ${edges} edges`);
+});
+
+test('Filetto in Amico marks a line of three once, moves its IQ once and within 0 to F, and marks a full board', () => {
+    const { m, at, put } = bench();
+    for (const [line, mark, iq, then] of [[[1, 5, 9], OURS, 7, 8], [[3, 6, 9], THEIRS, 7, 6], [[7, 8, 9], OURS, 15, 15], [[1, 4, 7], THEIRS, 0, 0]]) {
+        const c = Array(10).fill(0);
+        for (const s of line) c[s] = mark;
+        const other = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => !line.includes(s)).slice(0, 2);
+        for (const s of other) c[s] = mark ^ 0x1f;
+        put(c, OURS, iq);
+        tick(m, 3000 * MS);
+        const after = squares(m);
+        for (let s = 1; s <= 9; s++) assert.equal(after[s], line.includes(s) ? mark | DONE : c[s], `${line} square ${s}`);
+        assert.equal(m.cpu.memory[at.iq], then, `${line} IQ`);
+    }
+    // Full, and no line: every square marked, the IQ as it was.
+    const c = [0, OURS, THEIRS, OURS, OURS, THEIRS, THEIRS, THEIRS, OURS, OURS];
+    put(c, THEIRS, 9);
+    tick(m, 1000 * MS);
+    assert.deepEqual(squares(m).slice(1), c.slice(1).map((v) => v | DONE));
+    assert.equal(m.cpu.memory[at.iq], 9);
+    // REG: ODDS and the IQ, which a hex key sets; DA, the board again; RUN,
+    // a game the board opens.
+    press(m, 'r');
+    assert.equal(shown(m), '0DD509');
+    press(m, 'f');
+    assert.equal(shown(m), '0DD50F');
+    press(m, '3');
+    assert.equal(shown(m), '0DD503');
+    press(m, 'ArrowUp');
+    assert.equal(shown(m), '0DD503', 'AD, $10, is no IQ');
+    press(m, 'h');
+    assert.notEqual(shown(m).slice(0, 4), '0DD5', 'HLT shows the monitor');
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(shown(m), '0DD503', 'and RUN ODDS again');
+    press(m, 'ArrowDown');
+    assert.equal(m.cpu.memory[at.iq], 3);
+    assert.deepEqual(squares(m).slice(1), c.slice(1).map((v) => v | DONE));
+    press(m, 'Enter');
+    tick(m, 100 * MS);
+    assert.equal(count(m, THEIRS), 1);
+    assert.equal(count(m, OURS), 0);
+    assert.equal(m.cpu.memory[at.iq], 3, 'a new game keeps the IQ');
+    // Two lines at once, as the last move can make: the IQ moves once, and
+    // the first line in the table's order blinks.
+    for (const [ours, theirs, then, line] of [[[2, 4, 6, 8], [1, 3, 5, 7, 9], 6, [3, 5, 7]], [[1, 2, 3, 4, 7], [5, 6, 8, 9], 8, [1, 4, 7]]]) {
+        const both = Array(10).fill(0);
+        for (const s of ours) both[s] = OURS;
+        for (const s of theirs) both[s] = THEIRS;
+        put(both, THEIRS, 7);
+        tick(m, 1000 * MS);
+        assert.equal(m.cpu.memory[at.iq], then, `${ours} against ${theirs}`);
+        assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((s) => squares(m)[s] & DONE), line);
+    }
+});
+
+test('Filetto in Amico opens with a corner or the centre, meets our first mark with the centre, and else plays an edge as often as its IQ says', () => {
+    const { m, put } = bench();
+    const theirs = (c) => [1, 2, 3, 4, 5, 6, 7, 8, 9].find((s) => !c[s] && (squares(m)[s] & ~DONE) === THEIRS);
+    // At IQ C an edge one time in four, when the clock's last digit is C to F.
+    const openings = new Map();
+    for (let frame = 0; frame < 64; frame++) {
+        put(Array(10).fill(0), THEIRS, 12, frame);
+        const square = theirs(Array(10).fill(0));
+        openings.set(square, (openings.get(square) || 0) + 1);
+    }
+    assert.deepEqual([...openings.keys()].sort(), [1, 3, 5, 7, 8], JSON.stringify([...openings]));
+    assert.equal(openings.get(8), 16);
+    for (const first of [1, 2, 3, 4, 6, 7, 8, 9]) {
+        const c = Array(10).fill(0);
+        c[first] = OURS;
+        const answers = new Set();
+        for (let frame = 0; frame < 32; frame++) {
+            put(c, THEIRS, 12, frame);
+            answers.add(theirs(c));
+        }
+        assert.ok(answers.has(5) && [...answers].every((s) => s === 5 || s % 2 === 0), `${first}: ${[...answers]}`);
+    }
+});
+
+test('Filetto in Amico blinks slowly enough for the page to show it, where the original\'s blinking does not show', () => {
+    // The emulator shows a display for a tenth of a second after it was
+    // last lit; the original darkens the board's marks for 53 ms.
+    // The first, fifth and sixth displays are no part of the board and
+    // stay dark.
+    let others = 0;
+    const darkest = (m, display, bar) => {
+        let dark = 0, most = 0;
+        for (let t = 0; t < 2000; t++) {
+            tick(m, MS);
+            const lit = m.getDisplay();
+            dark = lit[display] & bar ? 0 : dark + 1;
+            most = Math.max(most, dark);
+            others |= lit[0] | lit[4] | lit[5];
+        }
+        return most;
+    };
+    const { m, put } = bench();
+    // Each column a display, each row a bar.
+    put([0, OURS, 0, 0, 0, 0, OURS, 0, OURS, 0], OURS, 12);
+    tick(m, 200 * MS);
+    assert.deepEqual(m.getDisplay(), [0, 0x08, 0x01, 0x40, 0, 0]);
+    // Ours on 1, the board's on 9: the second and fourth displays.
+    put([0, OURS, 0, 0, 0, 0, 0, 0, 0, THEIRS], OURS, 12);
+    assert.equal(darkest(m, 1, 0x08), 0, 'ours steady');
+    assert.ok(darkest(m, 3, 0x01) > 50, 'the board\'s blinking');
+    // A line of ours blinks slowly.
+    put([0, OURS, THEIRS, 0, OURS, THEIRS, 0, OURS, 0, 0], OURS, 12);
+    assert.ok(darkest(m, 1, 0x08) > 300, 'a line of three');
+    assert.equal(others, 0, 'the displays that are no part of the board');
+    const original = boardWith('filetto-0100.hex', { 0x03fc: 0x0a, 0x03fd: 0xb0, 0x03fe: 0xf3, 0x03ff: 0x60 });
+    runFrom(original, '0100');
+    tick(original, 4000 * MS);
+    const shownAt = original.getDisplay().findIndex((p) => p);
+    assert.ok(shownAt > 0, 'the original\'s first mark');
+    assert.equal(darkest(original, shownAt, original.getDisplay()[shownAt]), 0, 'never seen dark');
+});
