@@ -83,6 +83,24 @@ What reading and running the originals found, faults included, is in the
   447 bytes, where the original is 218: Amico adds a byte at a time, and
   each carry from one byte of a decimal number to the next is a test of its
   own. [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
+- [battleship.amico](examples/battleship.amico) hides a ship of three
+  squares in a line in a sea of eight rows by eight columns, and gives
+  twenty shots to sink it. Key a row and a column, 1 to 8 each, and F to
+  fire. The left pair shows the square, the middle pair the shots left, the
+  right pair the hits. Three hits show `DEAD` and the shots it took; after
+  twenty shots the ship's squares are shown. RES and `AD 0200 RUN` play
+  again. Three things differ. A square of the ship is a hit once: the
+  original counts a square hit again, unless it was the shot just before,
+  so that one square found sinks the ship. The ship is hidden at the first
+  key, from numbers that turned while the displays waited for it, where the
+  original hides it at once from whatever memory holds: noise on a board
+  just switched on, but zeros in the emulator, which always gave the same
+  first ship. And the displays stay lit while a key is held. The numbers
+  are the original's, and so are the 168 ships it can lay, each as likely.
+  It keeps only the ship's three squares, since the original's sea is a
+  hundred bytes of page zero where Amico keeps its variables. 490 bytes,
+  where the original is 334.
+  [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

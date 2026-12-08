@@ -128,3 +128,188 @@ test('the lunar lander reads every key in binary, where the original reads C as 
     assert.equal(amico[104].slice(24, 26), '00', 'C, the fuel');
     assert.match(amico[104], / c7/);
 });
+
+// ---- Battleship --------------------------------------------------------
+
+const SHIP = 0xe3;
+const HIT = 0xe6;
+const SEED = 0xe9;
+
+/** The original, with its ship moved to `ship`. */
+function originalBattle(ship) {
+    const m = boardWith('battaglia-navale-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    for (let at = 0x11; at <= 0x88; at++) if (m.cpu.memory[at] === 1) m.cpu.memory[at] = 0;
+    for (const square of ship) m.cpu.memory[square] = 1;
+    press(m, '0');
+    return m;
+}
+
+/** The Amico version, its ship hidden by a 0 and then moved to `ship`. */
+function amicoBattle(ship) {
+    const m = amicoBoard('battleship.amico');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    m.keyDown('0');
+    tick(m);
+    [...ship].sort((a, b) => b - a).forEach((square, i) => {
+        m.cpu.memory[SHIP + i] = square;
+        m.cpu.memory[HIT + i] = 0;
+    });
+    m.keyUp('0');
+    tick(m);
+    return m;
+}
+
+/** The keys of shots at squares, each a row, a column and F. */
+const shots = (...squares) => squares.flatMap((s) => [(s >> 4).toString(16), (s & 15).toString(16), 'f']);
+
+test('the battleship plays as the original, but for a square hit again', () => {
+    const ships = [[0x35, 0x34, 0x33], [0x35, 0x25, 0x15], [0x35, 0x24, 0x13], [0x35, 0x44, 0x53], [0x88, 0x87, 0x86], [0x11, 0x22, 0x33]];
+    let seed = 2026;
+    // The high bits: the low bits of such a generator repeat in short cycles.
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    let sunk = 0, revealed = 0;
+    for (let game = 0; game < 36; game++) {
+        const ship = ships[game % ships.length];
+        // The first game has every key that neither takes as a shot or a
+        // digit, between a row and its column.
+        const keys = game ? [] : ['3', '0', '9', 'a', 'b', 'c', 'd', 'e', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter', '5', 'f'];
+        // A game in three aims at the ship only by chance, and so runs out
+        // of shots.
+        const aimed = game % 3 !== 2;
+        while (keys.length < 90) {
+            const r = random(20);
+            if (r < 2) keys.push(['0', '9', 'a', 'c', 'e', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter'][random(10)]);
+            else if (r < 3) keys.push('f');
+            else if (r < 5) keys.push(String(1 + random(8)));
+            else keys.push(...shots(aimed && random(3) ? ship[random(3)] : 0x11 + random(8) * 16 + random(8)));
+        }
+        const original = originalBattle(ship);
+        const amico = amicoBattle(ship);
+        // Where the shots are, to stop where the original counts a square
+        // hit again: a shot at it, not the one just before.
+        const hitBefore = new Set();
+        let aim = 0, second = false, last = -1;
+        for (const key of keys) {
+            if (key === 'f') {
+                if (hitBefore.has(aim) && aim !== last) break;
+                if (ship.includes(aim)) hitBefore.add(aim);
+                last = aim;
+            } else if (/^[1-8]$/.test(key)) {
+                aim = second ? aim + Number(key) : Number(key) * 16;
+                second = !second;
+            }
+            press(original, key);
+            press(amico, key);
+            assert.equal(shown(amico), shown(original), `game ${game}, after ${key}`);
+            if (/^DEAD/.test(shown(original))) { sunk++; break; }
+            if (shown(original) === ship.map((s) => s.toString(16).toUpperCase()).join('')) { revealed++; break; }
+        }
+    }
+    assert.ok(sunk >= 3 && revealed >= 3, `${sunk} sunk, ${revealed} revealed`);
+});
+
+test('the battleship counts a square of the ship as a hit once', () => {
+    const ship = [0x46, 0x45, 0x44];
+    const original = originalBattle(ship);
+    const amico = amicoBattle(ship);
+    for (const key of shots(0x45, 0x11, 0x45, 0x11, 0x45)) {
+        press(original, key);
+        press(amico, key);
+    }
+    assert.equal(shown(original), 'DEAD05');
+    assert.equal(shown(amico), '451501');
+    for (const key of shots(0x46, 0x44)) press(amico, key);
+    assert.equal(shown(amico), 'DEAD07');
+});
+
+test('the battleship shows where the ship was after twenty shots, the highest square first', () => {
+    const amico = amicoBattle([0x53, 0x44, 0x35]);
+    for (let n = 0; n < 19; n++) for (const key of shots(n % 2 ? 0x11 : 0x88)) press(amico, key);
+    assert.equal(shown(amico), '880100');
+    for (const key of shots(0x44)) press(amico, key);
+    assert.equal(shown(amico), '534435');
+});
+
+test('the battleship draws the original\'s numbers, one to each showing of the displays while it waits', () => {
+    const states = [[0, 0, 0, 0, 0, 0], [0x12, 0x34, 0x56, 0x78, 0x98, 0x01], [0x99, 0x98, 0x99, 0x97, 0x99, 0x99], [0x50, 0x49, 0x00, 0x51, 0x48, 0x99]];
+    for (const state of states) {
+        // The original's own generator, from $022D to where it leaves.
+        const original = boardWith('battaglia-navale-0200.hex');
+        original.cpu.memory.set(state, SEED);
+        const theirs = [];
+        for (let n = 0; n < 200; n++) {
+            original.cpu.PC = 0x022d;
+            while (original.cpu.PC !== 0x0245) original.cpu.step();
+            theirs.push(hex(original.cpu.memory.slice(SEED, SEED + 6)));
+        }
+        const amico = amicoBoard('battleship.amico');
+        amico.cpu.memory.set(state, SEED);
+        amico.cpu.PC = 0x0200;
+        const ours = [];
+        while (ours.length < 200) {
+            if (amico.cpu.PC === SCAN) ours.push(hex(amico.cpu.memory.slice(SEED, SEED + 6)));
+            amico.cpu.step();
+        }
+        assert.deepEqual(ours, theirs, hex(state));
+    }
+});
+
+test('the battleship hides its ship at the first key after RUN, in a line of three inside the sea, and where depends on when', () => {
+    const ships = new Set();
+    const ways = new Set();
+    for (let wait = 1; wait <= 60; wait++) {
+        const m = amicoBoard('battleship.amico');
+        m.cpu.memory.fill(0x77, SHIP, SHIP + 3);
+        runFrom(m, '0200');
+        tick(m, 200000);
+        assert.equal(shown(m), '002000');
+        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '777777', 'none while waiting, RUN held');
+        m.keyUp('Enter');
+        for (let scans = 0; scans < wait;) {
+            if (m.cpu.PC === SCAN) scans++;
+            m.cpu.step();
+        }
+        press(m, '0');
+        const ship = [...m.cpu.memory.slice(SHIP, SHIP + 3)];
+        for (const square of ship) {
+            assert.ok((square >> 4) >= 1 && (square >> 4) <= 8 && (square & 15) >= 1 && (square & 15) <= 8, hex(ship));
+        }
+        const number = (b) => (b >> 4) * 10 + (b & 15);
+        const step = number(ship[0]) - number(ship[1]);
+        assert.ok([1, 10, 11, 9].includes(step), hex(ship));
+        assert.equal(number(ship[1]) - number(ship[2]), step, hex(ship));
+        ships.add(hex(ship));
+        ways.add(step);
+    }
+    assert.ok(ships.size >= 20, `${ships.size} ships in 60 games`);
+    assert.deepEqual([...ways].sort((a, b) => a - b), [1, 9, 10, 11], 'all four ways');
+});
+
+test('the battleship may lie along every edge of the sea, each way', () => {
+    const number = (b) => (b >> 4) * 10 + (b & 15);
+    const bcd = (n) => Math.floor(n / 10) * 16 + (n % 10);
+    // Each the ship that the next number lays: its highest square, and the
+    // bits of the number before it that give the way.
+    const edges = [
+        [[0x13, 0x12, 0x11], 0], [[0x88, 0x87, 0x86], 0],
+        [[0x31, 0x21, 0x11], 2], [[0x88, 0x78, 0x68], 2],
+        [[0x33, 0x22, 0x11], 4], [[0x88, 0x77, 0x66], 4],
+        [[0x36, 0x27, 0x18], 6], [[0x81, 0x72, 0x63], 6]
+    ];
+    for (const [ship, way] of edges) {
+        const m = amicoBoard('battleship.amico');
+        runFrom(m, '0200');
+        m.keyUp('Enter');
+        tick(m);
+        while (m.cpu.PC !== SCAN) m.cpu.step();
+        // The next number is the second, the fifth and the sixth before it,
+        // and one: way + 0 + (ship[0] - 1 - way) + 1. The way is read from
+        // the number before it, which is then the second.
+        m.cpu.memory.set([0, bcd(way), 0, 0, 0, bcd(number(ship[0]) - 1 - way)], SEED);
+        press(m, '0');
+        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), hex(ship));
+    }
+});

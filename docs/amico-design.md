@@ -349,6 +349,9 @@ difference is its sums of decimal numbers three bytes long: the original
 adds them with the carry going on from byte to byte, which a statement of
 Amico cannot, so each carry is a comparison and a sum of its own. A way to
 add with the carry would bring it near the original. Not put to the owner.
+Battaglia navale is 490 against 334, for the same reason in its six-byte
+generator of numbers, and for a check of a square's row and column that
+the original does with a sea of a hundred bytes it has and Amico has not.
 
 ## How a Step Is Done
 
