@@ -9,9 +9,10 @@ where the rest goes.
 **A page for Amico.** The owner asked on 2026-12-07 for a page on the site
 where Amico is written, compiled in the browser and handed to the emulator,
 for the people who have a working board today. It is `amico.html`, built
-on `develop` (`docs/amico-design.md`, A Page of Its Own). Left: the
-coloured text box, steps 12 and 13; the review on other models; the push.
-Then the owner tries it on a phone, and decides on a pull request.
+on `develop` (`docs/amico-design.md`, A Page of Its Own), reviewed on
+four other models and mended (the log of 2026-12-07). Left: the coloured
+text box, steps 12 and 13. Then the owner tries it on a phone, and
+decides on a pull request.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
 the table segments and then tighter code". It changes no word of the
