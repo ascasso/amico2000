@@ -137,6 +137,14 @@ function compile(source) {
     const read = new Set();
     let inA = null;
     let inputReady = false;
+    // What X holds, known as inA is: a variable's name, a display field's,
+    // or null. X is given an index and nothing else, and a second index
+    // that is the same as the first need not be given again.
+    let inX = null;
+    // Whether the N and Z flags are those of what A holds, so that a
+    // comparison with zero needs no CMP. Kept by emit() itself, from what
+    // each instruction does to the flags.
+    let flagsA = false;
     // Whether the 6502's decimal flag is set where the code now being written
     // runs. It is set from a `decimal` to its `end` and nowhere else, so the
     // source says which it is at every instruction, and nothing has to be
@@ -152,9 +160,34 @@ function compile(source) {
 
     const label = () => 'flow_' + ++nextLabel;
     function fail(message) { throw new Error(`Line ${line}: ${message}`); }
-    function emit(op, mode = 'implied', arg) { items.push({ op, mode, arg, line }); }
-    function mark(name) { items.push({ label: name }); }
-    function forget() { inA = null; inputReady = false; }
+    function emit(op, mode = 'implied', arg) {
+        items.push({ op, mode, arg, line });
+        // Every instruction that puts a byte in A sets N and Z from it. In
+        // decimal mode ADC and SBC do not: on the NMOS 6502 their Z is the
+        // binary sum's, not the result's. CMP, INC, DEC and LDX set the two
+        // flags from something else, and a routine leaves them anyhow.
+        if (['LDA', 'AND', 'ORA', 'EOR', 'TAX'].includes(op)) flagsA = true;
+        else if (op === 'ADC' || op === 'SBC') flagsA = !decimal;
+        else if (['CMP', 'INC', 'DEC', 'LDX', 'JSR'].includes(op)) flagsA = false;
+        // X is lost to a routine, and to a store into what it names. A store
+        // by X may land anywhere in its page, past the row's end too, and so
+        // on the very byte X was loaded from.
+        if (op === 'JSR' || (op === 'STA' && (mode === 'zpX' || mode === 'absX'))) inX = null;
+        if ((op === 'STA' || op === 'INC' || op === 'DEC') && inX !== null && (arg === 'var_' + inX || (FIELDS.has(inX) && arg === FIELDS.get(inX)))) inX = null;
+    }
+    // A label is a place that control comes to from elsewhere too, so the
+    // flags and X are not known there. What A holds is the caller's
+    // business, since a label is not always a join (branch()'s own).
+    function mark(name) { items.push({ label: name }); flagsA = false; inX = null; }
+    function forget() { inA = null; inputReady = false; inX = null; flagsA = false; }
+    // What is known of A, of Port A's direction and of X at a place, so that
+    // where several ways come together what all of them know is kept.
+    function state() { return { inA, inputReady, inX }; }
+    function enter(known) { ({ inA, inputReady, inX } = known); }
+    function meet(states) {
+        const all = (key) => (states.every((known) => known[key] === states[0][key]) ? states[0][key] : null);
+        return { inA: all('inA'), inputReady: states.every((known) => known.inputReady), inX: all('inX') };
+    }
     // Where several paths meet, a name can be read only if it was assigned
     // on every one of them. Each path brings the names it has.
     function onEvery(paths) { return new Set([...paths[0]].filter((name) => paths.every((path) => path.has(name)))); }
@@ -235,21 +268,36 @@ function compile(source) {
         read.add(text);
         return ['zp', variable(text)];
     }
-    function load(text) {
+    // What a register holds once it is loaded with a term, or null for a
+    // named location, which is read afresh every time. What A holds is known
+    // by its value when that is a literal, however the literal was written:
+    // 21, $15 and a constant set to either are one thing to have in A. Known
+    // by its spelling, a constant cost a load that the number it stands for
+    // did not. A name can never begin with `#`, so the two kinds cannot be
+    // taken for each other.
+    function holding(text) {
         const arg = operand(text);
-        if (places.has(text)) {
-            emit('LDA', ...arg);
-            inA = null;
-            return;
-        }
-        // What A holds is known by its value when that is a literal, however
-        // the literal was written: 21, $15 and a constant set to either are
-        // one thing to have in A. Known by its spelling, a constant cost a
-        // load that the number it stands for did not. A name can never begin
-        // with `#`, so the two kinds cannot be taken for each other.
-        const holds = arg[0] === 'imm' ? '#' + arg[1] : text;
-        if (inA !== holds) emit('LDA', ...arg);
+        if (places.has(text)) return null;
+        return arg[0] === 'imm' ? '#' + arg[1] : text;
+    }
+    function load(text) {
+        const holds = holding(text);
+        if (holds === null || inA !== holds) emit('LDA', ...operand(text));
         inA = holds;
+    }
+    // X given an index, unless it has that index already. Through A, as a
+    // read by index does it, A being lost to the byte read anyway; or
+    // straight, for a store, where A holds the value to be stored.
+    function indexX(text, straight) {
+        const holds = holding(text);
+        if (holds !== null && inX === holds) return;
+        if (straight) {
+            emit('LDX', ...operand(text));
+        } else {
+            load(text);
+            emit('TAX');
+        }
+        inX = holds;
     }
     // The monitor's two routines that show the displays do no sums, and the
     // decimal flag is nothing to them: the clock in Sperimentare of May 1979
@@ -309,10 +357,7 @@ function compile(source) {
             ? [text, E.term(0), E.slice(2, close)] : null;
         if (lookup && places.has(lookup[1])) {
             const at = element(lookup[1], lookup[2]);
-            if (at.index !== undefined) {
-                load(at.index);
-                emit('TAX');
-            }
+            if (at.index !== undefined) indexX(at.index, false);
             emit('LDA', at.mode, at.where);
             inA = null;
             return;
@@ -323,13 +368,15 @@ function compile(source) {
             const index = number(lookup[2]);
             if (index !== null) {
                 if (index >= table.bytes.length) fail('Table index out of range: ' + text);
-                emit('LDA', 'imm', table.bytes[index]);
-            } else {
-                load(lookup[2]);
-                emit('TAX');
-                emit('LDA', 'absX', table.label);
-                table.used = true;
+                // The byte is a number by now, and is loaded as the number
+                // written out would be: not again if A holds it already.
+                if (inA !== '#' + table.bytes[index]) emit('LDA', 'imm', table.bytes[index]);
+                inA = '#' + table.bytes[index];
+                return;
             }
+            indexX(lookup[2], false);
+            emit('LDA', 'absX', table.label);
+            table.used = true;
             inA = null;
             return;
         }
@@ -345,6 +392,33 @@ function compile(source) {
         if (E.mark(1) === '-') emit('SEC');
         emit(ARITHMETIC.get(E.mark(1)), ...operand(E.term(2)));
         inA = null;
+    }
+    // `name = name + 1`, `name = 1 + name` or `name = name - 1`, for a byte
+    // in page zero: INC or DEC, two bytes where a sum is seven, and A is
+    // left as it was. Says whether it made one.
+    // - Not when A holds the name already: then the sum is five bytes and
+    //   leaves it there, and its stores can be dropped if nothing else reads
+    //   the name, where INC reads it and keeps them.
+    // - Not in a `decimal` block, where they would count in binary: $09 and
+    //   one is $10 there.
+    function step(name, value) {
+        if (decimal || inA === name) return false;
+        const V = pieces(value.trim());
+        if (V.length !== 3 || !['+', '-'].includes(V.mark(1)) || V.term(0) === undefined || V.term(2) === undefined) return false;
+        const one = V.term(0) === name ? V.term(2) : V.mark(1) === '+' && V.term(2) === name ? V.term(0) : undefined;
+        // Asked without number(), which refuses a byte out of range: a line
+        // that is no step is left for the sum to refuse, mistakes in order.
+        const isOne = constants.has(one) ? constants.get(one) === 1
+            : /^(?:[0-9]+|\$[a-fA-F0-9]+)$/.test(one ?? '') && (one.startsWith('$') ? parseInt(one.slice(1), 16) : Number(one)) === 1;
+        if (!isOne) return false;
+        // Read as the sum would read it: a variable has to have been
+        // assigned on every way here.
+        const [mode, where] = operand(name);
+        emit(V.mark(1) === '+' ? 'INC' : 'DEC', mode, where);
+        // A named location may be a second name for a display field's byte,
+        // and A is not that byte any more.
+        if (FIELDS.has(inA) && FIELDS.get(inA) === where) inA = null;
+        return true;
     }
     // byte name at address, or byte name[count] at address.
     function declarePlace(L) {
@@ -523,7 +597,8 @@ function compile(source) {
     }
     // The code for one comparison, with a branch to `target`: taken when the
     // comparison holds if `when` is true, and when it does not if `when` is
-    // false. The other outcome goes on to the next instruction.
+    // false. The other outcome goes on to the next instruction. Gives back
+    // what is known on the way to `target`.
     function branch(test, target, when) {
         expression(test.left);
         let [mode, value] = operand(test.right);
@@ -537,7 +612,17 @@ function compile(source) {
             value += 1;
             op = op === '>' ? '>=' : '<';
         }
-        emit('CMP', mode, value);
+        // Not below 1 is not zero, and below 1 is zero: the Z flag answers
+        // both, as it answers `== 0` and `!= 0`.
+        if (mode === 'imm' && value === 1 && (op === '>=' || op === '<')) {
+            value = 0;
+            op = op === '>=' ? '!=' : '==';
+        }
+        // Whatever put the left side in A set Z from it, unless it was a
+        // sum in decimal or something since has set the flags from another
+        // byte; then it takes a CMP, as any other comparison does.
+        if (!(mode === 'imm' && value === 0 && (op === '==' || op === '!=') && flagsA)) emit('CMP', mode, value);
+        const known = state();
         // To branch when a comparison does not hold is to branch when its
         // opposite does.
         if (!when) op = OPPOSITE.get(op);
@@ -555,13 +640,16 @@ function compile(source) {
         } else {
             emit(TRUE_BRANCH.get(op), 'rel', target);
         }
+        return known;
     }
     // A condition is one comparison, or several joined all by `and` or all
     // by `or`. Its code goes on to the next instruction when the condition
-    // holds and away to `otherwise` when it does not. The comparisons are
-    // tried in the order written and no further than it takes: with `and`
-    // the first that fails settles it, with `or` the first that holds.
-    function condition(L, from, to, otherwise) {
+    // holds and away to `target` when it does not; or, with `when` true, away
+    // when it holds and on when it does not. The comparisons are tried in
+    // the order written and no further than it takes: with `and` the first
+    // that fails settles it, with `or` the first that holds. Gives back what
+    // is known on the way to `target`, and leaves what is known going on.
+    function condition(L, from, to, target, when = false) {
         const joins = [];
         for (let i = from; i < to; i++) if (L.term(i) === 'and' || L.term(i) === 'or') joins.push(i);
         const word = joins.length ? L.term(joins[0]) : null;
@@ -575,19 +663,23 @@ function compile(source) {
             if (word && edges[k] + 1 === edges[k + 1]) fail(word + ' joins two comparisons, and one of them is missing');
             return comparison(L, edges[k] + 1, edges[k + 1]);
         });
-        if (word !== 'or') {
-            for (const test of tests) branch(test, otherwise, false);
-            return;
-        }
-        // Each comparison but the last goes straight to the statements when
-        // it holds; the last goes away when it does not.
-        const statements = label();
-        tests.forEach((test, k) => (k < tests.length - 1 ? branch(test, statements, true) : branch(test, otherwise, false)));
-        mark(statements);
-        // The statements are reached from every comparison, each with its
-        // own left side in A, and with Port A as far as the key reads that
-        // were got to have set it.
-        forget();
+        // Every comparison goes away on the same outcome: when it fails, of
+        // `and` going on when it holds, and when it holds, of `or` going away
+        // when it holds.
+        if (tests.length === 1 || (word === 'or') === when) return meet(tests.map((test) => branch(test, target, when)));
+        // Otherwise each comparison but the last settles it the other way,
+        // straight past the last: `or` going on when it holds, `and` going
+        // away when it holds. The last goes away or not as the whole does.
+        const past = label();
+        const settled = tests.slice(0, -1).map((test) => branch(test, past, !when));
+        const away = branch(tests.at(-1), target, when);
+        const last = state();
+        mark(past);
+        // Past the last comparison come those that settled it, each with
+        // its own left side in A, and with Port A as far as the key reads
+        // that were got to have set it.
+        enter(meet([...settled, last]));
+        return away;
     }
     function statement(text) {
         const L = pieces(text);
@@ -606,19 +698,21 @@ function compile(source) {
                 // brings to the `end`, if it gets there.
                 if (reachable) {
                     block.arms.push(defined);
+                    block.joins.push(state());
                     emit('JMP', 'abs', block.end);
                 }
                 block.chained = true;
                 mark(block.otherwise);
                 defined = new Set(block.entry);
                 reachable = true;
-                // This is reached from the comparisons that failed, so
-                // nothing is known here, and a condition that follows starts
-                // from that. What the condition leaves is known to its arm.
-                forget();
+                // This is reached from the comparisons that failed, and only
+                // from them, so what they knew is known here, and a condition
+                // that follows starts from that. What the condition leaves is
+                // known to its arm.
+                enter(block.away);
                 if (elseIf) {
                     block.otherwise = label();
-                    condition(L, 2, L.length, block.otherwise);
+                    block.away = condition(L, 2, L.length, block.otherwise);
                 } else {
                     block.otherwise = null;
                 }
@@ -672,12 +766,41 @@ function compile(source) {
                     reachable = out.length > 0;
                     if (reachable) defined = onEvery(out);
                 } else {
-                    if (reachable) block.arms.push(defined);
+                    // An `if` that holds only a `break`, a `next` or a `stop`
+                    // is a branch over a jump. It becomes one branch, to
+                    // where the jump goes, taken when the condition holds:
+                    // two bytes where it was five, or the same five when the
+                    // branch cannot reach. Its code is made again, from what
+                    // was known before it, and goes on from what is known
+                    // when the condition fails. A jump that clears decimal
+                    // mode first is two instructions, and stays a jump.
+                    const jump = !block.chained && block.otherwise !== null && items.length === block.body + 1 ? items[block.body] : null;
+                    if (jump && jump.op === 'JMP') {
+                        items.length = block.start;
+                        enter(block.before);
+                        flagsA = block.flagsA;
+                        const end = line;
+                        line = block.line;
+                        condition(block.L, 1, block.L.length, jump.arg, true);
+                        line = end;
+                        reachable = true;
+                        defined = new Set(block.entry);
+                        return;
+                    }
+                    // The ways to the join each bring what they know: the
+                    // arms that jumped there, the last arm if it runs off its
+                    // end, and with no plain `else` a condition that fails.
+                    const ends = block.joins;
+                    if (reachable) {
+                        block.arms.push(defined);
+                        ends.push(state());
+                    }
                     // With no plain `else`, a condition that fails comes
                     // here with what the `if` started with.
                     if (block.otherwise !== null) {
                         mark(block.otherwise);
                         block.arms.push(block.entry);
+                        ends.push(block.away);
                     }
                     // Only names assigned on every path reaching the join can be read.
                     reachable = block.arms.length > 0;
@@ -687,6 +810,9 @@ function compile(source) {
                     // with nothing after it.
                     if (block.chained && reachable) mark(block.end);
                     if (reachable) defined = onEvery(block.arms);
+                    if (ends.length) enter(meet(ends));
+                    else forget();
+                    return;
                 }
             }
             forget();
@@ -784,9 +910,14 @@ function compile(source) {
             inA = name;
             inputReady = false;
         } else if (isIf) {
+            // Where its code starts and what was known there, should the
+            // `end` find a lone jump in it and make the code again.
+            const start = items.length;
+            const before = state();
+            const flags = flagsA;
             const otherwise = label();
-            condition(L, 1, L.length, otherwise);
-            blocks.push({ kind: 'if', entry: new Set(defined), otherwise, end: label(), arms: [], line });
+            const away = condition(L, 1, L.length, otherwise);
+            blocks.push({ kind: 'if', entry: new Set(defined), otherwise, end: label(), arms: [], joins: [], away, line, L, start, before, flagsA: flags, body: items.length });
         } else if (alone('decimal')) {
             // From here to the block's `end` the 6502 adds and subtracts in
             // decimal: the same ADC and SBC, with its D flag set. One flag
@@ -866,7 +997,7 @@ function compile(source) {
                 if (!places.has(name)) fail('Only a row of bytes takes an index on the left of =, and ' + name + ' is not one');
                 const at = element(name, indexed);
                 expression(value.trim());
-                if (at.index !== undefined) emit('LDX', ...operand(at.index));
+                if (at.index !== undefined) indexX(at.index, true);
                 emit('STA', at.mode, at.where);
                 // A variable index is not checked against the row's length, so
                 // the store may land on the row's first byte or any of the 255
@@ -877,6 +1008,11 @@ function compile(source) {
                 return;
             }
             if (places.has(name)) {
+                // One more or one less than itself, in page zero, is INC or DEC,
+                // as for a variable: page zero is RAM on this board, where
+                // INC's second write does nothing a port would notice.
+                const where = places.get(name).where;
+                if (where < 0x100 && places.get(name).count === null && step(name, value)) return;
                 // Written there and then. A is left as the value's own name or
                 // number, which the store has not changed, and never as this
                 // name: the next reading of it has to be a reading.
@@ -887,9 +1023,13 @@ function compile(source) {
             }
             if (counting.has(name)) fail(name + ' is the count of the for it is in, and only the for changes it');
             const zeroPage = FIELDS.get(name) ?? variable(name);
+            if (!FIELDS.has(name) && !assignedAt.has(name)) assignedAt.set(name, line);
+            if (step(name, value)) {
+                defined.add(name);
+                return;
+            }
             expression(value.trim());
             emit('STA', 'zp', zeroPage);
-            if (!FIELDS.has(name) && !assignedAt.has(name)) assignedAt.set(name, line);
             defined.add(name);
             inA = name;
         }

@@ -12,15 +12,16 @@
 # The original's numbers, at the original's places, its displays lit by
 # the monitor's routine and the note played on all eight lines of Port C,
 # as there, with the displays dark while it sounds; Amico's own variables
-# are from $20, and the note's wait at $0100. Three things are not as
-# there:
+# are from $20, and the note's wait at $02, which the original does not
+# use. Three things are not as there:
 # - The original waits five cycles a unit of the note, with DEX. Amico
-#   cannot count so fast, so the wait goes down by five at a time, and
-#   five numbers in a row sound alike. From 48 up, where the note is under
-#   2 kHz, its period is within a fourteenth of the original's, and
-#   from 12 up within three tenths; nearer 0 it is longer still, and the
-#   five numbers nearest 0, which the original sounds at 12 kHz and
-#   higher, all sound at 10 kHz.
+#   cannot count one in five cycles, so the wait goes up by four at a
+#   time, in twenty, and four numbers in a row sound alike. From
+#   48 up, where the note is under 2 kHz, its period is within a
+#   thirteenth of the original's, and from 100 up within a twenty-fifth;
+#   from 12 up within a quarter; nearer 0 it is longer still, and the
+#   four numbers nearest 0, which the original sounds at 14 kHz and
+#   higher, all sound at near 13 kHz.
 # - Found, the original counts its showings between squawks at $01; here
 #   a variable counts them, for want of the bytes. $01 is 0 before them
 #   and after, in both.
@@ -46,10 +47,9 @@ byte typed at $06
 byte place at $07
 # The last step: how much nearer, or further, the last guess came.
 byte step at $08
-# The note's wait. Counted by five, outside page zero, it takes 24 cycles
-# a time, near the original's DEX at five a unit; the supplement's
-# Asteroidi pauses on $0100 too.
-byte wait at $0100
+# The note's wait. Counted by four in page zero, it takes 20 cycles a
+# time, the original's DEX at five a unit.
+byte wait at $02
 # The 8255's Port C, where the loudspeaker is, and its mode word.
 byte port_c at $fd02
 byte control at $fd03
@@ -99,16 +99,16 @@ loop
             port_c = $ff
             wait = 0 - note
             loop
-                wait = wait + 5
-                if wait < 5
+                wait = wait + 4
+                if wait < 4
                     break
                 end
             end
             port_c = 0
             wait = 0 - note
             loop
-                wait = wait + 5
-                if wait < 5
+                wait = wait + 4
+                if wait < 4
                     break
                 end
             end
@@ -171,16 +171,16 @@ loop
         port_c = $ff
         wait = 0 - squawk
         loop
-            wait = wait + 5
-            if wait < 5
+            wait = wait + 4
+            if wait < 4
                 break
             end
         end
         port_c = 0
         wait = 0 - squawk
         loop
-            wait = wait + 5
-            if wait < 5
+            wait = wait + 4
+            if wait < 4
                 break
             end
         end

@@ -153,7 +153,9 @@ test('the room the page speaks of is the room the compiler gives', () => {
     // in which of the two the compiler names: the variables are counted
     // first, and 96 of them pass where 97 do not.
     const names = (count) => Array.from({ length: count }, (_, i) => 'v' + i);
-    const using = (count) => names(count).map((name) => name + ' = 0\n').join('') +
+    // The line between the two halves leaves A holding none of them, so
+    // that each one more is an INC, which reads its name.
+    const using = (count) => names(count).map((name) => name + ' = 0\n').join('') + 'display.data = 0\n' +
         names(count).map((name) => name + ' = ' + name + ' + 1\n').join('');
     const most = AmicoProgram.build(using(ROOM.variables));
     assert.equal(most.ok, false);

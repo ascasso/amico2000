@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys: a find, flights from a guess, from waiting and from a digit
   equal to the count, a guess more than 80 away and the right number
   refused, as the original's faults have it; a round within a fiftieth
-  of its time. Its note's period is within a fourteenth of the
+  of its time. Its note's period is within a thirteenth of the
   original's from 48 up and longer nearer 0, which its header says;
   `tests/amico-games.test.js`. Asked for by the owner.
 - Duesette of the supplement as an example of Amico,
@@ -783,6 +783,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- **Tighter code for Amico.** The compiler writes what a hand would
+  where it can see it, and no word of the language changes: `INC` and
+  `DEC` for one more or one less than a variable, a display field or a
+  byte named in page zero; no `CMP #$00` where the flags already answer;
+  an `if` that holds only a `break`, a `next` or a `stop` as one branch;
+  what A, X and Port A's direction hold kept where the ways out of an
+  `if` meet; X not loaded with what it holds; and a branch that cannot
+  reach goes by a `JMP` to the same place, where there is one, instead
+  of round one of its own. Inside a `decimal` block `+ 1` stays a sum and
+  a comparison after a sum keeps its `CMP`. Of 6,000 generated programs,
+  compiled beside the compiler before it, none is longer and 4,911 are
+  shorter, 5% fewer bytes; the supplement's seven games are 21 to 110
+  bytes shorter and `matches` six. `tests/compiler-tighter.test.js`;
+  `tests/helpers/amico-sizes.js` makes the comparison. Asked for by the
+  owner.
+- **Four games set to the original's time again**, since they count
+  their own steps and the code is quicker: Asteroidi's pause between
+  digits, the slot machine's after a showing, Duesette's dark spell
+  between blinks, and Caccia al numero's note, whose wait is now in page
+  zero at `$02` and counts by four. Its period is within a thirteenth of
+  the original's from 48 up, where it was a fourteenth, and within a
+  twenty-fifth from 100 up, with four numbers in a row alike where five
+  were. The game tests hold each to its original, as before.
 - **Back to the emulator**, at the top of the page where Amico is
   written, brings the emulator's own window forward as it is, if the page
   can find it, instead of loading the emulator again in the Amico page's

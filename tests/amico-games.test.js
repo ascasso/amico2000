@@ -1316,8 +1316,8 @@ test('Number hunt plays as the original, read for read, when the number is keyed
     assert.equal(firstDifference(original.slice(0, found), amico.slice(0, found)), '');
 
     // The squawk's periods: each is the note's for the number at $00 as
-    // it sounds, the original's 10 x N + 31 cycles, Amico's 48 x n + 51,
-    // n the number over five rounded up.
+    // it sounds, the original's 10 x N + 31 cycles, Amico's 40 x n + 39,
+    // n the number over four rounded up.
     const squawk = (m, period) => {
         huntGame(m, find(), 1200);
         const rises = [];
@@ -1334,7 +1334,7 @@ test('Number hunt plays as the original, read for read, when the number is keyed
         }
     };
     squawk(boardWith('caccia-al-numero-0200.hex'), (n) => 10 * n + 31);
-    squawk(amicoBoard('hunt.amico'), (n) => 48 * Math.ceil(n / 5) + 51);
+    squawk(amicoBoard('hunt.amico'), (n) => 40 * Math.ceil(n / 4) + 39);
 });
 
 test('Number hunt flees as the original, from a guess that comes nearer by no less than the last, and while we wait', () => {
@@ -1366,7 +1366,7 @@ test('Number hunt flees as the original, from a guess that comes nearer by no le
     assert.deepEqual([...new Set(hidden)], [0, 0x0b, 0x0c], 'hidden at $0B, and at the digit C gone to $0C');
 });
 
-test('Number hunt sounds its note on all eight lines of Port C with the displays dark, at the original\'s pitch within a fourteenth from 48 up', () => {
+test('Number hunt sounds its note on all eight lines of Port C with the displays dark, at the original\'s pitch within a thirteenth from 48 up and a twenty-fifth from 100 up', () => {
     // The period of the note for the number at $03, from the program's own
     // rounds: the cycles from one write of $FF to Port C to the next.
     const period = (m, note) => {
@@ -1393,17 +1393,18 @@ test('Number hunt sounds its note on all eight lines of Port C with the displays
         assert.equal(m.speaker.level, 8, 'all eight lines high');
         return { cycles: highs[2] - highs[1], dark };
     };
-    for (const note of [0, 1, 7, 16, 24, 48, 51, 64, 100, 128, 200, 255]) {
+    for (const note of [0, 1, 7, 16, 24, 48, 49, 51, 64, 100, 101, 128, 200, 255]) {
         const original = period(boardWith('caccia-al-numero-0200.hex', { 0x04: 0x37 }), note);
         const amico = period(amicoBoard('hunt.amico'), note);
         // The original's period is 10 x note + 31 cycles, note 0 as 256.
         assert.equal(original.cycles, 10 * (note || 256) + 31, `note ${note}`);
         assert.ok(original.dark && amico.dark, 'the displays are dark while it sounds');
         const ratio = amico.cycles / original.cycles;
-        // Amico's is 48 x n + 51 cycles, n the note over five, rounded up.
-        assert.equal(amico.cycles, 48 * Math.ceil((note || 256) / 5) + 51, `note ${note}`);
-        if (note === 0 || note >= 48) assert.ok(Math.abs(ratio - 1) < 1 / 14, `note ${note}: ${amico.cycles} against ${original.cycles}`);
-        else if (note >= 16) assert.ok(ratio > 1 && ratio < 1.3, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        // Amico's is 40 x n + 39 cycles, n the note over four, rounded up.
+        assert.equal(amico.cycles, 40 * Math.ceil((note || 256) / 4) + 39, `note ${note}`);
+        if (note === 0 || note >= 100) assert.ok(Math.abs(ratio - 1) < 1 / 25, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        if (note === 0 || note >= 48) assert.ok(Math.abs(ratio - 1) < 1 / 13, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        else if (note >= 16) assert.ok(ratio > 1 && ratio < 1.25, `note ${note}: ${amico.cycles} against ${original.cycles}`);
         else assert.ok(ratio > 1, `note ${note}: ${amico.cycles} against ${original.cycles}`);
     }
 });

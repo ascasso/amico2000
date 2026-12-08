@@ -56,10 +56,21 @@ function layout(items, symbols) {
             else end += item.long ? 5 : WIDTH[item.mode];
         }
         changed = false;
+        const reaches = (item, to) => to - (item.pc + 2) >= -128 && to - (item.pc + 2) <= 127;
         for (const item of items) {
             if (item.mode !== 'rel' || item.long) continue;
-            const offset = symbols.get(item.arg) - (item.pc + 2);
-            if (offset < -128 || offset > 127) {
+            item.via = undefined;
+            // A branch to an address outside the program, the monitor's
+            // $FE22 when an `if` holds only a `stop`, never reaches.
+            if (typeof item.arg === 'string' && reaches(item, symbols.get(item.arg))) continue;
+            // One that does not reach goes to a JMP to the same place that it
+            // does reach, as a hand would: a JMP of the program's, or the one
+            // in a long branch. Only if there is none does it go round a JMP
+            // of its own. Which JMP is chosen again each time round, since
+            // the code between may have grown.
+            item.via = items.find((other) => other !== item && other.arg === item.arg &&
+                (other.op === 'JMP' ? reaches(item, other.pc) : other.long && reaches(item, other.pc + 2)));
+            if (!item.via) {
                 item.long = true;
                 changed = true;
             }
@@ -128,9 +139,12 @@ function assemble(items) {
                 row(pc + i, bytes, '.byte ' + bytes.map(b => '$' + hex(b)).join(', '), line, item);
             }
         } else {
-            const value = typeof arg === 'string' ? symbols.get(arg) : arg;
+            // A branch that goes by another JMP names where that JMP is: in a
+            // long branch, after its own branch of two bytes.
+            const by = item.via && !item.long ? item.via.pc + (item.via.op === 'JMP' ? 0 : 2) : undefined;
+            const value = by ?? (typeof arg === 'string' ? symbols.get(arg) : arg);
             if (mode !== 'implied' && !Number.isInteger(value)) throw new Error('Undefined assembly operand ' + arg);
-            const operand = typeof arg === 'string' ? arg : '$' + hex(value ?? 0, WIDTH[mode] === 3 ? 4 : 2);
+            const operand = typeof arg === 'string' && by === undefined ? arg : '$' + hex(value ?? 0, WIDTH[mode] === 3 || mode === 'rel' ? 4 : 2);
             if (item.long) {
                 row(pc, [OPCODES[INVERSE[op]].rel, 3], INVERSE[op] + ' *+5', line);
                 row(pc + 2, [0x4c, value & 255, value >> 8], 'JMP ' + operand, line);

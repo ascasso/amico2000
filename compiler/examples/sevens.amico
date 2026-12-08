@@ -132,7 +132,7 @@ loop
         for i in 0..3
             segment[i] = bene[i]
         end
-        for i in 54..1
+        for i in 87..1
             loop
                 random = random + 1
                 if random == 0
