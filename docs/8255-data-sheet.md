@@ -29,6 +29,7 @@ Quoted as printed, with the page of the data book.
 | Inputs float | 3-104 | "all 24 lines will be in the high impedance state" |
 | A mode word clears the outputs | 3-104 | "All of the output registers, including the status flip-flops, will be reset whenever the mode is changed." |
 | Bit 4 of a mode word is Port A's direction | 3-104, Figure 6, Mode Definition Format | "PORT A 1 = INPUT 0 = OUTPUT", on D4, with "MODE SET FLAG 1 = ACTIVE" on D7 |
+| Bit 1 is Port B's, bits 3 and 0 are Port C's halves | the same figure | Port B on D1; "PORT C (UPPER)" on D3 and "PORT C (LOWER)" on D0, each "1 = INPUT 0 = OUTPUT" |
 | Mode 0 outputs hold their value | 3-105, Mode 0 Basic Functional Definitions | "Outputs are latched." "Inputs are not latched." |
 | The control register cannot be read | 3-102 | "No Read operation of the Control Word Register is allowed." |
 | The pins | 3-103, Pin Configuration | PA7 is pin 37; PB0 to PB7 are pins 18 to 25; RESET is pin 35 |
@@ -40,6 +41,20 @@ Quoted as printed, with the page of the data book.
 - **Port A's direction.** Taken from bit 4 of a mode word. The ROMs agreed
   before the sheet was read: they write only `$89` and `$99`, which differ in
   that bit alone. Only the phase LEDs depend on it.
+- **Port B's and Port C's directions.** Taken from bits 1, 3 and 0 since
+  2026-12-08, when the supplement's Caccia al numero (page 107) was found
+  to write `$92`: Port C an output for a loudspeaker, Ports A and B inputs.
+  Port B set to input lets its lines float, and everything they drive on
+  the board is TTL, which reads a floating input as high, so the emulator
+  gives the board `$FF` from them: the 74LS145 gets 15 and lights no digit
+  and selects no key row, the LEDs' gates see bit 7 high, and the latch's
+  clear and REG IN see their lines high. Reading `$FD01` gives the same.
+  Port C's lines that are outputs and high are what the loudspeaker hears
+  (`connectSpeaker()` in `amico2000.js`). A reset leaves all three ports
+  inputs, so a program that drives Port B without first writing a mode word
+  selects nothing; the monitor's `$FEDA` writes `$99` before anything else.
+  That floating lines read high is TTL's behaviour and not this sheet's
+  fact; it is not seen on a board.
 - **The pins.** The supplement's schematic (page 28) labels the 8255 by pin
   number, and these are what turn its pins 37, 18, 23, 24 and 25 into Port A
   bit 7 and Port B bits 0, 5, 6 and 7. See Cassette Sound Format in

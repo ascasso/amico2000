@@ -215,9 +215,13 @@ Machine emulation layer that connects CPU to hardware:
   - $FD01 (Port B): Digit select bits 0-5 / Keyboard row scan bits 0-3.
     Also bit 0, low to clear the cassette latch; bits 5 and 6, the level sent
     to the recorder; and bit 7, which enables the phase LEDs
-  - $FD02 (Port C): Expansion port (unused)
-  - $FD03: Control register. Bit 4 of a mode word is Port A's direction,
-    which only the phase LEDs depend on
+  - $FD02 (Port C): Expansion port. Nothing on the board uses it; a
+    loudspeaker can be wired to it, `connectSpeaker()`
+  - $FD03: Control register. A mode word sets the ports' directions: bit 4
+    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. Neither ROM
+    makes Port B an input or Port C an output. A reset makes all three
+    inputs, and Port B's floating lines read high to the board, selecting
+    no digit and no key row (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
   three places the emulator knowingly differs from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;

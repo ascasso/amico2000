@@ -28,7 +28,11 @@ class Amico2000 {
             portB: 0x00,    // Digit select / control
             portC: 0x00,    // General I/O (expansion port)
             control: 0x00,  // 8255 control register
-            portAInput: true  // Port A's direction, from the last mode word
+            // The ports' directions, from the last mode word. A reset leaves
+            // every port an input, as the 8255's data sheet has it.
+            portAInput: true,
+            portBInput: true,
+            portCInputs: 0xFF  // Port C's lines that are inputs, as a mask
         };
 
         // Fix for #2: mock cassette storage used by traps for the optional IC10 ROM entry points.
@@ -48,6 +52,11 @@ class Amico2000 {
             heardUpTo: 0,     // the CPU cycle the latch was last brought up to
             outLevel: 0       // REG IN: how many of Port B bits 5 and 6 are high
         };
+        // A loudspeaker on Port C, which the board does not have: the
+        // supplement's Caccia al numero (page 107) has one wired from Port C
+        // to ground. `device` hears it, `level` is how many of the port's
+        // lines drive it high. See connectSpeaker().
+        this.speaker = { device: null, level: 0 };
         // The phase LEDs D4-D7: which are on now (bits 0-3), since which cycle,
         // and for how many cycles each has been on out of `counted`, since
         // takePhaseLEDs() last asked.
@@ -319,7 +328,7 @@ class Amico2000 {
                 this._settleTapeLatch();
                 return (this._scanKeyboard() & 0x7F) | (this.tape.latch << 7);
             case 1:  // Port B
-                return this.pia.portB;
+                return this._portBLines();
             case 2:  // Port C
                 return this.pia.portC;
             case 3:  // Control register
@@ -346,8 +355,9 @@ class Amico2000 {
                 this._updateDisplay();
                 this._driveTapeOut();
                 break;
-            case 2:  // Port C - Expansion
+            case 2:  // Port C - Expansion, and the loudspeaker on it
                 this.pia.portC = value;
+                this._driveSpeaker();
                 break;
             case 3:  // Control register
                 this.pia.control = value;
@@ -356,8 +366,21 @@ class Amico2000 {
                 // write are $89 and $99, which differ in that bit alone, $99
                 // before reading the keys or the tape on Port A and $89
                 // before writing segments or LED patterns to it.
+                //
+                // Port B's direction is bit 1, and Port C's is two halves,
+                // bit 0 for lines 0-3 and bit 3 for lines 4-7 (the data
+                // sheet's Mode Definition Format). Neither ROM sets Port B or
+                // Port C to output: both words have bit 1 clear and bits 0
+                // and 3 set. The supplement's Caccia al numero writes $92,
+                // Port C an output for its loudspeaker and Ports A and B
+                // inputs, which leaves the displays dark while it sounds.
                 if (value & 0x80) {
                     this.pia.portAInput = (value & 0x10) !== 0;
+                    this.pia.portBInput = (value & 0x02) !== 0;
+                    this.pia.portCInputs = (value & 0x01 ? 0x0F : 0) | (value & 0x08 ? 0xF0 : 0);
+                    this._updateDisplay();
+                    this._driveTapeOut();
+                    this._driveSpeaker();
                 }
                 break;
         }
@@ -423,15 +446,58 @@ class Amico2000 {
         if (tape.recorder && now > tape.heardUpTo &&
             tape.recorder.heard(tape.heardUpTo / Amico2000.CLOCK_HZ, now / Amico2000.CLOCK_HZ)) {
             tape.latch = 1;
-        } else if (!(this.pia.portB & 0x01)) {
+        } else if (!(this._portBLines() & 0x01)) {
             tape.latch = 0;
         }
         tape.heardUpTo = now;
     }
 
+    /**
+     * Port B's lines as the board sees them.
+     *
+     * While Port B is an output they carry its latch. Set to input by a mode
+     * word, the 8255 lets them float ("high impedance", in the data sheet),
+     * and every input they go to on the board is TTL, which reads a floating
+     * line as high: the 74LS145, the latch's clear, the LEDs' gates and the
+     * resistors to REG IN. So all eight read high, and the 74LS145 is given
+     * 15, which selects neither a digit nor a key row. Read from the data
+     * sheet and the schematic, not seen on a board.
+     */
+    _portBLines() {
+        return this.pia.portBInput ? 0xFF : this.pia.portB;
+    }
+
+    /**
+     * Wire a loudspeaker to Port C, or pass null to take it away.
+     *
+     * The board has none. The supplement's Caccia al numero asks for one: "Un
+     * semplice altoparlante collegato un capo a massa e uno ai piedini della
+     * porta C", louder the more of the pins are wired in parallel (page 107).
+     * Here all eight are. A speaker is any object with `level(level, time)`,
+     * told the number of Port C's lines that drive it high, 0 to 8, whenever
+     * it changes, with the time in seconds on the board's clock. Lines that
+     * are inputs float and drive nothing. The machine's clock goes back to
+     * zero at RES, and a speaker has to allow for that.
+     */
+    connectSpeaker(device) {
+        this.speaker.device = device;
+        return device;
+    }
+
+    /** Port C or its direction changed: tell the loudspeaker, if any. */
+    _driveSpeaker() {
+        let lines = this.pia.portC & ~this.pia.portCInputs & 0xFF;
+        let level = 0;
+        for (; lines; lines &= lines - 1) level++;
+        if (level !== this.speaker.level) {
+            this.speaker.level = level;
+            if (this.speaker.device) this.speaker.device.level(level, this._boardTime());
+        }
+    }
+
     /** Port B was written: pass a change of the output level to the recorder. */
     _driveTapeOut() {
-        const portB = this.pia.portB;
+        const portB = this._portBLines();
         const level = ((portB >> 5) & 1) + ((portB >> 6) & 1);
         if (level !== this.tape.outLevel) {
             this.tape.outLevel = level;
@@ -500,7 +566,7 @@ class Amico2000 {
      * reads.
      */
     _phaseLEDsNow() {
-        if (!(this.pia.portB & 0x80)) return 0;
+        if (!(this._portBLines() & 0x80)) return 0;
         const lines = this.pia.portAInput ? this._scanKeyboard() : this.pia.portA;
         return lines & 0x0F;
     }
@@ -548,7 +614,7 @@ class Amico2000 {
         // Port B contains both mode selection and digit index
         // Port A contains the segment pattern
 
-        const portB = this.pia.portB;
+        const portB = this._portBLines();
         const segmentPattern = this.pia.portA & 0x7F;
 
         // PB1-PB4 drive the 74LS145, whose outputs 4 to 9 switch the six
@@ -600,7 +666,7 @@ class Amico2000 {
      */
     getDisplay() {
         const now = this.cpu.cycles;
-        const portB = this.pia.portB;
+        const portB = this._portBLines();
         // The digit selected at this moment, by the test _updateDisplay() uses.
         const driven = this.pia.portA & 0x7F ? ((portB >> 1) & 0x0F) - 4 : -1;
         return this.display.map((pattern, digit) => (
@@ -622,7 +688,7 @@ class Amico2000 {
     // =========================================================================
     
     _scanKeyboard() {
-        const portB = this.pia.portB;
+        const portB = this._portBLines();
         let result = 0xFF;  // No keys pressed (all bits high)
 
         // PB1-PB4 drive the 74LS145, whose outputs 0, 1 and 2 are the three
@@ -1279,10 +1345,19 @@ class Amico2000 {
         // that is running is stopped by the monitor's reset entry, a moment
         // from now; see _workRecorder().
         this._countPhaseLEDs();
+        // The 8255's reset makes Port C an input, which silences the
+        // loudspeaker: say so under the old clock.
+        if (this.speaker.level) {
+            this.speaker.level = 0;
+            if (this.speaker.device) this.speaker.device.level(0, this._boardTime());
+        }
         this.cpu.reset();
         this.display = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
         this.displayDriven.fill(-Infinity);
-        this.pia = { portA: 0, portB: 0, portC: 0, control: 0, portAInput: true };
+        this.pia = {
+            portA: 0, portB: 0, portC: 0, control: 0,
+            portAInput: true, portBInput: true, portCInputs: 0xFF
+        };
         this.phaseLEDs.on = 0;
         this.phaseLEDs.since = 0;
         this.tape.heardUpTo = 0;

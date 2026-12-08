@@ -1302,6 +1302,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The 8255's Port B and Port C now take their directions from a mode word,
+  as Port A did, and a reset leaves all three inputs, as the data sheet
+  has it. Port B set to input lets its lines float, and the board's TTL
+  reads them high: no digit is lit and no key row selected, where the
+  emulator went on driving the digit last selected. Neither ROM makes
+  Port B an input; the supplement's Caccia al numero does, with the mode
+  word `$92`, while it sounds a loudspeaker on Port C, and on the board
+  its displays are dark then. Port C's lines that are outputs and high
+  can be heard by a loudspeaker connected with `connectSpeaker()`.
+  `tests/pia-directions.test.js`; four tests that drove Port B on a board
+  just reset now give it the monitor's mode word first.
 - The home page's date in `sitemap.xml` is 2026-12-08, for the fix that
   day that lights a digit selected with Port B bit 0 low, which changes
   what the board on the page shows. Found by the automated review of

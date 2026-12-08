@@ -15,6 +15,18 @@ const { bootedMachine } = require('./helpers/machine');
 
 const PORT_A = 0xFD00;
 const PORT_B = 0xFD01;
+const CONTROL = 0xFD03;
+
+/**
+ * A board a moment after power-on, with the 8255 set as the monitor's INIZIO
+ * sets it ($FEDA), Port A in and Port B out. A reset leaves every port an
+ * input, and Port B selects no key row until a mode word makes it an output.
+ */
+function scanningMachine() {
+    const amico = bootedMachine();
+    amico.cpu.write(CONTROL, 0x99);
+    return amico;
+}
 const GETKEY = 0xFF57;
 const NO_KEY = 0x15;
 
@@ -67,7 +79,7 @@ test('a pressed key can be scanned outside a browser', () => {
     // scan that found a pressed key threw a ReferenceError in Node.
     assert.equal(typeof window, 'undefined', 'this check needs a window-less runtime');
 
-    const amico = bootedMachine();
+    const amico = scanningMachine();
     amico.keyDown('5');
     amico.cpu.write(PORT_B, 0x01);  // select row 0, as the monitor does
 
@@ -87,7 +99,7 @@ test('a key row is chosen by PB1-PB4, as the 74LS145 has it, whatever bit 0 is',
     for (const [key, row] of [['5', 0], ['9', 1], ['e', 2]]) {
         assert.equal(bootedMachine().keyMap[key][0], row);
         for (let portB = 0; portB < 0x100; portB++) {
-            const amico = bootedMachine();
+            const amico = scanningMachine();
             amico.keyDown(key);
             amico.cpu.write(PORT_B, portB);
             const heard = (amico.cpu.read(PORT_A) & 0x7F) !== 0x7F;
@@ -101,7 +113,7 @@ test('every key decodes in the monitor to the code its function needs', () => {
         Object.keys(EXPECTED_CODES).sort(), 'keyMap and the expected codes must list the same keys');
 
     for (const [key, expected] of Object.entries(EXPECTED_CODES)) {
-        const amico = bootedMachine();
+        const amico = scanningMachine();
         amico.keyDown(key);
         assert.equal(decodedCode(amico), expected,
             `${key} must decode to $${expected.toString(16).toUpperCase()}`);
