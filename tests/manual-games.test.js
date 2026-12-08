@@ -1,9 +1,9 @@
 'use strict';
 
-// Three games of the Sperimentare supplement's Appendice 2, as transcribed in
+// Five games of the Sperimentare supplement's Appendice 2, as transcribed in
 // docs/manual-extraction/listings/, run on the emulated board with the real
-// monitor: Atterraggio lunare (page 108), Filetto (109) and Battaglia navale
-// (110). The README there says what reading and running them found; this
+// monitor: Asteroidi (page 102), Atterraggio lunare (108), Filetto (109),
+// Battaglia navale (110) and Slot machine (111). The README there says what reading and running them found; this
 // holds the transcriptions to it, so that a finding written wrong shows,
 // and pins their bytes, so that a byte changed by mistake shows.
 //
@@ -15,14 +15,16 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the three listings are as long as the pages print them', () => {
+test('the five listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
     assert.deepEqual(lengths('battaglia-navale-0200.hex'), [[0x0200, 334]]);
+    assert.deepEqual(lengths('asteroidi-0200.hex'), [[0x0200, 278]]);
+    assert.deepEqual(lengths('slot-machine-0200.hex'), [[0x0200, 209]]);
 });
 
-test('the three listings hold the bytes read off the page, three readings agreeing', () => {
+test('the five listings hold the bytes read off the page, three readings agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -34,6 +36,8 @@ test('the three listings hold the bytes read off the page, three readings agreei
     assert.equal(sha256('atterraggio-lunare-0200.hex'), 'a91f2d68cbfd7af1ff45afe2cce83abf112ba8af6453229bb8969d376bbbba5a');
     assert.equal(sha256('filetto-0100.hex'), '184a424df8fadd9af7986d23306a2eb033b3d55f9f65b23e0c72ffca398db05e');
     assert.equal(sha256('battaglia-navale-0200.hex'), 'c3a6fb6c3957f22c9997543d7dae512b35206f756669ad41923e636f59ab5192');
+    assert.equal(sha256('asteroidi-0200.hex'), '72f68de93ed70c08d0187927e8097a7ea3ccf46b63543ccf406737f75e92bcb7');
+    assert.equal(sha256('slot-machine-0200.hex'), 'd4fce6e99ca11eb7f791d1834413dc931bae527308dcc2cd9bb39ab3ddeed596');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -245,4 +249,203 @@ test('Battaglia navale counts a square hit again, unless it was the shot just be
     fire(miss);
     fire(ship[0]);
     assert.equal(shown(m), 'DEAD06', 'one square, hit three times, sinks the ship');
+});
+
+// ---- Asteroidi ---------------------------------------------------------
+
+const { plan, fly, columnOf } = require('./helpers/asteroids');
+
+/** The score of Asteroidi, kept at $F9-$FB in decimal, as a number. */
+function asteroidsScore(m) {
+    const bcd = (at) => (m.cpu.memory[at] >> 4) * 10 + (m.cpu.memory[at] & 15);
+    return bcd(0xfb) * 10000 + bcd(0xfa) * 100 + bcd(0xf9);
+}
+
+/**
+ * The rows the original brings down, as printed: from $02D5, then, when the
+ * low byte of its pointer at $E2 comes round past $FF, from $0200, and back
+ * to $0200 each time that byte reaches $30. The pointer's high byte stays 2.
+ */
+function asteroidsRows(m, count) {
+    const rows = [];
+    for (let low = 0xd5; rows.length < count; low = (low + 1) & 0xff) {
+        if (low === 0x30) low = 0;
+        rows.push(m.cpu.memory[0x0200 + low]);
+    }
+    return rows;
+}
+
+test('Asteroidi brings a row down every 48 showings, and an asteroid falls on a ship left alone', () => {
+    const m = boardWith('asteroidi-0200.hex');
+    m.cpu.PC = 0x0200;
+    const rows = [];
+    while (m.cpu.PC !== 0x02c8 && m.cpu.cycles < 30e6) {
+        if (m.cpu.PC === 0x02b1) rows.push(m.cpu.cycles);    // INC $E2
+        m.cpu.step();
+    }
+    // The first row waits for $E9 to come round from what memory held,
+    // zero here; then $30 showings to a row, of six digits each.
+    assert.equal(rows.length, 3);
+    const seconds = (cycles) => cycles / 1e6;
+    assert.ok(Math.abs(seconds(rows[0]) - 8.87) < 0.05, seconds(rows[0]));
+    assert.ok(Math.abs(seconds(rows[1] - rows[0]) - 1.66) < 0.02, seconds(rows[1] - rows[0]));
+    // The ship starts in the fourth digit, and the fourth row, $02D8, has
+    // an asteroid there. The score is shown, in decimal.
+    assert.equal(m.cpu.memory[0xe7], 0x04);
+    assert.equal(m.cpu.memory[0x02d8], 0x04);
+    tick(m, 200000);
+    assert.equal(asteroidsScore(m), 3);
+    assert.equal(shown(m), '000003');
+});
+
+test('Asteroidi moves the ship with 0 and 3, and stops it at either end', () => {
+    const m = boardWith('asteroidi-0200.hex');
+    m.cpu.PC = 0x0200;
+    const ship = () => m.cpu.memory[0xe7];
+    // A key down for `reads` reads of the keys, every fifth showing.
+    const hold = (key, reads) => {
+        m.keyDown(key);
+        for (let n = 0; n < reads; n++) {
+            while (m.cpu.PC !== 0x0229) m.cpu.step();
+            m.cpu.step();
+        }
+        m.keyUp(key);
+        while (m.cpu.PC !== 0x0212) m.cpu.step();   // the move made
+    };
+    while (m.cpu.PC !== 0x0212) m.cpu.step();   // past copying its numbers in
+    assert.equal(ship(), 0x04);
+    hold('0', 1);
+    assert.equal(ship(), 0x08, 'one place left for one read of the keys');
+    hold('0', 5);
+    assert.equal(ship(), 0x20, 'held, it goes on, as far as the leftmost digit');
+    hold('3', 8);
+    assert.equal(ship(), 0x01, 'and right as far as the rightmost');
+    hold('5', 2);
+    assert.equal(ship(), 0x01, 'other keys do nothing');
+});
+
+test('Asteroidi reads its own code as asteroids after its field, and no pilot scores more than 48', () => {
+    const m = boardWith('asteroidi-0200.hex');
+    // After $02FF the pointer's low byte comes round to $00, its high byte
+    // stays $02: the rows are the program from $0200. $0215 is $FF, a row
+    // across all six digits, but the field ends sooner: six rows into the
+    // program the ship can be nowhere.
+    const rows = asteroidsRows(m, 200);
+    assert.deepEqual(rows.slice(43, 46), [0xa9, 0x00, 0x85]);
+    assert.equal(m.cpu.memory[0x0215] & 0x3f, 0x3f);
+    const best = plan(rows, columnOf(0x04));
+    assert.equal(best.reached, 48);
+
+    // Flown that way, with the keys, it is hit at 48.
+    m.cpu.PC = 0x0200;
+    fly(m, {
+        columns: best.columns,
+        atKeyRead: (b) => b.cpu.PC === 0x0226,
+        afterKeyRead: (b) => b.cpu.PC === 0x0229,
+        state: (b) => ({ step: asteroidsScore(b), ship: columnOf(b.cpu.memory[0xe7]) }),
+        over: (b) => b.cpu.PC === 0x02c8,
+        cycles: 120e6
+    });
+    assert.equal(m.cpu.PC, 0x02c8, 'the ship was hit');
+    assert.equal(asteroidsScore(m), 48);
+    assert.equal(m.cpu.memory[0xe2], 0x05, 'by the row at $0205');
+});
+
+// ---- Slot machine ------------------------------------------------------
+
+/** The reels from the left: $04, $03 and $02. */
+const reels = (m) => [0x04, 0x03, 0x02].map((at) => m.cpu.memory[at]);
+
+/**
+ * One play of the Slot machine from `tokens`, with its number at $09 made,
+ * just after it is shifted, to give the reels the patterns `[left, middle,
+ * right]`, each 0 to 3 for $40, $42, $44 and $46. Ends when the program
+ * waits for the next key, or after twenty seconds.
+ */
+function spin(stops, tokens = 0x25) {
+    const m = boardWith('slot-machine-0200.hex');
+    m.cpu.PC = 0x0200;
+    tick(m, 300000);
+    m.cpu.memory[0x05] = tokens;
+    const [left, middle, right] = stops;
+    m.keyDown('1');
+    const start = m.cpu.cycles;
+    let made = false;
+    while (m.cpu.cycles - start < 20e6) {
+        if (m.cpu.cycles - start > 50000) m.keyUp('1');
+        if (m.cpu.PC === 0x0228 && !made) {
+            m.cpu.memory[0x09] = (left << 1) | (middle << 3) | (right << 5) | 1;
+            made = true;
+        }
+        if (made && m.cpu.PC === 0x020b) break;
+        m.cpu.step();
+    }
+    return { m, seconds: (m.cpu.cycles - start) / 1e6 };
+}
+
+test('Slot machine starts with 25 tokens on the two right-hand digits', () => {
+    const m = boardWith('slot-machine-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    // Its five digits are driven with Port B at $0A to $12, bit 0 low.
+    assert.equal(shown(m).slice(4), '25');
+    assert.equal(m.cpu.memory[0x05], 0x25);
+});
+
+test('Slot machine pays as its code says, and the page\'s table leaves out three', () => {
+    const paid = {};
+    for (let left = 0; left < 4; left++) {
+        for (let middle = 0; middle < 4; middle++) {
+            for (let right = 0; right < 4; right++) {
+                const { m } = spin([left, middle, right]);
+                assert.deepEqual(reels(m), [left, middle, right].map((n) => 0x40 | (n << 1)));
+                // A play costs one: 25 becomes 24 before anything is paid.
+                const won = Number(m.cpu.memory[0x05].toString(16)) - 24;
+                paid[won] = (paid[won] || 0) + 1;
+                if (left === middle && middle === right) {
+                    assert.equal(won, [15, 7, 5, 4][left], `three of $${(0x40 | (left << 1)).toString(16)}`);
+                } else {
+                    assert.equal(won, left === 3 ? 2 : 0, `${left} ${middle} ${right}`);
+                }
+            }
+        }
+    }
+    // 19 combinations win of 64. The page draws 16: the three triples that
+    // pay 15, 7 and 4, and 13 of the 15 that pay 2. Three of $44, which
+    // pays 5, is not among them.
+    assert.deepEqual(paid, { 0: 45, 2: 15, 4: 1, 5: 1, 7: 1, 15: 1 });
+});
+
+test('Slot machine stops at 99 tokens, and gives no credit at none', () => {
+    const top = spin([0, 0, 0], 0x99);
+    assert.equal(top.m.cpu.memory[0x05], 0x99, '98 and 15 more is 99');
+    const broke = spin([0, 1, 2], 0x01);
+    assert.equal(broke.m.cpu.memory[0x05], 0x00);
+    assert.ok(broke.seconds >= 20, 'with nothing left it never waits for another key');
+    press(broke.m, '1');
+    tick(broke.m, 4e6);
+    assert.equal(broke.m.cpu.memory[0x05], 0x00);
+    assert.equal(shown(broke.m).slice(4), '00');
+});
+
+test('Slot machine\'s number is the time the key took, and the reels stop from the left', () => {
+    // At each showing of the displays while no key is down $09 goes up by
+    // one; it is shifted once, and the reels take two bits each from it.
+    const m = boardWith('slot-machine-0200.hex');
+    m.cpu.PC = 0x0200;
+    tick(m, 300000);
+    const before = m.cpu.memory[0x09];
+    let showings = 0;
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < 1e6) {
+        if (m.cpu.PC === 0x0210) showings++;      // INC $09
+        m.cpu.step();
+    }
+    assert.equal((m.cpu.memory[0x09] - before) & 0xff, showings & 0xff);
+    assert.ok(showings > 200 && showings < 300, `${showings} showings in a second`);
+
+    const { m: played, seconds } = spin([1, 2, 3]);
+    assert.deepEqual(reels(played), [0x42, 0x44, 0x46]);
+    // 256 showings to each reel, some 3.7 ms each.
+    assert.ok(seconds > 2.8 && seconds < 2.9, `${seconds} seconds to stop three reels`);
 });

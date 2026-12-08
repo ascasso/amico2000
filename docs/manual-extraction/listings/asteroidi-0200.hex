@@ -1,0 +1,28 @@
+# Title: Asteroidi
+# Source: Sperimentare supplement, PDF page 102, Appendice 2
+# Status: verified (three independent readings of the scan agree byte for byte)
+# Load address: 0200
+# Entry point: 0200
+# Notes: the field is the 51 bytes at 02D5-0307, but the program wraps it
+# as if it began at 0200: past 02FF it reads its own code as asteroids,
+# and the byte FF at 0215 is a row no ship can pass. No score above 48 can
+# be made. See README.md, Asteroidi and Slot machine.
+@0200
+A9 00 85 F9 85 FA 85 FB A2 06 BD CE 02 95 E2 CA
+10 F8 A5 E8 49 FF 85 E8 A2 05 20 48 02 20 97 02
+CA D0 F7 20 DA FE 20 57 FF C9 15 10 E5 C9 00 F0
+06 C9 03 F0 0A D0 DB 06 E7 A9 40 C5 E7 D0 D3 46
+E7 D0 CF 38 26 E7 D0 CA A9 89 8D 03 FD A9 09 8D
+01 FD A9 20 85 E0 A0 02 A9 00 85 E1 B1 E2 25 E0
+F0 07 A5 E1 19 E4 00 85 E1 88 10 F0 A5 E1 C4 E8
+D0 08 A4 E0 C4 E7 D0 02 09 08 8D 00 FD 20 08 03
+EA EA EA EA EA EA EA A9 00 8D 00 FD EE 01 FD EE
+01 FD 46 E0 D0 C0 60 C6 E9 D0 1A A9 30 85 E9 8A
+48 A2 FD F8 38 B5 FC 69 00 95 FC E8 D0 F7 D8 68
+AA E6 E2 A5 E2 C9 30 F0 09 A0 00 A5 E7 31 E2 D0
+07 60 A9 00 85 E2 F0 F1 20 0C FF 4C C8 02 D5 02
+08 40 01 04 FF 00 00 00 04 00 08 00 06 12 00 11
+00 05 00 2C 00 16 00 29 00 16 00 2B 00 26 00 19
+00 17 00 38 00 2E 00 09 00 1B 00 24 00 15 00 39
+00 0D 00 21 00 10 00 00 A5 00 85 00 01 EA EA EA
+CE 00 01 D0 F5 60

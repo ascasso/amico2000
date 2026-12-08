@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Asteroidi and Slot machine, two more games of the supplement's
+  Appendice 2 (pages 102 and 111), transcribed in
+  `docs/manual-extraction/listings/` and run on the emulated board.
+  Three readings of the scan, on three models, agree byte for byte.
+  Asteroidi has a fault: its field runs into its own code, and no
+  player can score more than 48, which a pilot flying the best path
+  there is shows in `tests/manual-games.test.js`. Slot machine has none;
+  its payouts, 15, 7, 5, 4 and 2 tokens, are checked for all 64 stops of
+  the reels, and the page's table of them leaves out three. Asked for by
+  the owner, for the Amico page.
 - Filetto of the supplement as an example of Amico,
   `compiler/examples/tictactoe.amico`, on the Amico page's menu as
   "Tic-tac-toe" and "Filetto". The game as a player sees it: the board on

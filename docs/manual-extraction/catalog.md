@@ -68,3 +68,5 @@ rendered page images.
 | `atterraggio-lunare-0200.hex` | 108 | verified |
 | `filetto-0100.hex` | 109 | verified; crashes as printed |
 | `battaglia-navale-0200.hex` | 110 | verified |
+| `asteroidi-0200.hex` | 102 | verified; its field runs into its code |
+| `slot-machine-0200.hex` | 111 | verified |
