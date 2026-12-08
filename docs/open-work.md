@@ -280,6 +280,35 @@ language.
 - It changes what a visitor sees, so its commit dates the home page
   in `sitemap.xml`.
 
+## 15. The Amico page's loose ends
+
+Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
+
+- **No real board has heard its sounds,** the program's or the leader's.
+  The page asks whoever tries one to open an issue on GitHub.
+- **No real phone or tablet has shown it,** nor Safari or Firefox: only
+  headless Chrome, at 1400, 1024 and 390 px. Most worth a look on a
+  phone: whether the emulator's tab comes to the front when a program is
+  sent, and whether the keyboard covers the problems under the box.
+- **Each program sent brings an alert** in the emulator. A browser may
+  offer to stop a page's dialogs when they come often; that was not
+  tried. If a visitor accepts, the program still arrives, since it is
+  loaded before the alert, and only the words saying what to key are
+  lost.
+- **The Italian is read by no person:** the page, the compiler's seventy
+  messages and the hints of the editor. The messages' Italian was read by
+  a second model against the manual; the page's and the hints' not yet.
+- **Completion does not know the flow rules.** It offers every name the
+  program declares, also one declared further down, which the compiler
+  then refuses on that line (`slide.amico`, on the line of `const text`,
+  offers `last`).
+- **`guida.html` writes its apostrophes straight,** some 120 of them,
+  where the home page, `lang.js` and the Amico page use the typographic
+  one. Its new paragraph follows the guide.
+- **The codec's leader runs 0.13% slow:** it puts 56 cycles between any
+  two bytes, where the real SAVE routine puts 24 between the bytes of a
+  leader. The real LOAD routine takes far more than that; left as it is.
+
 ## Cassette work, secondary
 
 - `#19`, document the `.amtape` format, is closed: `docs/amtape-format.md`.

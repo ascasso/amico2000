@@ -8,11 +8,10 @@ where the rest goes.
 
 **A page for Amico.** The owner asked on 2026-12-07 for a page on the site
 where Amico is written, compiled in the browser and handed to the emulator,
-for the people who have a working board today. `docs/amico-design.md`,
-under A Page of Its Own, has what was decided and the fifteen steps in
-their order. The log of each day says which are done: 1-7 and 10 are
-committed; `docs/logs/2026-12-07.md`, Where the Work Stopped, says how
-far 8 and 9 got and what is left before the push.
+for the people who have a working board today. It is `amico.html`, built
+on `develop` (`docs/amico-design.md`, A Page of Its Own). Left: the
+coloured text box, steps 12 and 13; the review on other models; the push.
+Then the owner tries it on a phone, and decides on a pull request.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
 the table segments and then tighter code". It changes no word of the
@@ -55,8 +54,8 @@ machine easier than it was. Putting a program's bytes in memory for a
 visitor passes. A button that runs the program does not, and neither would
 an assembler. The test is about the emulator, the page a visitor works at;
 Amico is a tool beside the board and is not judged by it. Since 2026-12-07
-it is to have a page of its own, which the emulator's page links to and
-takes bytes from, and nothing more: the emulator still has no assembler and
+it has a page of its own, which the emulator's page links to and takes
+bytes from, and nothing more: the emulator still has no assembler and
 starts no program.
 
 ## Open Work
@@ -94,6 +93,8 @@ named. No issue is open on GitHub.
   through the sound card.
 - **12. Being found:** links to the site, Search Console, a picture for
   link previews, a favicon.
+- **15. The Amico page's loose ends:** its sounds untried on a board, no
+  real phone yet, Italian read by no person.
 - **13. Amico after tighter code** (`docs/amico-design.md`): subroutines, a
   routine for HLT, shifts, a key read or a table read as an operand, the
   listing as the manual's Tavola A.

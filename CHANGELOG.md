@@ -648,6 +648,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- The documents describe the page where Amico is written: `AGENTS.md` has
+  a section on it, The Amico Page, and no longer says the compiler is on
+  no page of the site; the README and the compiler's README point to it;
+  `NextSession.md` says the North Star's sentence as it now stands, Amico
+  having a page of its own; and `docs/open-work.md` has the page's loose
+  ends as item 15.
 - Amico's compiler says what it takes a program's text to be made of, as
   `lexicon` beside `compile`: where a line ends, the mark that starts a
   comment, the patterns for a piece and for a name, and the language's

@@ -9,6 +9,11 @@ Amico is new. It was written for this project in 2026; it is not ASEL's
 software and was never part of the machine. What was decided for it, and
 what is planned, is in [docs/amico-design.md](../docs/amico-design.md).
 
+The same compiler also runs in a browser, on the site's
+[page for Amico](https://ascasso.github.io/amico2000/amico.html), which
+shows a program line by line beside its instructions and hands it to the
+emulator. What follows is the command line.
+
 ## Try the square table
 
 From the repository root, choose the output you need. Each command writes to

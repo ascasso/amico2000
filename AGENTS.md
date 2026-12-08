@@ -176,8 +176,10 @@ The project consists of six modular JavaScript files, and `index.html`, which
 besides loading them draws the board; see Board Artwork under Important
 Implementation Notes. The guide is two more pages with no script,
 `guide.html` in English and `guida.html` in Italian. `compiler/` is a tool
-beside the page and no part of it; see Amico under Important Implementation
-Notes.
+beside the emulator's page and no part of it; see Amico under Important
+Implementation Notes. A fourth page, `amico.html`, is where Amico is
+written: it loads the compiler, the scripts in `editor/`, and three of the
+six files above for the tape and the sound; see The Amico Page.
 
 ### 1. cpu6502.js (~1100 lines)
 Complete 6502 CPU interpreter implementing:
@@ -279,7 +281,10 @@ Application initialization and UI:
   shape, a decoder of its own that takes only the canonical text for its
   bytes, and a block that lies inside `$0200-$03FB`, below the vectors in
   RAM. Arriving while the page is open it presses RES first, which keeps
-  RAM. Covered by `tests/handoff.test.js`
+  RAM. It also names the window `amico2000-emulator`, the target of the
+  Amico page's link, unless it has a name already, so that a program comes
+  back to the emulator the visitor opened that page from. Covered by
+  `tests/handoff.test.js`
 - Debug console commands exposed via global `debug` object
 
 **Memory Map:**
@@ -1059,7 +1064,7 @@ Italian with nothing to press. A language that came only from the browser is
 not stored. One that came from the address is, because someone sent a link
 that names a language wants it next time too.
 
-**Where the words are.** Five places, and a new piece of text belongs in
+**Where the words are.** Six places, and a new piece of text belongs in
 exactly one:
 
 - **Text of the home page**: in `index.html`, twice. An element marked
@@ -1090,6 +1095,13 @@ exactly one:
   `tests/languages.test.js`.
 - **The guide**: two files, `guide.html` and `guida.html`, with the same
   sections, the same ids and the same listings. Change them together.
+- **The Amico page**: its text and attributes as the home page's, in
+  `amico.html`. What its scripts say is in `STRINGS` in
+  `editor/program.js`, with `say()`, since `lang.js`'s table is the home
+  page's and its test holds it there; the editor's hints are in
+  `editor/language.js`, both languages in each entry. The compiler's
+  messages are English in `compiler/compile.js`, and their Italian is
+  `editor/messages-it.js`, made as `MESSAGES_IT` is. See The Amico Page.
 
 **Changing language reloads nothing**, because a reload would clear the
 machine's memory. `AmicoLang.set()` changes `<html lang>`, swaps the
@@ -1243,9 +1255,9 @@ GitHub Pages publishes `master` as it is. Checked on the live site on
   22 of them were live, this file and `NextSession.md` among them, beside
   the three pages the site means to have. With it the documents are served
   as plain files, as the scripts are. Nothing on the site needs Jekyll.
-- **The pages are three**, the home page and the two guides, and
-  `sitemap.xml` lists them. Each names its canonical address, and the two
-  guides name each other with `hreflang`. The home page is linked from the
+- **The pages are four**, the home page, the two guides and the Amico
+  page, and `sitemap.xml` lists them. Each names its canonical address,
+  and the two guides name each other with `hreflang`. The home page is linked from the
   guides as `index.html`, not as `./`, so that the site works from
   `file://`; its canonical address covers that.
 - **`robots.txt` is not read** by crawlers, since the site is not at the
@@ -1273,9 +1285,10 @@ out, the small print the owner has not yet seen, and what is not built.
 Read it before changing the language, and `NextSession.md` for which step
 is next.
 
-**It is no part of the page.** Nothing in `index.html` loads it. It runs
-under Node on another computer and produces a listing, a binary or an
-`.amtape` image for the board:
+**It is no part of the emulator's page.** Nothing in `index.html` loads
+it. It runs under Node on another computer, as `amicoc`, and in the
+browser on a page of its own, `amico.html` (The Amico Page, below), and
+produces a listing, a binary or an `.amtape` image for the board:
 
 - `compile.js` reads a program a line at a time, each line as the pieces
   it is made of (`pieces()`: terms, marks and anything else), checks it and
@@ -1336,11 +1349,11 @@ What an agent has to know before touching it:
 - **It stays off the emulator's page.** The rule that help must not make
   the machine easier than it was (North Star, `NextSession.md`) is about
   the emulator, and the owner counts it kept. Amico is a tool beside the
-  board. Do not load the compiler into `index.html`, or offer it there. On
-  2026-12-07 the owner asked for a page of its own, where Amico is written
-  and compiled in the browser and handed to the emulator as bytes; it is
-  being built, and `docs/amico-design.md`, A Page of Its Own, has what was
-  decided and the order of the steps.
+  board. Do not load the compiler into `index.html`, or offer it there
+  beyond the one link under its buttons. On 2026-12-07 the owner asked for
+  a page of its own, where Amico is written and compiled in the browser
+  and handed to the emulator as bytes that start nothing: `amico.html`.
+  `docs/amico-design.md`, A Page of Its Own, has what was decided.
 - **The owner's direction:** "the language should be fairly simple and be
   optimized for this board, not a generic portable language." It knows this
   board's memory map, its monitor and its keys, and no other machine.
@@ -1355,6 +1368,73 @@ What an agent has to know before touching it:
   `$FE22` unless it ends in `display.hold()`, which never leaves: the
   monitor's faults (`docs/monitor-rom-review.md`) allowed for, each held by
   `tests/compiler.test.js`.
+
+### The Amico Page
+
+`amico.html` is where Amico is written, compiled in the browser and sent
+to the emulator or to a real board. The owner asked for it on 2026-12-07
+and decided its shape; `docs/amico-design.md`, A Page of Its Own, has the
+decisions and why.
+
+**What it is.** One address for both languages, through `lang.js`, with
+its text doubled as the home page's is; the guides' paper, ink and green.
+A program is written in a text box and compiled 150 ms after the last
+change, and that one result is shown everywhere: the size beside the room
+there is, or the mistake, each problem a button to its line; the program
+as the manual's Tavola A, the rows of the cursor's line lit; the link to
+the emulator; the bytes as the manual prints a program for keying in; the
+sound for a real board and a leader to set its volume by; the listing,
+the tape image and the binary as files; and the language on one page. It
+says Amico is new, and `tests/amico-page.test.js` fails if either
+language stops saying so. The program is kept in `localStorage` under
+`amico2000.source`.
+
+**Its scripts**, each one global on the page and a module under Node, in
+the order the page loads them after `lang.js`: `cpu6502.js`,
+`amico2000.js` and `tape-audio.js`, for the tape image and the sounds;
+`compiler/emit.js` and `compiler/compile.js`; then `editor/`:
+
+- `examples.js`: the seven examples of `compiler/examples/`, made by
+  `node tests/helpers/editor-examples.js > editor/examples.js`, since a
+  page opened from `file://` can fetch nothing. Change an example's
+  `.amico` file and make this again; `tests/editor-examples.test.js` fails
+  until it is.
+- `messages-it.js`: the Italian of every message the compiler gives. A
+  message added or reworded in `compile.js` needs its entry here and a
+  mistake that makes it in `tests/helpers/amico-mistakes.js`;
+  `tests/compiler-messages-it.test.js` fails without either.
+- `program.js`: all the page shows of a program, made from one
+  compilation, and the page's own sentences. `tests/editor-program.test.js`
+  holds the link to `main.js`'s reader, the tape to `amicoc --tape`, and
+  the sound to the PROM's own LOAD routine.
+- `language.js`: what the editor knows of Amico, colours, completion and
+  margins, read from the compiler's own account of a line and never
+  copied. `tests/editor-language.test.js` compiles every word it offers.
+- `page.js`: joins them on the page. It uses the coloured box,
+  `AmicoBox`, if that is loaded and starts, and otherwise the bare
+  `<textarea>` behind the same few functions.
+
+**The hand-off** is the link `index.html#program=0200.<base64url>`, opened
+in the window named `amico2000-emulator`, which `main.js` names its own.
+The home page opens the Amico page with `rel="opener"`, so that the name
+can be found; a page opened without its opener cannot find a window by
+name, and the program would open a second emulator. The emulator puts the
+bytes at `$0200` and starts nothing (`main.js`, above).
+
+**The sounds are untried.** No real board has heard them; the page says
+so and asks for an issue on GitHub from whoever tries one. The steps for
+loading are the manual's, pages 44 to 46.
+
+**Checking it.** The Node tests above, and in headless Chrome, as for the
+board (Testing the Emulator). Five scripts are kept with the other
+browser checks outside the repository: `amico-page-look.mjs`,
+`amico-page-use.mjs`, `amico-page-handoff.mjs`, `amico-page-tavola.mjs`
+and `amico-page-links.mjs`. Two things they had to allow for: a page in
+the background has its timers slowed to once a second, so wait more than
+that after changing the program of a page that is not in front; and a
+window the page opens has to be attached with `Target.setAutoAttach` on
+the browser's own connection before it opens, or its alert freezes it.
+It has been tried in Chrome only, and on no real phone or tablet.
 
 ## Development Guidelines
 
@@ -1602,6 +1682,9 @@ reproduced every finding before passing any on.
    only. The Italian has been read by the sessions that wrote it and
    reviewed by a second agent, and by no person that is known; and the
    language link has been tried in Chrome only. See Two Languages
+9. **The Amico page**: its sounds have never been played into a real
+   board, and it has been tried in headless Chrome only, on no real phone
+   or tablet. See The Amico Page
 
 ## Keyboard Mappings
 

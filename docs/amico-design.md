@@ -98,9 +98,10 @@ What the supplement has on the matter, each read on the scan:
 
 ## A Page of Its Own
 
-Decided on 2026-12-07 and being built. Nothing of it is on the site yet;
-`NextSession.md` says where the work stands, and the log of each day what
-was done.
+Decided on 2026-12-07 and built on `develop` the same day: the page is
+`amico.html`, and nothing of it is on the live site until a pull request.
+`NextSession.md` says where the work stands, the log of 2026-12-07 what
+was done, and `AGENTS.md`, The Amico Page, how it is made.
 
 **Why.** Until that day Amico ran only under Node, on the command line.
 A reader of the site had written to the owner, who thought of the people
