@@ -1198,6 +1198,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, Shift+Tab on a line with no margin to take
+  away left the box backwards, where Tab never leaves it forwards. It now
+  does nothing there; Escape then Shift+Tab still leaves.
 - Two edges of the leader the Amico page makes, and one of its completion,
   found by a review on Codex: at a sample rate above 44.1 kHz the
   longest leader allowed made a file larger than the page reads, and the

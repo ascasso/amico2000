@@ -991,7 +991,14 @@ const AmicoBox = (() => {
         function editByKey(event, key) {
             if (key !== 'Enter' && key !== 'Tab' && key !== 'Backspace') return;
             const edit = keyEdit(key, textarea.value, textarea.selectionStart, textarea.selectionEnd, event.shiftKey);
-            if (!edit) return;
+            if (!edit) {
+                // Tab is the box's own whatever it does, and so is Shift+Tab:
+                // with no margin to take away it does nothing, rather than
+                // leave the box backwards where Tab never leaves it forwards.
+                // Escape first leaves either way (onKeyDown).
+                if (key === 'Tab' && mode === 'box') event.preventDefault();
+                return;
+            }
             event.preventDefault();
             closeList();
             applyEdit(edit);
