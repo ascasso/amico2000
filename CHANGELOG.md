@@ -1198,6 +1198,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Should a browser throw while the coloured text box is made or drawn,
+  the program could be left in invisible ink: the text box's own text is
+  transparent, and the coloured copy over it was left half made or out
+  of date. The page now gets the plain text box back, as it does when
+  the two would not agree, and a browser whose highlights cannot be set
+  up gets the colours another way. Found by Codex, by making Chrome
+  throw on purpose; no browser is known to.
 - Ctrl+Space in the coloured text box, with the page scrolled away from
   the caret, threw an exception in the console. The list rightly stays
   closed there, and now nothing is thrown. Found by Codex.

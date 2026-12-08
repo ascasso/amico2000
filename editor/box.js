@@ -710,7 +710,13 @@ const AmicoBox = (() => {
 
         // ---- Drawing -------------------------------------------------------
 
-        const painter = highlighter(view);
+        // A browser whose highlights will not be made colours by spans.
+        let painter = null;
+        try {
+            painter = highlighter(view);
+        } catch (error) {
+            painter = null;
+        }
 
         // The text into the layer: one text node coloured by highlights, or
         // a span for each coloured piece where there are none. Text nodes
@@ -826,12 +832,24 @@ const AmicoBox = (() => {
             if (again >= 0) marks.children[again].focus({ preventScroll: true });
         }
 
-        function draw() {
+        function drawn() {
             const text = textarea.value;
             fill(text);
             number(startsOf(text, BOX_END).length);
             light();
             mark();
+        }
+
+        // Drawn after each change. Should a browser unlike Chrome throw on
+        // the way, the layer would keep the old text over the new, in a
+        // textarea whose own text is invisible: the box is taken down
+        // instead, and the program stays in sight.
+        function draw() {
+            try {
+                drawn();
+            } catch (error) {
+                fallBack(`the text could not be drawn (${error && error.message})`);
+            }
         }
 
         // ---- Listening -------------------------------------------------------
@@ -870,7 +888,12 @@ const AmicoBox = (() => {
             checking = view.requestAnimationFrame(() => {
                 checking = 0;
                 if (mode !== 'box') return;
-                const verdict = fit();
+                let verdict;
+                try {
+                    verdict = fit();
+                } catch (error) {
+                    verdict = { fits: false, reason: `the fit could not be measured (${error && error.message})` };
+                }
                 if (!verdict.fits) {
                     fallBack(verdict.reason);
                     return;
@@ -1267,9 +1290,18 @@ const AmicoBox = (() => {
         // it had, and the selection and the focus given. Moving an element
         // takes its focus away, so the focus is given back after.
         function giveBack(focused, selection) {
-            if (painter) painter.clear();
+            try {
+                if (painter) painter.clear();
+            } catch (error) {
+                // The colours go with the layer in any case.
+            }
             box.parentNode.insertBefore(textarea, box);
             box.remove();
+            // Chrome writes the style attribute from the inline style when it
+            // is next read, and a removal made before that is undone by it:
+            // the textarea came back with `style=""` where it had none. The
+            // read makes the write happen first.
+            textarea.getAttribute('style');
             if (was.style === null) textarea.removeAttribute('style'); else textarea.setAttribute('style', was.style);
             for (const [name, value] of was.attributes) {
                 if (value === null) textarea.removeAttribute(name); else textarea.setAttribute(name, value);
@@ -1383,20 +1415,34 @@ const AmicoBox = (() => {
         };
 
         // ---- The first fit --------------------------------------------------
-        fill(textarea.value);
-        const verdict = fit();
+        //
+        // Anything thrown while the box is first drawn and set listening, by
+        // a browser that measures, colours or observes otherwise than
+        // Chrome, gives the textarea back as it was found, as a fit that
+        // fails does: a box left half made would show the program in
+        // invisible ink.
+        let verdict;
+        try {
+            fill(textarea.value);
+            verdict = fit();
+            if (verdict.fits) {
+                drawn();
+                if (was.focused) {
+                    textarea.focus({ preventScroll: true });
+                    textarea.setSelectionRange(...was.selection);
+                }
+                start();
+            }
+        } catch (error) {
+            stop();
+            verdict = { fits: false, reason: `it could not be made (${error && error.message})` };
+        }
         if (!verdict.fits) {
             giveBack(was.focused, was.selection);
             [textarea.scrollTop, textarea.scrollLeft] = was.scroll;
             if (view.console) view.console.warn(`Amico box: not attached, since ${verdict.reason}.`);
             return null;
         }
-        draw();
-        if (was.focused) {
-            textarea.focus({ preventScroll: true });
-            textarea.setSelectionRange(...was.selection);
-        }
-        start();
         return Object.freeze(api);
     }
 
