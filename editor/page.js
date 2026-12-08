@@ -314,6 +314,42 @@ const AmicoPage = (() => {
             // been opened, moved or closed since.
             link.href = program.link(built.origin, built.binary, emulatorAddress());
         });
+        // ---- Back to the emulator -----------------------------------------
+        // The emulator names its window as the link above names its target
+        // (main.js). If this page can find that window, the link at the top
+        // brings it forward as it is: loading the emulator again would clear
+        // its memory. If not, the emulator opens in a new window of that
+        // name, so that the programs sent from here reach it, and this page
+        // stays open. A browser finds a window by name only among those
+        // related to this one, as the link above does: an emulator opened
+        // on its own is not found, and another opens.
+        const back = $('back');
+        back.addEventListener('click', (event) => {
+            // A click that asks for a new tab or window is the browser's.
+            if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            // No address finds the window without loading anything in it,
+            // and where there is none opens one, blank.
+            const emulator = window.open('', link.target);
+            if (!emulator) return; // refused: the link goes where it would
+            event.preventDefault();
+            if (notTheEmulator(emulator)) emulator.location.href = back.href;
+            emulator.focus();
+        });
+        // A window that is blank, or that the emulator's window has since
+        // left for another page. One this page cannot read, another origin
+        // or a page kept apart from file://, is taken to be the emulator.
+        function notTheEmulator(win) {
+            try {
+                // about:blank is a page of its own, with no origin.
+                const at = new URL(win.location.href);
+                const home = new URL(back.href);
+                const page = at.origin + at.pathname;
+                return page !== home.origin + home.pathname && page + 'index.html' !== home.origin + home.pathname;
+            } catch (err) {
+                return false;
+            }
+        }
+
         function showOutputs() {
             document.body.classList.toggle('refused', !built.ok);
             if (!built.ok) {

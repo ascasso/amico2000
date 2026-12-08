@@ -668,6 +668,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- **Back to the emulator**, at the top of the page where Amico is
+  written, brings the emulator's own window forward as it is, if the page
+  can find it, instead of loading the emulator again in the Amico page's
+  window, which cleared its memory and left two emulators open. With no
+  emulator to find, it opens one in a new window, which the programs sent
+  from the page then go to. A browser finds a window by name only among
+  those related to the page, so an emulator opened on its own, not from
+  this page or by the link that opened it, is not found and another
+  opens. Asked for by the owner. Tried in headless Chrome.
 - `AGENTS.md` names every browser check of the coloured text box and
   says to run them all after changing it; `docs/open-work.md`, item 15,
   lists what the two reviews of the box left open.

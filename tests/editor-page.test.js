@@ -57,9 +57,10 @@ function element(tag, attributes = {}) {
         children: [],
         parent: null,
         addEventListener(type, handler) { (handlers[type] = handlers[type] || []).push(handler); },
-        /** An event as the browser would dispatch it; returns the event. */
-        fire(type) {
-            const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+        /** An event as the browser would dispatch it, with `extra` such as
+         * the keys held; returns the event. */
+        fire(type, extra = {}) {
+            const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
             (handlers[type] || []).forEach((handler) => handler(event));
             return event;
         },
@@ -93,18 +94,20 @@ function element(tag, attributes = {}) {
 }
 
 const IDS = ['source', 'examples', 'open', 'open-file', 'save', 'status', 'problems', 'tavola', 'to-emulator', 'dump',
-    'save-asm', 'save-amtape', 'save-bin', 'save-wav', 'save-leader'];
+    'save-asm', 'save-amtape', 'save-bin', 'save-wav', 'save-leader', 'back'];
 const NEEDS_PROGRAM = ['save-asm', 'save-amtape', 'save-bin', 'save-wav'];
 
 /**
  * amico.html, started. `kept` is a program kept from an earlier visit;
- * `opener` is what window.opener is.
+ * `opener` is what window.opener is, and `open` stands for window.open().
  */
-function openAmicoPage({ kept = null, languages = ['en-US'], opener = null } = {}) {
+function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null } = {}) {
     const page = pageStandIn({ languages });
     if (kept !== null) page.storage.set('amico2000.source', kept);
     const elements = new Map(IDS.map((id) => [id, element(id === 'examples' ? 'select' : 'div')]));
     elements.get('to-emulator').setAttribute('target', 'amico2000-emulator');
+    // A link's href, read in a browser, is the whole address.
+    elements.get('back').setAttribute('href', 'https://example.test/amico2000/index.html');
     elements.get('examples').appendChild(element('option'));
     const body = element('body');
     const downloads = [];
@@ -120,7 +123,7 @@ function openAmicoPage({ kept = null, languages = ['en-US'], opener = null } = {
                 ? NEEDS_PROGRAM.map((id) => elements.get(id)) : page.globals.document.querySelectorAll(selector)),
             execCommand: () => false
         },
-        window: { ...page.globals.window, opener },
+        window: { ...page.globals.window, opener, open },
         setTimeout: (callback) => { timers.push(callback); return timers.length; },
         clearTimeout: () => {},
         getComputedStyle: () => ({ lineHeight: '20px' }),
@@ -231,6 +234,46 @@ test('the link goes to the emulator that opened the page, at that emulator\'s ow
         const { $ } = openAmicoPage({ opener });
         $('to-emulator').fire('click');
         assert.equal($('to-emulator').getAttribute('href'), wanted + fragment, JSON.stringify(opener && opener.name));
+    }
+});
+
+test('back to the emulator brings its window forward as it is, and opens one only where there is none', () => {
+    const home = 'https://example.test/amico2000/index.html';
+    // A window as window.open() gives it, whose address is `href`, or one
+    // that cannot be read when `href` is null.
+    const windowAt = (href) => {
+        const win = { focused: false, focus() { this.focused = true; } };
+        win.location = href === null ? { get href() { throw new Error('SecurityError'); }, set href(v) { throw new Error('SecurityError'); } }
+            : { href };
+        return win;
+    };
+    for (const [at, goes] of [
+        ['https://example.test/amico2000/index.html', false],
+        ['https://example.test/amico2000/', false],
+        ['https://example.test/amico2000/index.html?lang=it#program=0200.qg', false],
+        [null, false],
+        ['about:blank', true],
+        ['https://example.test/amico2000/guide.html', true]
+    ]) {
+        const win = windowAt(at);
+        const asked = [];
+        const { $ } = openAmicoPage({ open: (...args) => { asked.push(args); return win; } });
+        const click = $('back').fire('click', { button: 0 });
+        assert.deepEqual(asked, [['', 'amico2000-emulator']], at);
+        assert.equal(click.defaultPrevented, true, at);
+        assert.equal(win.focused, true, at);
+        if (at !== null) assert.equal(win.location.href, goes ? home : at, at);
+    }
+
+    // Refused, as a popup can be: the link goes where it would.
+    assert.equal(openAmicoPage().$('back').fire('click', { button: 0 }).defaultPrevented, false);
+
+    // A click for a new tab or window is left to the browser.
+    for (const keys of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }]) {
+        let opened = false;
+        const { $ } = openAmicoPage({ open: () => { opened = true; return windowAt(home); } });
+        assert.equal($('back').fire('click', keys).defaultPrevented, false, JSON.stringify(keys));
+        assert.equal(opened, false, JSON.stringify(keys));
     }
 });
 

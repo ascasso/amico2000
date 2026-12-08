@@ -1448,19 +1448,23 @@ in the window named `amico2000-emulator`, which `main.js` names its own.
 The home page opens the Amico page with `rel="opener"`, so that the name
 can be found; a page opened without its opener cannot find a window by
 name, and the program would open a second emulator. The emulator puts the
-bytes at `$0200` and starts nothing (`main.js`, above).
+bytes at `$0200` and starts nothing (`main.js`, above). The link back to
+the emulator at the top of the page finds the same window by name and
+brings it forward without loading it; only where there is none does it
+open the emulator, in a new window of that name.
 
 **The sounds are untried.** No real board has heard them; the page says
 so and asks for an issue on GitHub from whoever tries one. The steps for
 loading are the manual's, pages 44 to 46.
 
 **Checking it.** The Node tests above, and in headless Chrome, as for the
-board (Testing the Emulator). Seven scripts are kept with the other
+board (Testing the Emulator). Eight scripts are kept with the other
 browser checks outside the repository: `amico-page-look.mjs`,
 `amico-page-use.mjs`, `amico-page-handoff.mjs`, `amico-page-tavola.mjs`,
 `amico-page-links.mjs`, `amico-page-review.mjs`, for what the reviews of
-2026-12-07 found, and `amico-page-italian.mjs`, which reads the page's
-text as a visitor sees it. Two things they had to allow for: a page in
+2026-12-07 found, `amico-page-italian.mjs`, which reads the page's
+text as a visitor sees it, and `amico-page-back.mjs`, the link back to
+the emulator's window. Two things they had to allow for: a page in
 the background has its timers slowed to once a second, so wait more than
 that after changing the program of a page that is not in front; and a
 window the page opens has to be attached with `Target.setAutoAttach` on
