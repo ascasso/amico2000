@@ -212,6 +212,14 @@ const AmicoLang = (() => {
         [pattern('Tape record does not fit in the address space'),
             () => 'La registrazione su nastro non sta nello spazio di indirizzamento'],
 
+        // --- A leader to set a recorder's volume by -----------------------
+        // "Coda" is the manual's word for the leader (Fig. 27).
+        [pattern('A leader lasts a positive number of seconds, not (.+)'),
+            (m) => `Una coda dura un numero positivo di secondi, non ${m[1]}`],
+        [pattern('A leader of (.+) seconds is too long: at most (\\d+) seconds, or the file grows past what the page reads'),
+            (m) => `Una coda di ${m[1]} secondi è troppo lunga: al massimo ${m[2]} secondi, ` +
+                'altrimenti il file diventa più grande di quanto la pagina possa leggere'],
+
         // --- Why an instant SAVE or LOAD was not done ---------------------
         [pattern('the end address is before the start address'),
             () => 'l’indirizzo finale precede quello iniziale'],

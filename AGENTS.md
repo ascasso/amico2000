@@ -283,11 +283,16 @@ $FE00-$FFFF: Monitor ROM (512 bytes)
 Both PROM regions are read-only to the running program; see ROM Write
 Protection below.
 
-### 5. tape-audio.js (~820 lines)
+### 5. tape-audio.js (~880 lines)
 The cassette as sound (#20): a codec between tape records and WAV files, and
 a recorder, exposed as the single global `AmicoTapeAudio`.
 - `encodeWav()` writes a record as the sound the board's SAVE routine would
   put on tape; `decodeWav()` reads every block out of a recording
+- `encodeLeaderWav()` writes a leader and nothing else, a minute of it
+  unless told otherwise: what side 1 of the kit's cassette was, which the
+  manual gives for setting the recorder's volume (page 46). It is for the
+  page where Amico is written, and is held to the real LOAD routine by
+  `tests/tape-leader.test.js`: D4 and D7 light for as long as it plays
 - `createRecorder()` makes a recorder for `amico.connectRecorder()`: it plays
   the cassette's programs as pulses for the real LOAD routine and reads back
   the pulses the real SAVE routine makes
@@ -718,7 +723,7 @@ Output, from SAVE:
 - `$FB95` sends a byte, most significant bit first, with no start or stop
   bits. Every bit cell begins with a pulse. A 1 has a second pulse 1491
   cycles after the first; a 0 has none. A cell is 3008 to 3010 cycles, so
-  about 332 bit/s, and bytes are 28 cycles further apart in the leader and 56
+  about 332 bit/s, and bytes are 24 cycles further apart in the leader and 56
   in the header and text.
 - Before the first pulse the line is at the low level, not the middle one:
   nothing sets bit 5 until then. The monitor leaves it low as well.

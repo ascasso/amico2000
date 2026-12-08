@@ -234,6 +234,10 @@ function machineMessages() {
     messages.push(refusal(() => amico.addTapeRecord({ id: 1, start: 0, data: [] })));
     messages.push(refusal(() => amico.addTapeRecord({ id: 1, start: 0xFFFF, data: [1, 2] })));
 
+    // A leader to set a recorder's volume by.
+    messages.push(refusal(() => AmicoTapeAudio.encodeLeaderWav({ seconds: 0 })));
+    messages.push(refusal(() => AmicoTapeAudio.encodeLeaderWav({ seconds: 601 })));
+
     // An instant SAVE or LOAD that is not done.
     messages.push(trapRefusal(SAVE_ENTRY, (board) => board.cpu.memory.set([0x00, 0x03, 0x00, 0x02, 0x01], 0)));
     messages.push(trapRefusal(SAVE_ENTRY, (board) => board.cpu.memory.set([0x00, 0x00, 0xFF, 0xFF, 0x01], 0)));
@@ -293,6 +297,7 @@ test('every refusal the machine can hand to the page has its Italian', () => {
         /^Tape image length does not match header$/, /^Tape image checksum mismatch$/,
         /^Not a WAV file$/, /^WAV file has no format or no sound data$/, /^Unsupported WAV encoding/, /^Unsupported WAV file: 0 channels/,
         /^Tape program identifier must be a byte, not 256$/, /^A tape record holds 1 to 65535 bytes, not 0$/, /^Tape record does not fit/,
+        /^A leader lasts a positive number of seconds, not 0$/, /^A leader of 601 seconds is too long: at most 600 seconds/,
         /^the end address is before the start address$/, /^65536 bytes is more than a tape image can hold/,
         /^program 55 is not on the cassette$/, /^program 02 would run past \$FFFF from \$FE00$/,
         /^program 13 at \$FAFE would overlap the cassette ROM \(IC10\)$/, /^program 13 at \$FDFE would overlap the monitor ROM \(IC9\)$/,

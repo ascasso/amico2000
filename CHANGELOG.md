@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A leader as sound, to set a recorder's volume by.
+  `AmicoTapeAudio.encodeLeaderWav()` makes a `.wav` that is a leader and
+  nothing else, a minute of it unless told otherwise. Side 1 of the cassette
+  that came with the kit was one: "Il lato 1 della cassetta contiene solo la
+  registrazione di una lunga coda (tutti zeri) e serve proprio a tarare il
+  volume di uscita del registratore" (supplement, page 46). With LOAD
+  running and the leader playing, D4 and D7 light, and if they do not the
+  volume is raised. It is for the page where Amico is to be written, from
+  which a program is to go to a real board as sound out of a phone or a
+  computer that may be too quiet, and the six seconds of leader before a
+  program are short for finding that out. Nothing on the site uses it yet.
+  `tests/tape-leader.test.js` plays it to the PROM's own LOAD routine in the
+  emulator: D4 and D7 are lit for as long as it plays and go dark when it
+  ends. As with the rest of the cassette's sound, no real board has heard
+  it.
 - A test holds everything Amico's compiler can say when it refuses a program
   to a corpus of mistakes. `tests/helpers/amico-mistakes.js` has 131 small
   programs, each with the exact words it is refused with, and two that
@@ -1048,6 +1063,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- `AGENTS.md` and a comment in `tape-audio.js` gave the extra time the SAVE
+  routine leaves between two bytes of a leader as 28 cycles. Measured on
+  the routine in the emulator it is 24: 3033 cycles from a byte's last cell
+  to the next byte's first, against 3009 between cells inside a byte. The
+  56 given for the header and the text is right. No code depended on the
+  number: the codec has one gap for every byte, 56, which makes its leader
+  0.13% slow, far inside what LOAD accepts.
 - Three of the things Amico's compiler says were not true, or not whole. A
   name that cannot be one was called an "Invalid byte variable" whatever it
   was to name, a constant or a table too, and was not told why; it is now
