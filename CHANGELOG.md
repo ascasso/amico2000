@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shot, with the original's fault put right: a square of the ship found
   once no longer sinks it when it is hit three times. The ship is hidden at
   the first key, so that the emulator, whose memory starts at zero, does
-  not lay the same first ship every time. `tests/amico-games.test.js` plays
-  it against the original. Asked for by the owner.
+  not lay the same first ship every time; that key is then taken as any
+  other, however short, and REG hides the ship too. The displays show the
+  game again after HLT and RUN. `tests/amico-games.test.js` plays it
+  against the original. Asked for by the owner.
 - The lunar lander of the supplement as an example of Amico,
   `compiler/examples/lander.amico`, on the Amico page's menu as "Lunar
   lander" and "Atterraggio lunare". Its flight is the original's, number

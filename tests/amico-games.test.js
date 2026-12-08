@@ -257,17 +257,24 @@ test('the battleship draws the original\'s numbers, one to each showing of the d
     }
 });
 
+/** AD 0200 and RUN, the RUN held for `hold` cycles and let go. */
+function startHoldingRun(m, hold) {
+    tick(m);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+    m.keyDown('Enter');
+    tick(m, hold);
+    m.keyUp('Enter');
+}
+
 test('the battleship hides its ship at the first key after RUN, in a line of three inside the sea, and where depends on when', () => {
     const ships = new Set();
     const ways = new Set();
     for (let wait = 1; wait <= 60; wait++) {
         const m = amicoBoard('battleship.amico');
         m.cpu.memory.fill(0x77, SHIP, SHIP + 3);
-        runFrom(m, '0200');
-        tick(m, 200000);
+        startHoldingRun(m, 350000);
         assert.equal(shown(m), '002000');
-        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '777777', 'none while waiting, RUN held');
-        m.keyUp('Enter');
+        assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '777777', 'none while RUN is held');
         for (let scans = 0; scans < wait;) {
             if (m.cpu.PC === SCAN) scans++;
             m.cpu.step();
@@ -312,4 +319,33 @@ test('the battleship may lie along every edge of the sea, each way', () => {
         press(m, '0');
         assert.equal(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), hex(ship));
     }
+});
+
+test('the battleship takes the key that hides its ship, however short, and REG hides it too', () => {
+    // Held for 4.5 ms, a little less than a showing of the displays.
+    for (const [key, after] of [['3', '302000'], ['f', '001900'], ['r', '002000']]) {
+        const m = amicoBoard('battleship.amico');
+        runFrom(m, '0200');
+        tick(m, 200000);
+        while (m.cpu.PC !== SCAN) m.cpu.step();
+        press(m, key, 4500);
+        assert.notEqual(hex(m.cpu.memory.slice(SHIP, SHIP + 3)), '000000', key + ' hides the ship');
+        assert.equal(shown(m), after, key);
+    }
+});
+
+test('the battleship shows the game again after HLT and RUN, in play and at the end', () => {
+    const m = amicoBattle([0x46, 0x45, 0x44]);
+    for (const key of [...shots(0x11), '4', '5']) press(m, key);
+    assert.equal(shown(m), '451900');
+    press(m, 'h');
+    assert.notEqual(shown(m), '451900', 'HLT shows the monitor');
+    press(m, 'Enter');
+    assert.equal(shown(m), '451900');
+    for (const key of ['f', ...shots(0x46, 0x44)]) press(m, key);
+    assert.equal(shown(m), 'DEAD04');
+    press(m, 'h');
+    assert.notEqual(shown(m), 'DEAD04', 'HLT shows the monitor');
+    press(m, 'Enter');
+    assert.equal(shown(m), 'DEAD04');
 });

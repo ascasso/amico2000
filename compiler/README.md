@@ -92,14 +92,16 @@ What reading and running the originals found, faults included, is in the
   again. Three things differ. A square of the ship is a hit once: the
   original counts a square hit again, unless it was the shot just before,
   so that one square found sinks the ship. The ship is hidden at the first
-  key, from numbers that turned while the displays waited for it, where the
+  key, from numbers drawn while the displays waited for it, where the
   original hides it at once from whatever memory holds: noise on a board
   just switched on, but zeros in the emulator, which always gave the same
-  first ship. And the displays stay lit while a key is held. The numbers
-  are the original's, and so are the 168 ships it can lay, each as likely.
-  It keeps only the ship's three squares, since the original's sea is a
-  hundred bytes of page zero where Amico keeps its variables. 490 bytes,
-  where the original is 334.
+  first ship. And the displays stay lit while a key is held, and show the
+  game again after HLT and RUN; so a key is read once to a showing of the
+  displays, every 4.7 ms. The numbers are the original's, from memory
+  that holds decimal digits, and so are the 168 ships it can lay, each as
+  likely as there. It keeps only the ship's three squares, since the
+  original's sea is a hundred bytes of page zero where Amico keeps its
+  variables. 500 bytes, where the original is 334.
   [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
