@@ -1296,6 +1296,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A key row is chosen by Port B's bits 1 to 4, as the board's 74LS145 has
+  it, whatever bit 0 is. The emulator heard a key only with Port B at
+  exactly 1, 3 or 5, the values the monitor uses, so a program that scans
+  the keys itself with bit 0 low was deaf, and a digit's select, `$11` or
+  `$13`, read a key row. The twin of the display fix below, found by the
+  review of Asteroidi and Slot machine; nothing in either ROM or in the
+  tests had shown it. `tests/keyboard-matrix.test.js` tries every value.
 - The emulator lights a digit that a program selects with Port B bit 0
   low. It took a Port B value with that bit low for a scan of the keys and
   left the displays dark, but on the board the bit is only the cassette

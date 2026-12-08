@@ -79,6 +79,23 @@ test('a pressed key can be scanned outside a browser', () => {
     assert.equal(amico.cpu.read(PORT_A), 0x7F & ~(1 << col));
 });
 
+test('a key row is chosen by PB1-PB4, as the 74LS145 has it, whatever bit 0 is', () => {
+    // The monitor scans with Port B at 1, 3 and 5. On the board bit 0 is the
+    // cassette latch's clear, so 0, 2 and 4 select the same rows, and a
+    // digit's select reads no row: $11 and $13 are the fifth and sixth
+    // digits, $15 is output 10, which the 74LS145 does not have.
+    for (const [key, row] of [['5', 0], ['9', 1], ['e', 2]]) {
+        assert.equal(bootedMachine().keyMap[key][0], row);
+        for (let portB = 0; portB < 0x100; portB++) {
+            const amico = bootedMachine();
+            amico.keyDown(key);
+            amico.cpu.write(PORT_B, portB);
+            const heard = (amico.cpu.read(PORT_A) & 0x7F) !== 0x7F;
+            assert.equal(heard, ((portB >> 1) & 0x0F) === row, `key ${key}, Port B $${portB.toString(16)}`);
+        }
+    }
+});
+
 test('every key decodes in the monitor to the code its function needs', () => {
     assert.deepEqual(Object.keys(bootedMachine().keyMap).sort(),
         Object.keys(EXPECTED_CODES).sort(), 'keyMap and the expected codes must list the same keys');

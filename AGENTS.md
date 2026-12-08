@@ -232,7 +232,8 @@ Machine emulation layer that connects CPU to hardware:
   program that does not scan, and during the real cassette routines, the
   displays go dark, as on the board. `amico.display` still holds the last
   pattern each digit was given. Covered by `tests/display-persistence.test.js`
-- Keyboard scanning matches the ROM's timing expectations (port B values: 1, 3, 5 for rows 0, 1, 2)
+- Keyboard scanning decodes Port B through the 74LS145 as the board does:
+  PB1-PB4 choose the row, so the monitor's 1, 3 and 5 are rows 0, 1 and 2
 
 ### 3. display.js (~440 lines)
 SVG-based seven-segment display renderer:
@@ -569,7 +570,12 @@ Covered by `tests/hlt-nmi.test.js` and `tests/single-step.test.js`, the
 second of which follows the manual's walk-through on pages 85 and 86.
 
 ### Keyboard Scanning
-The ROM's TESTAS routine expects specific I/O patterns. The keyboard matrix scanning in amico2000.js matches port B values (1, 3, 5) that the ROM uses to scan rows.
+The ROM's TESTAS routine scans the rows with Port B at 1, 3 and 5. The
+emulator decodes Port B as the board does, through the 74LS145 on PB1-PB4,
+whose outputs 0-2 are the key rows, so 0, 2 and 4 select the same rows and
+a digit's select reads none; bit 0 is the cassette latch's clear and takes
+no part. It once matched 1, 3 and 5 exactly, which no ROM noticed;
+`tests/keyboard-matrix.test.js` tries every value of Port B.
 Keyboard input is active-low: unpressed columns read high, and a pressed key clears the corresponding Port A bit.
 
 The key positions in `Amico2000.keyMap` are derived from the monitor's GETKEY

@@ -69,8 +69,9 @@ test('a digit that a program selects and leaves on stays lit', () => {
 test('a digit lights whatever Port B bit 0 is, as the 74LS145 has it', () => {
     // PB1-PB4 alone choose the digit; bit 0 is the cassette latch's clear.
     // The supplement's Slot machine (page 111) drives its digits with $0A to
-    // $12, bit 0 low, and the emulator once showed them dark.
-    for (const [portB, digit] of [[0x0A, 1], [0x0B, 1], [0x12, 5], [0x13, 5]]) {
+    // $12, bit 0 low, and the emulator once showed them dark. Bit 7 is the
+    // LEDs' and plays no part in it either.
+    for (const [portB, digit] of [[0x0A, 1], [0x0B, 1], [0x12, 5], [0x13, 5], [0x8A, 1]]) {
         const amico = bootedMachine();
         amico.cpu.memory.set([
             0xA9, 0x89, 0x8D, 0x03, 0xFD,   // LDA #$89 / STA $FD03
