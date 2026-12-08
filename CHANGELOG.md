@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- What the page where Amico is to be written shows of a program, as plain
+  functions with no page to draw on yet: `editor/program.js`. From one
+  compilation it makes the sizes beside the room there is ("40 of 508
+  bytes, 0 of 96 in page zero"), each problem with its line and in the
+  page's language, the bytes as the manual prints a dump (`0200 =D8 A5 06
+  ...`, sixteen to a row), the manual's Tavola A for the program (each
+  line beside its instructions and their bytes), the link that hands the
+  program to the emulator, the `.amtape` image `amicoc --tape` makes, the
+  program as sound for a real board's LOAD routine, and the minute of
+  leader. `tests/editor-program.test.js` holds each to what it is for: the
+  link to the emulator's reader, the tape image to `amicoc`, the sound to
+  the PROM's own LOAD routine, and a program handed over, started with
+  `AD 0200 RUN` on the real monitor, to the sum its source says.
 - Amico's seven example programs as a script, `editor/examples.js`, for the
   page where Amico is to be written: a page opened from `file://` cannot
   read the `.amico` files, so they travel inside a script, each with a
