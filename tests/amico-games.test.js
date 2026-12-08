@@ -900,15 +900,18 @@ const AMICO_SLOT = 0xff57;
  * 0 to 3 each from the left, by the number at $09 there: the play doubles
  * it, and each reel takes two bits.
  */
-function slotBoth(stops, showings, tokens = 0x25) {
+function slotBoth(stops, showings, tokens = 0x25, { held = 43, pay } = {}) {
     const [left, middle, right] = stops;
-    const choose = (n) => (n >= 40 && n < 43 ? '1' : null);
+    // The key goes down at showing 40 and comes up at `held`.
+    const choose = (n) => (n >= 40 && n < held ? '1' : null);
     const poke = (n, mem) => {
         if (n === 2) {
             // The tokens, and their digits drawn as the program draws them.
             mem[0x05] = tokens;
             mem[0x00] = mem[0xffea + (tokens & 15)];
             mem[0x01] = mem[0xffea + (tokens >> 4)];
+            // What a win pays, left as a real board's memory might hold it.
+            if (pay !== undefined) mem[0x07] = pay;
         }
         if (n === 40) mem[0x09] = left | (middle << 2) | (right << 4);
     };
@@ -935,6 +938,29 @@ test('the Slot machine plays as the original, showing for showing, through every
         assert.equal(last.slice(10, 12), tokens, `stops ${stops}`);
         assert.equal(last.slice(12, 18), '000000', 'no reel turning, nothing left to pay');
     }
+});
+
+test('the Slot machine plays as the original with the key held through a play, and from tokens whose bit 3 a play changes', () => {
+    // A key held through the reels and the payment: the game waits for it
+    // to come up before it counts again, through a loss and through a win.
+    for (const [stops, showings, held, tokens] of [[[1, 2, 3], 1500, 1300, 0x25], [[3, 0, 1], 1900, 1500, 0x25]]) {
+        const { original, amico } = slotBoth(stops, showings, tokens, { held });
+        assert.equal(firstDifference(original, amico), '', `stops ${stops}, key held to showing ${held}`);
+    }
+    // The bit the play shifts into the number is bit 3 of the tokens after
+    // it: from 30 or 10 tokens it is 1, where before the play it was 0.
+    for (const tokens of [0x30, 0x10, 0x18, 0x08]) {
+        const { original, amico } = slotBoth([0, 0, 0], 1200, tokens);
+        assert.equal(firstDifference(original, amico), '', `from ${tokens.toString(16)} tokens`);
+    }
+});
+
+test('the Slot machine leaves what a win pays at $07 alone when nothing is won, as the original', () => {
+    // The original sets $07 only for a win; $5F here stands for whatever a
+    // real board's memory or an earlier win left there.
+    const { original, amico } = slotBoth([1, 2, 3], 1200, 0x25, { pay: 0x5f });
+    assert.equal(firstDifference(original, amico), '');
+    assert.equal(amico[1199].slice(14, 16), '5f');
 });
 
 test('the Slot machine pays what the original pays for each of the 64 stops of its reels', () => {
@@ -977,22 +1003,39 @@ test('the Slot machine stops at 99 tokens and gives no credit at none, as the or
     assert.equal(shown(m).slice(4), '00');
 });
 
-test('the Slot machine keeps the original\'s time, and shows its tokens on the right', () => {
-    const time = (m, keyAt) => {
+test('the Slot machine keeps the original\'s time, at every step of a play and any count of tokens, and shows its tokens on the right', () => {
+    // The cycles at each showing, a play's key at showing 40, the tokens
+    // put in at the first showing.
+    const stamps = (m, keyAt, tokens) => {
+        const at = [];
         m.cpu.PC = 0x0200;
-        let first = null;
-        let count = 0;
-        while (count < 1001) {
+        let held = false;
+        while (at.length < 1400) {
             if (m.cpu.PC === keyAt) {
-                if (first === null) first = m.cpu.cycles;
-                count++;
+                if (at.length === 1) {
+                    const mem = m.cpu.memory;
+                    mem[0x05] = tokens;
+                    mem[0x00] = mem[0xffea + (tokens & 15)];
+                    mem[0x01] = mem[0xffea + (tokens >> 4)];
+                    mem[0x09] = 0x3f;   // three of $46: a win of 4
+                }
+                at.push(m.cpu.cycles);
+                if (at.length === 40) { m.keyDown('1'); held = true; } else if (held) { m.keyUp('1'); held = false; }
             }
             m.cpu.step();
         }
-        return m.cpu.cycles - first;
+        return at;
     };
-    const ratio = time(amicoBoard('slot.amico'), AMICO_SLOT) / time(boardWith('slot-machine-0200.hex'), ORIGINAL_SLOT);
-    assert.ok(Math.abs(ratio - 1) < 0.005, `${ratio}`);
+    const per = (at, from, to) => (at[to] - at[from]) / (to - from);
+    for (const tokens of [0x05, 0x25, 0x99]) {
+        const original = stamps(boardWith('slot-machine-0200.hex'), ORIGINAL_SLOT, tokens);
+        const amico = stamps(amicoBoard('slot.amico'), AMICO_SLOT, tokens);
+        // Waiting for the key, the reels turning, the tokens being paid.
+        for (const [step, from, to] of [['waiting', 2, 39], ['turning', 50, 800], ['paying', 830, 1300]]) {
+            const ratio = per(amico, from, to) / per(original, from, to);
+            assert.ok(Math.abs(ratio - 1) < 0.005, `${tokens.toString(16)} tokens, ${step}: ${ratio}`);
+        }
+    }
 
     const m = amicoBoard('slot.amico');
     runFrom(m, '0200');

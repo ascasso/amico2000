@@ -149,12 +149,13 @@ What reading and running the originals found, faults included, is in the
   bar, the lower, or both. Three alike pay 15, 7, 5 or 4; else a left-hand
   reel with both bars pays 2. The tokens stop at 99, and at none the AMICO
   gives no credit. It plays as the original, showing for showing of the
-  displays, with the same numbers in the same bytes, `$00-$09`, and its
-  time within a quarter of a hundredth. The number the reels stop by is
+  displays, with the same numbers in the same bytes, `$00-$09`, and a
+  showing within four parts in a thousand of the original's time, at any
+  step and count of tokens. The number the reels stop by is
   the time between letting go of a key and pressing the next, as there.
   The original's display routine is called from five places; Amico has no
   routines, so this is one loop that shows the displays each time round
-  and does the step of the game the showing is for. 503 bytes, where the
+  and does the step of the game the showing is for. 496 bytes, where the
   original is 209.
   [Original listing](../docs/manual-extraction/listings/slot-machine-0200.hex)
 

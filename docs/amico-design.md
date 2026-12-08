@@ -362,12 +362,14 @@ as seen; its top says what it leaves out.
 Asteroidi and the slot machine came the same day. Asteroidi is 426 bytes
 against 278: a shift of a bit is a table of the six digits' bits, and
 its score of three decimal bytes is a sum with a comparison for each
-carry, as the lander's are. The slot machine is 503 against 209, nearly
+carry, as the lander's are. The slot machine is 496 against 209, nearly
 all of the 508 there are. The original calls its display routine from
 five places; with no subroutines, the Amico version is one loop with a
 step for each place, and that loop, its halving by counting fours and its
 tokens' tens by counting sixteens cost what the original's `JSR`s and
-shifts do not. Subroutines and shifts (item 13 of `docs/open-work.md`)
+shifts do not. Keeping its time took bytes too: the tokens are drawn
+only when they change, as the original draws them, which a showing that
+always counted sixteens made up to five hundredths slow at 99. Subroutines and shifts (item 13 of `docs/open-work.md`)
 would bring both near their originals.
 
 ## How a Step Is Done

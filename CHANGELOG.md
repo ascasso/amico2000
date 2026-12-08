@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   original, the same keys to both, in `tests/amico-games.test.js`:
   Asteroids read for read of the keys and digit for digit, at the
   original's speed to a thousandth; the slot machine showing for showing
-  of the displays, for every stop of its reels. Asteroids puts right the
+  of the displays, through each kind of win and a loss, and for all 64
+  stops of its reels what it pays. Asteroids puts right the
   original's field, which runs into the program's own code and lets no
   one score more than 49, and keeps its score through HLT and RUN. A
   pilot that flies the best path through the field flies it past 100.
@@ -1297,6 +1298,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The Slot machine, the Amico version, kept the original's time only near
+  25 tokens: it worked out the tokens' digits at every showing, and a
+  showing at 99 tokens was 5.5% slow, at 5 tokens 2% fast. It now draws
+  them only when they change, as the original does, and a showing is
+  within 0.4% of the original's at every step of a play and any count of
+  tokens. It also left 0 at `$07` after a play that won nothing, where
+  the original leaves the byte alone. 496 bytes. Both found by the
+  review, with three gaps in its tests: a key held through a play, plays
+  from tokens whose bit 3 a play changes, and the time away from 25
+  tokens.
 - Asteroids, the Amico version, set the count to its first row at every
   start, where the original sets it never: on the emulator only a first
   flight after power-on was alike, and a second one waited nine seconds
