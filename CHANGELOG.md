@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Amico's seven example programs as a script, `editor/examples.js`, for the
+  page where Amico is to be written: a page opened from `file://` cannot
+  read the `.amico` files, so they travel inside a script, each with a
+  title for the menu in English and in Italian. The file is generated,
+  `node tests/helpers/editor-examples.js > editor/examples.js`, and is not
+  edited by hand; `tests/editor-examples.test.js` fails if it is not what
+  the generator writes now, if a source differs from its file by a byte, or
+  if an example is added to `compiler/examples/` and not to the menu.
 - The emulator takes a program from its own address. A link of the form
   `index.html#program=0200.<bytes>`, the bytes in base64url, puts them in
   memory from the address given, clears the fragment and says in an alert,
