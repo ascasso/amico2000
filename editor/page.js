@@ -280,6 +280,31 @@ const AmicoPage = (() => {
 
         const link = $('to-emulator');
         const dump = $('dump');
+
+        // The address of the emulator this program will go to, if it is the
+        // window that opened this page: the link's target names that window,
+        // and the emulator takes that name. Null for any other: the browser
+        // then finds or opens the window by name, at the link's own address.
+        function emulatorAddress() {
+            try {
+                const opener = window.opener;
+                if (!opener || opener.closed || opener.name !== link.target) return null;
+                return opener.location.href;
+            } catch (err) {
+                // Another origin, or a browser that keeps file:// pages apart.
+                return null;
+            }
+        }
+        link.addEventListener('click', (event) => {
+            settle();
+            if (!built.ok) {
+                event.preventDefault();
+                return;
+            }
+            // Read now, not when the link was made: the emulator may have
+            // been opened, moved or closed since.
+            link.href = program.link(built.origin, built.binary, emulatorAddress());
+        });
         function showOutputs() {
             document.body.classList.toggle('refused', !built.ok);
             if (!built.ok) {
@@ -308,8 +333,9 @@ const AmicoPage = (() => {
         };
         for (const [id, make] of Object.entries(files)) {
             $(id).addEventListener('click', () => {
+                settle();
                 // The leader is the same for every program; the rest need one.
-                if (id !== 'save-leader' && (!built || !built.ok)) return;
+                if (id !== 'save-leader' && !built.ok) return;
                 make();
             });
         }
@@ -318,18 +344,30 @@ const AmicoPage = (() => {
 
         let timer = null;
         function compileNow() {
+            if (timer !== null) clearTimeout(timer);
             timer = null;
-            const text = box.getText();
-            built = program.build(text);
+            built = program.build(box.getText());
             showStatus();
             showOutputs();
+        }
+        // What is on screen is what is sent or saved. A click in the moment
+        // between a change and its compilation would otherwise act on the
+        // program as it was before the change, so it compiles first. (Found
+        // by a review on Codex, as was the keeping below.)
+        function settle() {
+            if (timer !== null) compileNow();
+        }
+        // Kept at every change, not at every compilation, so that a page
+        // left or reloaded within that moment keeps the last change too.
+        function keep() {
             try {
-                localStorage.setItem(STORAGE_KEY, text);
+                localStorage.setItem(STORAGE_KEY, box.getText());
             } catch (err) {
                 // Storage blocked: the program lasts until the page is closed.
             }
         }
         box.onChange(() => {
+            keep();
             if (timer !== null) clearTimeout(timer);
             timer = setTimeout(compileNow, SETTLE_MS);
         });

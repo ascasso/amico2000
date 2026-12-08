@@ -303,12 +303,22 @@ const AmicoProgram = (() => {
      * the # where the bytes go and the bytes themselves. Followed, it puts
      * them in the emulator's memory and starts nothing.
      *
+     * `at` is the address an emulator already open is at, when there is one
+     * to send to. The link then keeps that address and changes only what
+     * follows the #, which a browser does within the page, so the emulator
+     * takes the program where it stands. Any other address is another page
+     * to the browser: an emulator opened at the site's bare address, or at
+     * `index.html?lang=it`, was loaded afresh by `index.html#program=` and
+     * lost its memory. A review on Codex found it.
+     *
      * @param {number} origin
      * @param {Uint8Array|number[]} binary
+     * @param {string} [at]
      * @returns {string}
      */
-    function link(origin, binary) {
-        return `${EMULATOR}#program=${hex(origin, 4)}.${base64Url(binary)}`;
+    function link(origin, binary, at) {
+        const page = at ? String(at).split('#')[0] : EMULATOR;
+        return `${page}#program=${hex(origin, 4)}.${base64Url(binary)}`;
     }
 
     // ---- To a real board ---------------------------------------------------

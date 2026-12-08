@@ -435,6 +435,28 @@ test('the link is one the emulator reads back to the same bytes', () => {
     assert.equal(AmicoProgram.link(0x02A0, [0xD8, 0x4C]), 'index.html#program=02A0.2Ew');
 });
 
+test('sent to an emulator already open, the link keeps its address and changes only the fragment', () => {
+    const { programFromHash } = emulatorPage();
+    const built = AmicoProgram.build(example('squares.amico'));
+    const plain = AmicoProgram.link(built.origin, built.binary);
+    const fragment = plain.slice(plain.indexOf('#'));
+    // The addresses an emulator is opened at: the site's bare address, which
+    // the sitemap gives, the Italian guide's, and a page from file://.
+    for (const at of ['https://ascasso.github.io/amico2000/', 'https://ascasso.github.io/amico2000/index.html?lang=it',
+        'https://ascasso.github.io/amico2000/index.html?lang=it#program=0200.2A', 'file:///Users/someone/amico2000/index.html']) {
+        const sent = AmicoProgram.link(built.origin, built.binary, at);
+        const before = new URL(at);
+        const after = new URL(sent);
+        // The same page to a browser, so it does not load it again.
+        assert.equal(after.origin + after.pathname + after.search, before.origin + before.pathname + before.search, at);
+        assert.equal(after.hash, fragment, at);
+        assert.deepEqual(Array.from(programFromHash(after.hash).bytes), Array.from(built.binary), at);
+    }
+    // With no emulator to send to, the link is the page's own.
+    assert.equal(AmicoProgram.link(built.origin, built.binary, null), plain);
+    assert.equal(AmicoProgram.link(built.origin, built.binary, ''), plain);
+});
+
 test('written in Amico, handed to the emulator, started with AD 0200 RUN: it does what it says', () => {
     const { programFromHash, loadHandedProgram } = emulatorPage();
     const built = AmicoProgram.build(example('sum.amico'));

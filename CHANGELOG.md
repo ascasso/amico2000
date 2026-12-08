@@ -1159,6 +1159,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A program sent from the page where Amico is written could clear the
+  emulator it was sent to. The link named `index.html`; an emulator opened
+  at the site's bare address, or at `index.html?lang=it`, is another page
+  to the browser, which loaded it afresh, its memory cleared, where it
+  should have changed only the fragment. When the emulator is the window
+  that opened the Amico page, the link now keeps the emulator's own
+  address. Also: a download or the link used in the moment between a
+  change and its compilation acted on the program as it was before the
+  change, and a reload in that moment lost the change. The page now
+  compiles first, and keeps the text at every change. Found by a review
+  on Codex.
 - Sentences of the documents that a review on a second model found
   untrue or loose: entries of this changelog that still spoke of the page
   for Amico as to come, and one that said nothing linked to it; item 15
