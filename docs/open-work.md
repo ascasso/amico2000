@@ -311,6 +311,33 @@ Built on 2026-12-07 (`AGENTS.md`, The Amico Page). Left open:
   moment. The test that every offer compiles cannot see these: it tries
   each word in a program built so that the flow rules hold, and only at
   prefixes of lines that compile; its comment says so.
+- **The coloured text box** (`editor/box.js`) has been tried in headless
+  Chrome only. Two reviews of 2026-12-08, Codex on its code and Claude
+  Fable on its tests, left these, each small:
+  - A rule of the page that parts the two layers, added while nothing
+    happens, is noticed only at the next edit, resize or font load.
+  - Going to a compiler's line that starts after a U+2028 far along a
+    row does not scroll the box sideways to it.
+  - When the box gives back the plain text box after it was made, the
+    text box's sideways scroll goes back to 0.
+  - The highlights' names stay registered, empty, after the box is
+    refused.
+  - On a line of 50,000 characters scrolled far right, the two layers
+    are about a quarter of a pixel apart.
+  - Opening a file of thousands of lines takes Chrome seconds, in a bare
+    text box too: its own `insertText`, which keeps undo.
+  - At a pixel ratio of 3, a pixel or two of blending between the
+    layers, in headless Chrome.
+  - Not known: on a Mac with a second input source, macOS takes
+    Ctrl+Space to switch between them; on Android an input method's
+    composing may keep the list from opening; the text box keeps its
+    role and carries `aria-expanded` and `aria-activedescendant`, which
+    ARIA gives a combobox, so whether a screen reader announces the
+    list is not known. No screen reader has been tried.
+  - Two parts of the fixes no check reaches: the guard that leaves
+    alone an edit replacing a stretch by what it holds, and the `try`
+    round the later look at the fit, which nothing in Chrome makes
+    throw.
 - **`guida.html` writes its apostrophes straight,** some 120 between two
   letters, where the home page, `lang.js` and the Amico page use the
   typographic one. Its new paragraph follows the guide.

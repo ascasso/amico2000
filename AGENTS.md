@@ -1467,6 +1467,36 @@ window the page opens has to be attached with `Target.setAutoAttach` on
 the browser's own connection before it opens, or its alert freezes it.
 It has been tried in Chrome only, and on no real phone or tablet.
 
+The coloured box has checks of its own, in `tools/box/` beside the
+others, each run as `node <script> [repository]`; its `README.txt`
+lists them. Run them all after changing the box: a review of its tests
+on 2026-12-08 found that the page checks alone let through 37 of 77
+defects planted in it, and that the checks that caught most of the
+rest were failing (the log of that day, The Box's Tests Reviewed).
+
+- On amico.html as served: `amico-page-box.mjs` has the two layers
+  drawn alike for every example, by drawing the text once by the
+  textarea and once by the layer, each in black, and comparing the
+  pictures pixel for pixel; with the marks, the Tavola, the Italian
+  and a phone. `amico-page-keys.mjs` has the list of words, the keys,
+  undo, files with CR LF and a list longer than its room.
+  `amico-page-box-more.mjs` has what those two do not ask: taking and
+  closing a word, the ways out of the box, the marks, going to a line,
+  the band, the colours the browser gives, the language, a browser
+  without highlights.
+- `box-failures.mjs`, on a page with the box's styles and scripts
+  alone, has what the box leaves when the browser throws, under rules
+  of the page marked `!important`, and with too much to colour.
+- `check12.mjs`, `check13.mjs` and `box-harness-more.mjs` open
+  `harness/box-try.html`, where the box is attached by hand, from a
+  copy of the repository named by `BOX_ROOT`. They are the checks the
+  box was written against.
+
+Each case added for a finding failed on the box before its fix, and
+each case of the review failed on the defect it was written for. The
+pictures cannot be compared on a real phone, where only a person can
+see whether the colours sit on the caret's text.
+
 ## Development Guidelines
 
 ### Code Comments

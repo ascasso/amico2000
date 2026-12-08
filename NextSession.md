@@ -10,9 +10,10 @@ where the rest goes.
 where Amico is written, compiled in the browser and handed to the emulator,
 for the people who have a working board today. It is `amico.html`, built
 on `develop` (`docs/amico-design.md`, A Page of Its Own), reviewed on
-four other models and mended (the log of 2026-12-07). Left: the coloured
-text box, steps 12 and 13. Then the owner tries it on a phone, and
-decides on a pull request.
+four other models and mended (the log of 2026-12-07). Its coloured text
+box, steps 12 and 13, was built on 2026-12-08 and reviewed by Codex and
+Claude Fable, and their findings mended (the log of that day). Left: the
+owner tries it on a phone, and decides on a pull request.
 
 **Then tighter code for Amico.** The owner's word on 2026-11-23: "implement
 the table segments and then tighter code". It changes no word of the
@@ -95,7 +96,8 @@ named. No issue is open on GitHub.
 - **12. Being found:** links to the site, Search Console, a picture for
   link previews, a favicon.
 - **15. The Amico page's loose ends:** its sounds untried on a board, no
-  real phone yet, Italian read by no person.
+  real phone yet, Italian read by no person; the coloured box's small
+  ends.
 - **13. Amico after tighter code** (`docs/amico-design.md`): subroutines, a
   routine for HLT, shifts, a key read or a table read as an operand, the
   listing as the manual's Tavola A.

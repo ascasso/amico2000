@@ -668,6 +668,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- `AGENTS.md` names every browser check of the coloured text box and
+  says to run them all after changing it; `docs/open-work.md`, item 15,
+  lists what the two reviews of the box left open.
 - Sharpened the tests of the coloured text box, after a review on Claude
   Fable planted 114 defects in copies of it and found 37 of the 77 that
   need a page caught by no check at all. In `tests/editor-box.test.js`:
