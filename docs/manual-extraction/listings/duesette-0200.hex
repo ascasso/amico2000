@@ -1,0 +1,18 @@
+# Title: Duesette
+# Source: Sperimentare supplement, PDF page 106, Appendice 2
+# Status: verified (four independent readings of the scan agree byte for byte)
+# Load address: 0200
+# Entry point: 0200
+# Notes: the right-hand data digit is changed key by key to match the
+# left-hand one. See README.md, Duesette and Caccia al numero.
+@0200
+A9 0A 85 00 E6 04 20 7E FF A6 00 F6 8E CA 86 00
+D0 F2 D8 20 DA FE 20 57 FF C9 14 F0 02 D0 E1 A5
+04 85 93 49 55 85 94 A2 03 A9 00 95 8F CA 10 FB
+A9 03 85 05 20 7E FF 20 2D FF D0 04 85 03 F0 F4
+A5 03 D0 F0 E6 03 20 DA FE 20 57 FF C9 10 10 E4
+06 94 05 94 85 94 A5 94 0A 85 01 A5 93 0A C5 01
+F0 10 A6 05 F6 8F A5 01 C5 8F F0 06 C6 05 10 C4
+30 BE 20 DA FE 20 57 FF C9 13 F0 84 20 7E FF E6
+04 D0 F9 A2 7C 86 8F CA 86 90 86 92 A9 37 85 91
+9A CA D0 FD E6 04 D0 FC BA CA D0 F4 F0 D4

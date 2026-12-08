@@ -56,6 +56,8 @@ They establish the workflow and are easier to check:
 | `battaglia-navale-0200.hex` | verified | PDF page 110, Appendix 2 | `0200` | Battleship on an 8 x 8 sea; a hit can be counted twice, see below. |
 | `asteroidi-0200.hex` | verified | PDF page 102, Appendix 2 | `0200` | A ship steered through falling asteroids; its field runs into its own code, see below. |
 | `slot-machine-0200.hex` | verified | PDF page 111, Appendix 2 | `0200` | Three reels and 25 tokens; no fault found, see below. |
+| `duesette-0200.hex` | verified | PDF page 106, Appendix 2 | `0200` | Two digits made alike key by key; "settematto" is not as the page says, see below. |
+| `caccia-al-numero-0200.hex` | verified | PDF page 107, Appendix 2 | `0200` | A number found by ear on Port C; the keys are read once a round, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -239,3 +241,114 @@ It drives its five digits with Port B at `$0A`, `$0C`, `$0E`, `$10` and
 lit nothing. On the board that bit is the cassette latch's clear and
 has nothing to do with the displays; the emulator was put right the same
 day (`CHANGELOG.md`, Fixed).
+
+## Duesette and Caccia al numero
+
+The owner asked on 2026-12-08 for the next two games of Appendice 2,
+Duesette (page 106) and Caccia al numero (page 107), to be treated as
+Asteroidi and Slot machine were. This is what reading and running them
+found; `tests/manual-games.test.js` holds it. Caccia plays its clues on a
+loudspeaker wired to Port C, which the board does not have; the emulator
+was given one for it the same day (`CHANGELOG.md`, Added).
+
+**How they were read.** Cut from the scan at 400 dpi and read four times,
+by the session on Claude Sonnet and by subagents on Claude Opus, Claude
+Haiku and Claude Fable, none seeing another's reading. They agreed on 368
+of 369 bytes. The other is the last of Caccia al numero, `$02D2`, whose
+lower stroke is gone on the page: three readings have `DD`, Opus `D0`.
+The glyph is nearer the table's other D's than its 0's, and `F0 DD` is a
+branch back to `$02B0`, the start of the loop the program ends in, where
+`D0` would land in the judging of a guess. Both listings are code from
+the first byte to the last, with no branch into the middle of an
+instruction.
+
+The faults below were found by a subagent on Claude Fable, which read
+the two programs and ran them, with models of both games held to the
+listings on the board, and reproduced by the session before being
+written here.
+
+**Duesette.** At RUN the six digits' patterns turn over together, all
+256 in ten seconds. REG stops them: the two data digits keep two
+patterns, the left one the model, the right one the model with four of
+its bars turned over (`EOR #$55`), and the address digits go blank. Each
+hex key moves the right digit's bits one place up, losing the top one,
+and lays its own bits over them, as the page says: "modifica il byte già
+presente nella locazione 0094 con l'istruzione ASL e vi si sovrappone
+con l'istruzione ORA". When the right digit's seven bars are the
+model's, the address digits say "bene" and blink. A key is taken once
+however long it is held, and the function keys are passed over. Each
+move adds one to an address digit, from the right, four moves to a
+player, so that from the second round the marks count in binary; the
+program knows no players and no loss. No position is lost for good: any
+pattern can be reached from any other in seven keys.
+
+- **Settematto is not as the page has it.** "Tener presente la
+  possibilità di vittoria anche quando si raggiunge una configurazione
+  uguale a quella del primo display a sinistra (settematto)." The
+  program compares the right digit with its bits moved up, as it does
+  for the model, against the leftmost digit's byte as it is. While the
+  leftmost is blank, in the first three moves, that is a blank right
+  digit. From the fourth move the leftmost holds the count of rounds,
+  and a right digit equal to it never wins, while one of half its value
+  does: seven 0s and a 1, from most models, win at the eighth key with
+  the right digit's top bar against the leftmost's upper right one.
+- **The model is always even.** It is the count at `$04` when REG is
+  read, which goes up by ten a pass of the turning and is left at 0 by a
+  win. From a board switched on, in the emulator, and after every win,
+  only the 128 even models come, and none of them can make the page's
+  settematto, a right digit blank in three moves: that needs a model
+  ending in 5. 38 of the 128 need seven keys, the most there is. A real
+  board's memory may start odd, for the first game.
+- **RUN for half a second** starts a new game, the page says. RUN is
+  looked at once in each blink, every 1.35 s, and half a second catches
+  it about one time in three; held 1.35 s, always.
+- **The pause between blinks counts in the stack pointer**, with `TXS`
+  and `TSX`, and leaves it at `$01`. At `$0200` nothing comes of it. The
+  page calls the program relocatable, and it is, but not to `$0100`:
+  there the next `JSR` after a win writes over the program's first
+  bytes.
+- A key is taken the moment it closes, with no wait for it to settle;
+  how much a real key bounces is not known.
+
+**Caccia al numero.** At RUN the six digits count; REG hides the quarry
+at the count at `$04`, any number from 00 to FF, and lights the six
+bottom bars. Then, round after round, the bars show for a second, Port C
+sounds 256 periods of a note, all eight lines together, and the keys are
+read once. The note's period is exactly 10 x N + 31 cycles, N the byte
+at `$03` and 256 for 00: 386 Hz for 00, 387 for FF, 1,490 for 40 and
+24,390 for 01. N is the hiding place itself at first, so the first note
+says where the quarry is, and after each guess the distance from it. Two
+hex digits make a guess; they show on the data digits. A guess whose
+distance changed by no less than the last guess's did makes the quarry
+flee: "ogni passo che non sia più breve del precedente provoca la
+fuga". Keyed exactly, it is found: the program squawks for ever, through
+every note, and reads no key; only RES ends it. It is always possible to
+win: the first note's period, keyed as (period - 31) / 10, finds it at
+the first guess.
+
+- **The keys are read once a round**, a moment after each note, and not
+  waited for. A round is 1.07 to 1.72 s, so a short press is lost and one
+  held over two reads is two digits. A key held until its digit shows
+  and then let go works.
+- **The distance goes round from FF to 00.** It is the difference taken
+  as a signed number, so a guess more than 80 away is measured the other
+  way round: with the quarry at 10, F0 sounds as near as 30.
+- **The first step after it hides is measured from the hiding place's
+  own number**, the note's byte, as if the last guess had been 00: for
+  a quarry below 80, a first guess at twice the hiding place is a step
+  of nothing, and the next miss makes it flee, however near.
+- **A step is the change of distance**, not of the guess: the same guess
+  twice, or a jump across the quarry to the same distance, is a step of
+  nothing, after which any miss makes it flee.
+- **Where it goes is a count.** The page's "condizioni imprevedibili":
+  every flight puts it at the count at `$04`, which is the old hiding
+  place plus the rounds since. Left alone, or with a function key at a
+  read, it flees when the count has bits 0 to 3 and 5 clear (`AND
+  #$2F`, written twice in a row, the second doing nothing): to 00, 10,
+  40, 50, 80, 90, C0 or D0, within 48 rounds. A digit equal to the count
+  makes it flee to that digit.
+- **The right number can be refused**, when its second digit is the
+  count at that read: six cases of 5,248 from a fresh hunt, for example
+  hidden at F0, fourteen rounds waited, F and 0, and it flees to 00.
+- Near the quarry the note leaves hearing: 01 to 03 away it is above
+  16 kHz and lasts 11 to 16 ms.

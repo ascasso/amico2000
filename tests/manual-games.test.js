@@ -1,9 +1,10 @@
 'use strict';
 
-// Five games of the Sperimentare supplement's Appendice 2, as transcribed in
-// docs/manual-extraction/listings/, run on the emulated board with the real
-// monitor: Asteroidi (page 102), Atterraggio lunare (108), Filetto (109),
-// Battaglia navale (110) and Slot machine (111). The README there says what reading and running them found; this
+// Seven games of the Sperimentare supplement's Appendice 2, as transcribed
+// in docs/manual-extraction/listings/, run on the emulated board with the
+// real monitor: Asteroidi (page 102), Duesette (106), Caccia al numero
+// (107), Atterraggio lunare (108), Filetto (109), Battaglia navale (110)
+// and Slot machine (111). The README there says what reading and running them found; this
 // holds the transcriptions to it, so that a finding written wrong shows,
 // and pins their bytes, so that a byte changed by mistake shows.
 //
@@ -15,16 +16,18 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the five listings are as long as the pages print them', () => {
+test('the seven listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
     assert.deepEqual(lengths('battaglia-navale-0200.hex'), [[0x0200, 334]]);
     assert.deepEqual(lengths('asteroidi-0200.hex'), [[0x0200, 278]]);
     assert.deepEqual(lengths('slot-machine-0200.hex'), [[0x0200, 209]]);
+    assert.deepEqual(lengths('duesette-0200.hex'), [[0x0200, 158]]);
+    assert.deepEqual(lengths('caccia-al-numero-0200.hex'), [[0x0200, 211]]);
 });
 
-test('the five listings hold the bytes read off the page, three readings agreeing', () => {
+test('the seven listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -38,6 +41,8 @@ test('the five listings hold the bytes read off the page, three readings agreein
     assert.equal(sha256('battaglia-navale-0200.hex'), 'c3a6fb6c3957f22c9997543d7dae512b35206f756669ad41923e636f59ab5192');
     assert.equal(sha256('asteroidi-0200.hex'), '72f68de93ed70c08d0187927e8097a7ea3ccf46b63543ccf406737f75e92bcb7');
     assert.equal(sha256('slot-machine-0200.hex'), 'd4fce6e99ca11eb7f791d1834413dc931bae527308dcc2cd9bb39ab3ddeed596');
+    assert.equal(sha256('duesette-0200.hex'), 'dbd8d9794ded6eb8f0cbc68b6bc526571633683526fafded77540bbde1e9fd6f');
+    assert.equal(sha256('caccia-al-numero-0200.hex'), '15053822457278c4baac876ec9af7e987c39f4fed6533d1f2cb5c51bf8c5edfc');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -479,4 +484,227 @@ test('Slot machine\'s number is the time the key took, and the reels stop from t
     assert.deepEqual(reels(played), [0x42, 0x44, 0x46]);
     // 256 showings to each reel, some 3.7 ms each.
     assert.ok(seconds > 2.8 && seconds < 2.9, `${seconds} seconds to stop three reels`);
+});
+
+// ---- Duesette ------------------------------------------------------------
+
+/** Duesette's six digits' bytes, $8F-$94, as hex. */
+const digits = (m) => [...m.cpu.memory.slice(0x8f, 0x95)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+
+/** Duesette from $0200 until REG fixes its model, which is then made `model`. */
+function sevensFrom(model) {
+    const m = boardWith('duesette-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 500000);
+    press(m, 'r');
+    m.cpu.memory[0x93] = model;
+    m.cpu.memory[0x94] = model ^ 0x55;
+    return m;
+}
+
+test('Duesette turns the digits together until REG, which fixes two configurations on the data digits', () => {
+    const m = boardWith('duesette-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 500000);
+    // The ten bytes from $8F go up by one each pass, the six digits' and
+    // four more past them: a pass is ten showings and a look at the keys.
+    const pass = () => {
+        do m.cpu.step(); while (m.cpu.PC !== 0x0212);
+        return [...m.cpu.memory.slice(0x8f, 0x99)];
+    };
+    const before = pass();
+    assert.deepEqual(before, Array(10).fill(before[0]));
+    assert.deepEqual(pass(), Array(10).fill((before[0] + 1) & 0xff));
+    press(m, 'r');
+    const model = m.cpu.memory[0x93];
+    // The model is the count at $04, which goes up by ten each pass from
+    // a board switched on: always even.
+    assert.equal(model % 2, 0);
+    assert.equal(m.cpu.memory[0x94], model ^ 0x55, 'the right digit is the model with every other bit turned over');
+    assert.equal(digits(m).slice(0, 11), '00 00 00 00');
+});
+
+test('Duesette moves the right digit up at each hex key, puts the key in, and marks the move on the address digits, four to a player', () => {
+    // Page 106's own words: each figure "modifica il byte già presente
+    // nella locazione 0094 con l'istruzione ASL e vi si sovrappone con
+    // l'istruzione ORA".
+    const m = sevensFrom(0x50);
+    const after = [];
+    for (const key of ['1', '2', '3', '4', '5']) {
+        press(m, key);
+        after.push(digits(m));
+    }
+    assert.deepEqual(after, [
+        '00 00 00 01 50 0b',
+        '00 00 01 01 50 16',
+        '00 01 01 01 50 2f',
+        '01 01 01 01 50 5e',
+        '01 01 01 02 50 bd'
+    ]);
+    // A key held is one move, and the function keys are none.
+    press(m, '6', 3e6);
+    for (const key of ['ArrowUp', 'ArrowDown', '+', 'Enter']) press(m, key);
+    assert.equal(digits(m), '01 01 02 02 50 7e');
+});
+
+test('Duesette writes "bene" when the right digit is the model, its dot aside, and on "settematto": the right digit moved up equal to the leftmost digit\'s byte', () => {
+    const bene = '7c 7b 37 7b';
+    // 05 to 50: four 0s move it up four places, the eighth bit, the dot,
+    // aside.
+    const equal = sevensFrom(0x50);
+    for (const key of ['0', '0', '0', '0']) press(equal, key);
+    assert.equal(equal.cpu.memory[0x94], 0x50);
+    tick(equal, 2e6);
+    assert.equal(digits(equal).slice(0, 11), bene);
+    // 5F against 0A: seven 0s leave it blank and the leftmost digit at 02;
+    // a 1 makes it 01, which moved up is 02. The page: "configurazione
+    // uguale a quella del primo display a sinistra (settematto)".
+    const mate = sevensFrom(0x0a);
+    for (const key of ['0', '0', '0', '0', '0', '0', '0']) press(mate, key);
+    assert.equal(digits(mate), '01 02 02 02 0a 80');
+    press(mate, '1');
+    tick(mate, 2e6);
+    assert.equal(digits(mate).slice(0, 11), bene);
+});
+
+test('Duesette blinks "bene" with the stack, and RUN held for half a second starts it again only now and then', () => {
+    const m = sevensFrom(0x50);
+    for (const key of ['0', '0', '0', '0']) press(m, key);
+    // The pause between blinks counts with the stack pointer, TXS and TSX,
+    // so the stack pointer is the count and runs down page one.
+    let lowest = 0xff;
+    for (const end = m.cpu.cycles + 3e6; m.cpu.cycles < end;) {
+        m.cpu.step();
+        lowest = Math.min(lowest, m.cpu.SP);
+    }
+    assert.ok(lowest <= 0x01, `the stack pointer went down to ${lowest}`);
+    assert.equal(digits(m).slice(0, 11), '7c 7b 37 7b');
+    // RUN is looked at once a round, 1.35 s, for a moment: held half a
+    // second it starts a new game in some of the tries, not all.
+    let restarted = 0;
+    const tries = 12;
+    for (let i = 0; i < tries; i++) {
+        const game = sevensFrom(0x50);
+        for (const key of ['0', '0', '0', '0']) press(game, key);
+        tick(game, 2e6 + i * 112000);
+        game.keyDown('Enter');
+        // A new game begins at the shuffle's first look at the displays.
+        let shuffled = false;
+        for (const end = game.cpu.cycles + 500000; game.cpu.cycles < end && !shuffled;) {
+            game.cpu.step();
+            shuffled = game.cpu.PC === 0x0204;
+        }
+        if (shuffled) restarted++;
+    }
+    assert.ok(restarted > 0 && restarted < tries, `${restarted} of ${tries}`);
+});
+
+// ---- Caccia al numero ----------------------------------------------------
+
+/**
+ * Caccia al numero run until REG hides the quarry, with the count at $04
+ * made `count` first; the speaker's levels are kept in `levels`.
+ */
+function huntFrom(count) {
+    const m = boardWith('caccia-al-numero-0200.hex');
+    const levels = [];
+    m.connectSpeaker({ level: (level, time) => levels.push([level, time]) });
+    runFrom(m, '0200');
+    tick(m, 200000);
+    m.cpu.memory[0x04] = count;
+    // REG is read at the next pass, which counts $04 up once first.
+    press(m, 'r');
+    return { m, levels };
+}
+
+/** Caccia's bytes: the hiding place, the note, the last step and $04. */
+const hunt = (m) => ({ place: m.cpu.memory[0x07], note: m.cpu.memory[0x03], step: m.cpu.memory[0x08], count: m.cpu.memory[0x04] });
+
+/**
+ * `key` held for one reading of the keys, which comes once a round, after
+ * the bars and the sound; and the program run until it has judged it.
+ */
+function keyOnce(m, key) {
+    m.keyDown(key);
+    while (m.cpu.PC !== 0xff57) m.cpu.step();
+    do m.cpu.step(); while (m.cpu.PC !== 0xff7e && m.cpu.PC !== 0xff57);
+    m.keyUp(key);
+}
+
+/** A guess keyed as two digits. */
+function guess(m, value) {
+    for (const digit of value.toString(16).padStart(2, '0')) keyOnce(m, digit);
+}
+
+test('Caccia al numero counts on the displays until REG, which hides the quarry where the count is and lights the six bottom bars', () => {
+    const m = boardWith('caccia-al-numero-0200.hex');
+    runFrom(m, '0200');
+    tick(m, 200000);
+    const fields = () => [0xfb, 0xfa, 0xf9].map((at) => m.cpu.memory[at]);
+    const before = fields();
+    tick(m, 44590);
+    // Ten passes, 4,459 cycles each: each of the three fields goes up by ten.
+    assert.deepEqual(fields(), before.map((b) => (b + 10) & 0xff));
+    const { m: hidden } = huntFrom(0x43);
+    const { place, note, step } = hunt(hidden);
+    assert.deepEqual({ place, note, step }, { place: 0x44, note: 0x44, step: 0x7f });
+    assert.equal(digits(hidden), '08 08 08 08 08 08');
+});
+
+test('Caccia al numero sounds on all eight lines of Port C, 256 periods at a time, of 10 x N + 31 cycles for the note N', () => {
+    // "un segnale in uscita il cui periodo è proporzionale a un numero
+    // esadecimale di due cifre che rappresenta il nascondiglio".
+    for (const note of [0x01, 0x10, 0x44, 0x80, 0xff, 0x00]) {
+        const { m, levels } = huntFrom(0x43);
+        m.cpu.memory[0x03] = note;
+        levels.length = 0;
+        tick(m, 2.5e6);
+        const rises = levels.filter(([level]) => level === 8).map(([, time]) => time);
+        assert.ok(levels.every(([level]) => level === 0 || level === 8), 'all eight lines, or none');
+        // Rises within one burst, a period apart.
+        const periods = rises.slice(1).map((t, i) => Math.round((t - rises[i]) * 1e6)).filter((p) => p < 3000);
+        const expected = 10 * (note || 256) + 31;
+        assert.ok(periods.length >= 250, `note ${note}: ${periods.length} periods`);
+        assert.ok(periods.every((p) => Math.abs(p - expected) <= 1), `note ${note}: ${[...new Set(periods)]} against ${expected}`);
+    }
+});
+
+test('Caccia al numero flees from a step no shorter than the last, and is found when the guess is the hiding place', () => {
+    // Fable's walk through it, hiding place $44.
+    const { m } = huntFrom(0x43);
+    assert.equal(hunt(m).place, 0x44);
+    // 84 is 40 away: the note becomes 40, the step 4, from 44.
+    guess(m, 0x84);
+    assert.deepEqual([hunt(m).place, hunt(m).note, hunt(m).step], [0x44, 0x40, 0x04]);
+    // 64 is 20 away, a step of 20 from 40: not shorter than 4, it flees.
+    guess(m, 0x64);
+    assert.notEqual(hunt(m).place, 0x44);
+    assert.equal(hunt(m).step, 0x7f);
+    assert.equal(digits(m), '08 08 08 08 08 08');
+    // Then straight to it.
+    const place = hunt(m).place;
+    guess(m, place);
+    tick(m, 3e6);
+    assert.equal(hunt(m).place, place, 'found, it stays');
+    assert.equal(m.cpu.memory[0xf9], place);
+});
+
+test('Caccia al numero flees also while we wait, and at a digit keyed that is its own count', () => {
+    // "persino mentre si è... in agguato": with no key down, when the count
+    // at $04 has bits 0-3 and 5 clear, once in 64 rounds or so.
+    const { m } = huntFrom(0x43);
+    const places = new Set();
+    for (let round = 0; round < 40; round++) {
+        tick(m, 1.2e6);
+        places.add(hunt(m).place);
+    }
+    assert.ok(places.size >= 2, `${[...places]}`);
+    // A digit equal to the count when the key is read.
+    const { m: same } = huntFrom(0x0a);
+    const before = hunt(same).place;
+    assert.equal(before, 0x0b);
+    // The count goes up once a round, to $0C when the key is read.
+    keyOnce(same, 'c');
+    assert.notEqual(hunt(same).place, before);
+    assert.equal(hunt(same).step, 0x7f);
 });

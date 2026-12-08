@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Duesette and Caccia al numero, the supplement's games of pages 106
+  and 107, transcribed in `docs/manual-extraction/listings/` and run on
+  the emulated board. Four readings of the scan, on four models, agree
+  but at one damaged byte, settled by the code. Duesette's "settematto"
+  is not the page's, and its model is always even, so the page's
+  settematto never comes; Caccia al numero reads its keys once a round
+  and measures a guess more than 80 away the other way round. Its note's
+  period is 10 x N + 31 cycles. `tests/manual-games.test.js`. Asked for
+  by the owner, for the Amico page.
 - A loudspeaker on Port C, the bench's **Speaker**, Off or On, which the
   board does not have and the supplement's Caccia al numero (page 107)
   has the reader wire, so that the game, which is played by ear, can be
