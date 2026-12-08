@@ -470,6 +470,14 @@ function compile(source) {
         if (number(first) !== 0) fail("A table's index starts at 0, not at " + first);
         tableName(name);
         if (!NAME.test(index) || RESERVED.has(index)) fail('Invalid table index name: ' + index);
+        // The index is a name of the formula's own. Were it a constant's,
+        // a table's or a memory name's, the formula would read the index
+        // where the reader sees the other, and say nothing: with `const k = 2`,
+        // [k in 0..3] = k made 0, 1, 2, 3 and not four 2s. The table being
+        // declared is a table already for this purpose.
+        if (constants.has(index)) fail(index + ' is already a constant');
+        if (tables.has(index) || index === name) fail(index + ' is already a table');
+        if (places.has(index)) fail(index + ' is already a memory name');
         const last = number(limit);
         if (last === null) fail('Expected a byte literal or a constant for the last table index, got ' + limit);
         function term(token, i) {

@@ -1916,3 +1916,22 @@ test('table segments makes a table from a text, in the manual\'s alphabet for th
     const step = (at[10] - at[2]) / 8;
     assert.ok(step > 230000 && step < 270000, 'a step takes ' + step + ' cycles');
 });
+
+test('a table index is a name of its own, and two tables may each have one of the same name', () => {
+    // An index named after a constant, a table or a memory name would hide
+    // it, and is refused (tests/helpers/amico-mistakes.js has those). Two
+    // formulas that each call their index n hide nothing.
+    const { assembly } = compile([
+        'const ones = table byte [n in 0..3] = n',
+        'const twos = table byte [n in 0..3] = n * 2',
+        'x = keypad.read()',
+        'display.data = ones[x]',
+        'display.low = twos[x]'
+    ].join('\n'));
+    assert.match(assembly, /\.byte \$00, \$01, \$02, \$03 +;.* line 1/);
+    assert.match(assembly, /\.byte \$00, \$02, \$04, \$06 +;.* line 2/);
+    // A variable may have the index's name too: the index is the formula's
+    // alone, and a variable comes after every declaration.
+    assert.match(compile('const ones = table byte [n in 0..3] = n\nn = keypad.read()\ndisplay.data = ones[n]').assembly,
+        /\.byte \$00, \$01, \$02, \$03/);
+});

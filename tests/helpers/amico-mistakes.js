@@ -200,6 +200,33 @@ const MISTAKES = [
         source: lines('const doubles = table byte [byte in 0..7] = byte * 2', 'display.data = doubles[2]'),
         message: 'Line 1: Invalid table index name: byte'
     },
+    // An index with the name of something declared would hide it: the
+    // formula would read the index where the reader sees the other.
+    {
+        source: lines('const k = 2', 'const twos = table byte [k in 0..3] = k', 'x = 1', 'display.data = twos[x]'),
+        message: 'Line 2: k is already a constant'
+    },
+    {
+        source: lines('const step = 3', 'const tens = table byte [step in 0..9] = step * 10', 'x = 1', 'display.data = tens[x]'),
+        message: 'Line 2: step is already a constant'
+    },
+    {
+        source: lines('byte scale at $95', 'const half = table byte [scale in 0..9] = scale', 'x = 1', 'display.data = half[x]'),
+        message: 'Line 2: scale is already a memory name'
+    },
+    {
+        source: lines('const base = table byte = 1, 2', 'const more = table byte [base in 0..3] = base', 'x = 1',
+            'display.data = more[x]'),
+        message: 'Line 2: base is already a table'
+    },
+    {
+        source: lines('const steps = table byte [steps in 0..3] = steps * 2', 'x = 1', 'display.data = steps[x]'),
+        message: 'Line 1: steps is already a table'
+    },
+    {
+        source: lines('byte dial at $90', 'const tens = table byte [dial in 0..9] = dial * 10', 'x = 1', 'display.data = tens[x]'),
+        message: 'Line 2: dial is already a memory name'
+    },
     {
         source: lines('const squares = table byte [n in 0..last] = n * n', 'display.data = squares[2]'),
         message: 'Line 1: Expected a byte literal or a constant for the last table index, got last'

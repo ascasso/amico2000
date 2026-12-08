@@ -1128,6 +1128,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- Amico refuses a table index named after a constant, a table or a memory
+  name. The index hid the other without a word: with `const k = 2`, the
+  table `[k in 0..3] = k` held 0, 1, 2, 3 and not four 2s, and an index
+  could even have the name of the table being declared. The compiler now
+  says the name is already a constant, a table or a memory name, as it
+  does for a declaration that takes one. Two tables may still each call
+  their index `n`.
 - `AGENTS.md` and a comment in `tape-audio.js` gave the extra time the SAVE
   routine leaves between two bytes of a leader as 28 cycles. Measured on
   the routine in the emulator it is 24: 3033 cycles from a byte's last cell
