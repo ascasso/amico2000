@@ -1565,9 +1565,10 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   drawn alike for every example, by drawing the text once by the
   textarea and once by the layer, each in black, and comparing the
   pictures pixel for pixel; with the marks, the Tavola, the Italian
-  and a phone. Some 120 lines down a long program, Chrome draws a pixel
-  or two of a glyph's edge a shade apart in the two, the same on every
-  run; the check allows four such pixels, 24 levels apart at most. A
+  and a phone. Down a long program, from some 60 lines, Chrome draws a
+  pixel or two of a glyph's edge a shade apart in the two, the same on
+  every run; the check allows eight such pixels, 32 levels apart at
+  most, raised from four and 24 for Caccia al numero's six. A
   layer a quarter of a pixel out makes thousands differ, at full
   contrast. `amico-page-keys.mjs` has the list of words, the keys,
   undo, files with CR LF and a list longer than its room.
