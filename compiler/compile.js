@@ -679,9 +679,13 @@ function compile(source) {
                         mark(block.otherwise);
                         block.arms.push(block.entry);
                     }
-                    if (block.chained) mark(block.end);
                     // Only names assigned on every path reaching the join can be read.
                     reachable = block.arms.length > 0;
+                    // The end of a chain is where its arms jump to, and none
+                    // does if every arm ends in a `stop` or a jump of its own.
+                    // A label there would stand at the end of the program,
+                    // with nothing after it.
+                    if (block.chained && reachable) mark(block.end);
                     if (reachable) defined = onEvery(block.arms);
                 }
             }

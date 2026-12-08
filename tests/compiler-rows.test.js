@@ -46,6 +46,9 @@ function everyProgram() {
     const list = fs.readdirSync(EXAMPLES).filter((name) => name.endsWith('.amico'))
         .map((name) => ({ name, source: fs.readFileSync(path.join(EXAMPLES, name), 'utf8') }));
     list.push({ name: 'the image of 257 bytes', source: FILLED }, { name: 'the long arm', source: LONG_ARM });
+    // A chain whose every arm stops: nothing reaches its end, and no label
+    // may stand there with nothing after it.
+    list.push({ name: 'arms that all stop', source: 'x = display.low\nif x == 1\n    stop\nelse if x == 2\n    stop\nelse\n    stop\nend' });
     for (let seed = 1; seed <= 300; seed++) {
         const { source } = generate(seed, { scans: seed % 2 === 0, long: seed % 3 === 0 });
         list.push({ name: 'seed ' + seed, source });

@@ -1339,6 +1339,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- An Amico `if` with an `else if`, whose every arm ends in a `stop`,
+  left a label at the end of the listing with nothing after it, where
+  nothing jumps; it is no longer written. The binary was not affected.
+  Found by `tests/compiler-rows.test.js` on a generated program.
 - A control word with bit 7 clear now sets or clears one line of Port C,
   as the 8255's data sheet has it (Figure 7, page 3-105); it was stored
   and did nothing. Neither ROM writes one, and no known program does; a
