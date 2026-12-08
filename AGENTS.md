@@ -224,7 +224,7 @@ Machine emulation layer that connects CPU to hardware:
     selecting no digit and no key row, but for PB5 and PB6, which REG IN's
     resistors pull low: `$9F` (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
-  three places the emulator knowingly differs from the chip, are in
+  four places the emulator knowingly differs from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;
   a retyped copy that turns up first in a search has the sheet wrong
 - The cassette interface circuit (#20) is under Cassette Interface Circuit in
