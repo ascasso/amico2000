@@ -136,8 +136,8 @@ An `if` compares two bytes as unsigned numbers, with `<`, `<=`, `>`, `>=`,
 
 The 6502's compare answers four of the six with one flag, and so with one
 branch. `>` and `<=` take two flags and two branches, two bytes more when the
-statements under the `if` are short enough for a branch to cross; The ROM
-and the memory budget has what a branch costs when they are not. Against a
+statements under the `if` are short enough for a branch to cross. What a
+branch costs when they are not is under The ROM and the memory budget. Against a
 literal or a constant they cost nothing more: the compiler writes `x > 5`
 as `x >= 6` and `x <= 5` as `x < 6`, as one would by hand. That leaves
 `x > 255` and `x <= 255` with no next number, and they are refused: the first

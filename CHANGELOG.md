@@ -1128,6 +1128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- A sentence of Amico's README that points to its section The ROM and the
+  memory budget had lost its shape and read as a broken sentence.
 - Amico refuses a table index named after a constant, a table or a memory
   name. The index hid the other without a word: with `const k = 2`, the
   table `[k in 0..3] = k` held 0, 1, 2, 3 and not four 2s, and an index
