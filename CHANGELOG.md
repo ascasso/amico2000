@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- What the editor on the page where Amico is to be written knows of the
+  language, as plain functions with no page to draw on yet:
+  `editor/language.js`. It colours a line, lists the names a program makes
+  up, offers the words, built-in names and program names that fit where
+  the cursor is, each with a short hint in English or Italian, and works
+  out what Enter, Tab, Shift+Tab and Backspace do to the margins, four
+  spaces to a level, with `end` and `else` put back at the margin of the
+  line that opened their block. It reads a line by the compiler's own
+  rules, taken from the compiler and never copied, and
+  `tests/editor-language.test.js` compiles every option it offers, at
+  every point of every line of the seven examples, to show that the
+  compiler takes it there.
 - What the page where Amico is to be written shows of a program, as plain
   functions with no page to draw on yet: `editor/program.js`. From one
   compilation it makes the sizes beside the room there is ("40 of 508
