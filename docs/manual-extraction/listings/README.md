@@ -353,6 +353,6 @@ the first guess.
 - Near the quarry the note leaves hearing: 01 to 03 away it is above
   16 kHz and lasts 11 to 16 ms.
 
-Duesette was written again in Amico as `sevens.amico`
-(`compiler/examples/`). It keeps the original's rules, the faults above
+The two were written again in Amico as `sevens.amico` and `hunt.amico`
+(`compiler/examples/`). Each keeps the original's rules, the faults above
 included, and says at its top what it does otherwise.

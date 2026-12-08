@@ -1230,3 +1230,207 @@ test('Two sevens keeps the original\'s time, within a hundredth and a half, and 
     assert.ok(o.length >= 2);
     for (let i = 0; i < o.length; i++) assert.ok(Math.abs(a[i] / o[i] - 1) < 0.001, `${a[i]} against ${o[i]}`);
 });
+
+// ---- Number hunt ---------------------------------------------------------
+
+const KEY_ROUTINE = 0xff57;
+
+/**
+ * A game of Caccia al numero, noted at each call of START, of the scan of
+ * the three display fields ($FF0C) and of the key routine: the digits'
+ * bytes, the game's bytes $00, $01, $03, $04, $06, $07 and $08, the
+ * display fields $F9-$FB, and how many times Port C has been written.
+ * `choose(read, memory)` names the key to be down at the program's read-th
+ * call of the key routine, or nothing; it goes down just before the call
+ * and up when the routine returns. `poke` is put into memory first.
+ */
+function huntGame(m, choose, events, poke = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    m.cpu.PC = 0x0200;
+    let portC = 0;
+    const write = m._writePIA.bind(m);
+    m._writePIA = (address, value) => {
+        if ((address & 3) === 2) portC++;
+        return write(address, value);
+    };
+    const seen = [];
+    let reads = 0;
+    let held = null;
+    // A state is noted every few thousand cycles, and never more than the
+    // longest round, 1.72 s, apart.
+    const end = m.cpu.cycles + events * 1e5;
+    while (seen.length < events && m.cpu.cycles < end) {
+        const pc = m.cpu.PC;
+        if (pc === KEY_ROUTINE) {
+            held = choose(reads++, m.cpu.memory);
+            if (held) m.keyDown(held);
+        }
+        if (pc === START || pc === SCAN || pc === KEY_ROUTINE) {
+            const mem = m.cpu.memory;
+            seen.push(`${pc.toString(16)} ${hex(mem.slice(0x8f, 0x95))} ${hex([0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08].map((a) => mem[a]))} ${hex(mem.slice(0xf9, 0xfc))} ${portC}`);
+        }
+        m.cpu.step();
+        if (held && pc === 0xff7d) {   // the key routine's RTS
+            m.keyUp(held);
+            held = null;
+        }
+    }
+    return seen;
+}
+
+function huntBoth(choose, events, poke) {
+    return {
+        original: huntGame(boardWith('caccia-al-numero-0200.hex'), choose(), events, poke),
+        amico: huntGame(amicoBoard('hunt.amico'), choose(), events, poke)
+    };
+}
+
+/** The game's byte at `at` in a state noted by huntGame. */
+const huntByte = (state, at) => parseInt(state.split(' ')[2].substr([0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08].indexOf(at) * 2, 2), 16);
+
+test('Number hunt plays as the original, read for read, when the number is keyed at once', () => {
+    // REG at the fifth read; then the hiding place's two digits.
+    const find = () => {
+        let place = null;
+        return (read, mem) => {
+            if (read === 5) return 'r';
+            if (read === 6) place = mem[0x07];
+            if (read === 7) return (place >> 4).toString(16);
+            if (read === 8) return (place & 15).toString(16);
+            return null;
+        };
+    };
+    const { original, amico } = huntBoth(find, 2500);
+    // Found, the original counts its sixteen showings between squawks at
+    // $01, from 16 down; the Amico version counts them in a variable of its
+    // own, for want of the bytes. $01 is 0 before them and after, in both.
+    const unlessCounting = (state) => state.split(' ').map((part, i) => (i === 2 ? part.slice(0, 2) + '..' + part.slice(4) : part)).join(' ');
+    assert.equal(firstDifference(original.map(unlessCounting), amico.map(unlessCounting)), '');
+    const found = original.findIndex((state) => state.startsWith('ff7e') && huntByte(state, 0x01) === 0x10);
+    assert.ok(found > 0, 'the original squawks and shows');
+    assert.equal(firstDifference(original.slice(0, found), amico.slice(0, found)), '');
+
+    // The squawk's periods: each is the note's for the number at $00 as
+    // it sounds, the original's 10 x N + 31 cycles, Amico's 48 x n + 51,
+    // n the number over five rounded up.
+    const squawk = (m, period) => {
+        huntGame(m, find(), 1200);
+        const rises = [];
+        const write = m._writePIA.bind(m);
+        m._writePIA = (address, value) => {
+            if ((address & 3) === 2 && value === 0xff) rises.push([m.cpu.cycles, m.cpu.memory[0x00]]);
+            return write(address, value);
+        };
+        while (rises.length < 600) m.cpu.step();
+        // Within a sweep, a rise to the next: the number as it was.
+        for (let i = 1; i < rises.length; i++) {
+            const [at, n] = rises[i - 1];
+            if (rises[i][1] === ((n + 1) & 0xff) && n !== 0xff) assert.equal(rises[i][0] - at, period(n || 256), `$00 at ${n}`);
+        }
+    };
+    squawk(boardWith('caccia-al-numero-0200.hex'), (n) => 10 * n + 31);
+    squawk(amicoBoard('hunt.amico'), (n) => 48 * Math.ceil(n / 5) + 51);
+});
+
+test('Number hunt flees as the original, from a guess that comes nearer by no less than the last, and while we wait', () => {
+    // Guesses that wander: 00, FF, 80, 12, over and over.
+    const wander = () => (read) => (read === 5 ? 'r' : read > 6 ? ['0', '0', 'f', 'f', '8', '0', '1', '2'][(read - 7) % 8] : null);
+    const wandering = huntBoth(wander, 6000);
+    assert.equal(firstDifference(wandering.original, wandering.amico), '');
+    const places = new Set(wandering.amico.map((state) => huntByte(state, 0x07)));
+    assert.ok(places.size > 2, `it fled: ${[...places]}`);
+
+    // No key at all: it flees when $04 comes to a value with bits 0-3 and
+    // 5 clear.
+    const waiting = huntBoth(() => (read) => (read === 5 ? 'r' : null), 9000);
+    assert.equal(firstDifference(waiting.original, waiting.amico), '');
+    assert.ok(new Set(waiting.amico.map((state) => huntByte(state, 0x07))).size > 2);
+
+    // A digit keyed that is the count at $04 itself: from $04 at $0C, REG
+    // makes it so.
+    const same = huntBoth(() => (read, mem) => (read === 0 ? 'r' : read === 1 ? mem[0x04].toString(16) : null), 1200, { 0x04: 0x0a });
+    assert.equal(firstDifference(same.original, same.amico), '');
+    const hidden = same.amico.map((state) => huntByte(state, 0x07));
+    assert.deepEqual([...new Set(hidden)], [0, 0x0b, 0x0c], 'hidden at $0B, and at the digit C gone to $0C');
+});
+
+test('Number hunt sounds its note on all eight lines of Port C with the displays dark, at the original\'s pitch within a fourteenth from 48 up', () => {
+    // The period of the note for the number at $03, from the program's own
+    // rounds: the cycles from one write of $FF to Port C to the next.
+    const period = (m, note) => {
+        m.cpu.PC = 0x0200;
+        m.keyDown('r');
+        const end = m.cpu.cycles + 2e6;
+        while ((m.cpu.memory[0x07] === 0 || m.cpu.PC !== START) && m.cpu.cycles < end) m.cpu.step();
+        assert.notEqual(m.cpu.memory[0x07], 0, 'REG hides the quarry');
+        m.keyUp('r');
+        m.cpu.memory[0x03] = note;
+        const highs = [];
+        let dark = true;
+        const write = m._writePIA.bind(m);
+        m._writePIA = (address, value) => {
+            if ((address & 3) === 2 && value === 0xff) {
+                highs.push(m.cpu.cycles);
+                // Port B floats: no digit is selected while it sounds.
+                if (m._portBLines() !== 0xff) dark = false;
+            }
+            return write(address, value);
+        };
+        while (highs.length < 3 && m.cpu.cycles < end + 5e6) m.cpu.step();
+        assert.equal(highs.length, 3, 'it sounds');
+        assert.equal(m.speaker.level, 8, 'all eight lines high');
+        return { cycles: highs[2] - highs[1], dark };
+    };
+    for (const note of [0, 1, 7, 16, 24, 48, 51, 64, 100, 128, 200, 255]) {
+        const original = period(boardWith('caccia-al-numero-0200.hex', { 0x04: 0x37 }), note);
+        const amico = period(amicoBoard('hunt.amico'), note);
+        // The original's period is 10 x note + 31 cycles, note 0 as 256.
+        assert.equal(original.cycles, 10 * (note || 256) + 31, `note ${note}`);
+        assert.ok(original.dark && amico.dark, 'the displays are dark while it sounds');
+        const ratio = amico.cycles / original.cycles;
+        // Amico's is 48 x n + 51 cycles, n the note over five, rounded up.
+        assert.equal(amico.cycles, 48 * Math.ceil((note || 256) / 5) + 51, `note ${note}`);
+        if (note === 0 || note >= 48) assert.ok(Math.abs(ratio - 1) < 1 / 14, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        else if (note >= 16) assert.ok(ratio > 1 && ratio < 1.3, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        else assert.ok(ratio > 1, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+    }
+});
+
+test('Number hunt keeps the original\'s time, a round within a fiftieth', () => {
+    const rounds = (m) => {
+        const at = [];
+        huntGame(m, (read) => {
+            at.push(m.cpu.cycles);
+            return read === 5 ? 'r' : null;
+        }, 4000, { 0x04: 0x51 });
+        return at;
+    };
+    const original = rounds(boardWith('caccia-al-numero-0200.hex'));
+    const amico = rounds(amicoBoard('hunt.amico'));
+    // From the first round after REG to the tenth, at the same hiding place.
+    const ratio = (amico[16] - amico[7]) / (original[16] - original[7]);
+    assert.ok(Math.abs(ratio - 1) < 0.02, `${ratio}`);
+});
+
+test('Number hunt keeps the original\'s faults: a guess more than 80 away measured the other way round, and the right number refused when its second digit is the count', () => {
+    // Hidden at $10: F0 is E0 away and taken for 20, then FF, EF away, for
+    // 11, a step of 0F, shorter than the first, from the place's own 10.
+    const far = huntBoth(() => (read) => (read === 0 ? 'r' : [null, 'f', '0', 'f', 'f'][read] || null), 1500, { 0x04: 0x0f });
+    assert.equal(firstDifference(far.original, far.amico), '');
+    const notes = far.amico.map((state) => huntByte(state, 0x03));
+    assert.deepEqual([...new Set(notes)], [0x00, 0x10, 0x20, 0x11], 'the note: the place, then 20 and 11 away');
+    assert.equal(huntByte(far.amico[far.amico.length - 1], 0x07), 0x10, 'it stayed');
+    // 7F away is still the near way round: hidden at $40, BF is 7F away,
+    // a step of 3F from the place's own 40, and the note is 7F.
+    const edge = huntBoth(() => (read) => (read === 0 ? 'r' : [null, 'b', 'f'][read] || null), 1000, { 0x04: 0x3f });
+    assert.equal(firstDifference(edge.original, edge.amico), '');
+    assert.ok(edge.amico.some((state) => huntByte(state, 0x03) === 0x7f), 'the note 7F away');
+    // Hidden at $F0, fourteen rounds waited, then F and 0: at the second
+    // digit the count is 0, and the quarry flees to it.
+    const keys = [null, ...Array(14).fill(null), 'f', '0'];
+    const refused = huntBoth(() => (read) => (read === 0 ? 'r' : keys[read] || null), 4800, { 0x04: 0xef });
+    assert.equal(firstDifference(refused.original, refused.amico), '');
+    const places = refused.amico.map((state) => huntByte(state, 0x07));
+    assert.equal(places[places.length - 1], 0x00);
+    assert.ok(places.includes(0xf0));
+});

@@ -64,13 +64,13 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 ## Games from the supplement
 
 Among the games the supplement's Appendice 2 prints in machine code are a
-lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine and
-Duesette. Each
+lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
+Duesette and Caccia al numero. Each
 written again here keeps as close to the original as the language allows,
 says at its top where it does not, and starts with `AD 0200 RUN`.
 `tests/amico-games.test.js` plays each on the emulated board: the lander,
-the battleship, the asteroids, the slot machine and the two sevens against
-the original, the same keys to both, and Filetto in every position of the
+the battleship, the asteroids, the slot machine, the two sevens and the
+number hunt against the original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
@@ -173,6 +173,20 @@ What reading and running the originals found, faults included, is in the
   pause between blinks in a variable, where the original uses the stack
   pointer. 334 bytes, where the original is 158.
   [Original listing](../docs/manual-extraction/listings/duesette-0200.hex)
+- [hunt.amico](examples/hunt.amico) is Caccia al numero, played by ear:
+  on the emulator set the bench's Speaker to On, and on a board wire a
+  loudspeaker from Port C to ground, as the page has it. REG hides a
+  number; in turns the bottom bars show and a note sounds, higher the
+  nearer the number keyed. Each guess has to come nearer by less than the
+  last, or the quarry flees. It plays as the original, read for read of
+  the keys, with the same numbers in the same bytes, a round within a
+  fiftieth of the original's time, and keeps its faults as part of the
+  game: the keys read once a round, and a guess more than 80 away
+  measured the other way round. Amico cannot wait as briefly as the
+  original's `DEX`, so its note goes down by five at a time: from 48 up
+  its period is within a fourteenth of the original's, and nearer 0 it is
+  longer. 503 bytes, where the original is 211.
+  [Original listing](../docs/manual-extraction/listings/caccia-al-numero-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Caccia al numero of the supplement as an example of Amico,
+  `compiler/examples/hunt.amico`, on the Amico page's menu as "Number
+  hunt" and "Caccia al numero", played through the bench's new Speaker.
+  It plays as its original, the same keys to both, read for read of the
+  keys: a find, flights from a guess, from waiting and from a digit
+  equal to the count, a guess more than 80 away and the right number
+  refused, as the original's faults have it; a round within a fiftieth
+  of its time. Its note's period is within a fourteenth of the
+  original's from 48 up and longer nearer 0, which its header says;
+  `tests/amico-games.test.js`. Asked for by the owner.
 - Duesette of the supplement as an example of Amico,
   `compiler/examples/sevens.amico`, on the Amico page's menu as "Two
   sevens" and "Duesette". It plays as its original, the same keys to

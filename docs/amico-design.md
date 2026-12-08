@@ -378,6 +378,17 @@ pause between blinks in the stack pointer, where Amico counts a
 variable; most of the rest is a comparison and a branch for each of the
 original's, the same in number.
 
+Caccia al numero is 503 bytes against 211, near the 508 there are. Its
+note is the tight part. The original waits with `DEX`, five cycles a
+unit; Amico's fastest wait is a count by a step in a variable outside
+page zero, 24 cycles, so the count goes down by five a time, and the
+note is the original's within a fourteenth from 48 up, with five
+numbers in a row alike. A count in page zero is 24 bytes smaller, and
+put the note up to a tenth out. Fitting it found where Amico spends: a round's outcome kept
+in a variable and tested after it cost 18 bytes more than leaving the
+round loop for a flight and going on for a good guess, as the original
+branches.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to
