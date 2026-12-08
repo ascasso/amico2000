@@ -1198,6 +1198,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, undo after opening a file saved with Windows
+  line ends (CR LF), or old Mac ones (CR), mixed the program it replaced
+  with the file's, and the page kept the mixture. The box now gives the
+  browser the text with LF, which is all a text box holds, and one undo
+  brings back the program before the file. Found by Codex.
 - In the coloured text box, a program loaded from the menu of examples or
   from a file could not be undone, where the plain box lets one undo
   bring back what it replaced. It now goes in through the browser's

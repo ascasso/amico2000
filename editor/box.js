@@ -1331,8 +1331,17 @@ const AmicoBox = (() => {
                 // editing, so that one undo brings back what an example or
                 // a file replaced, as it does in the plain box of
                 // editor/page.js. The command needs the focus.
+                //
+                // A textarea holds no CR: its value has LF where it was given
+                // CR LF or CR. So the text is given LF here, or the browser
+                // would store something other than the edit asked for, the
+                // box would take that for a refusal and set the text behind
+                // the browser's back, and the next undo, applied to a text
+                // it did not make, would mix the old program with the new,
+                // as it did with a file saved on Windows.
                 textarea.focus({ preventScroll: true });
-                const told = applyEdit({ from: 0, to: textarea.value.length, insert: text$(text), start: 0, end: 0 });
+                const insert = text$(text).replace(/\r\n?/g, '\n');
+                const told = applyEdit({ from: 0, to: textarea.value.length, insert, start: 0, end: 0 });
                 textarea.scrollTop = 0;
                 textarea.scrollLeft = 0;
                 if (mode === 'box') scroller.scrollLeft = 0;
