@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The emulator takes a program from its own address. A link of the form
+  `index.html#program=0200.<bytes>`, the bytes in base64url, puts them in
+  memory from the address given, clears the fragment and says in an alert,
+  in the page's language, what was loaded and how to start it. Nothing is
+  started: the visitor keys `AD 0200 RUN`, as for a program keyed in by
+  hand. It is how the page where Amico is to be written will hand a
+  compiled program over, in a link that can also be copied and sent; no
+  page makes such a link yet. Arriving in a tab where the emulator is
+  already open, a program stops whatever is running with RES, which keeps
+  the rest of RAM as it was. The link is read strictly, because anyone can
+  write one: capitals only in the address, base64url with no padding and
+  no spare bits, one to 508 bytes, and a block that lies inside
+  `$0200-$03FB`, where the compiler puts its code and below the vectors at
+  `$03FC`. Anything else is refused whole, memory is not touched, and the
+  alert says so without repeating any of the link.
 - Everything Amico's compiler says has an Italian. The compiler refuses a
   program in one English sentence, "Line 3: Byte literal out of range:
   300", and stays as it is: `amicoc` and its tests keep those words.

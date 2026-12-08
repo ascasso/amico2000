@@ -255,7 +255,7 @@ SVG-based seven-segment display renderer:
 
 **Implementation note:** Display updates are intentionally separated from the CPU loop to avoid thousands of DOM updates per second. The geometry is in the single `DISPLAY_LAYOUT` object at the top of the file, measured on a photograph of a real board. `tests/display-renderer.test.js` pins the bit-to-segment mapping, the left-to-right order of the digits, and where each named segment is actually drawn; keep it passing when changing how the display is drawn.
 
-### 4. main.js (~1100 lines)
+### 4. main.js (~1300 lines)
 Application initialization and UI:
 - Contains the Monitor ROM data (MONITOR_ROM constant at top of file)
 - Puts no words of its own on the page: the Run button's word, the switch's
@@ -270,6 +270,16 @@ Application initialization and UI:
   phase LEDs, drawn from `amico.onPhaseLEDs`; and the recorder's status line
 - The NOR/SS slide switch, `#ss-switch`, which it moves on a click and passes
   to `amico.setSingleStep()`; never remembered, so the page opens at NOR
+- A program handed over in the page's address, by the page where Amico is
+  written: `index.html#program=0200.<bytes in base64url>`. `setupHandoff()`
+  puts the bytes in memory, at startup and whenever such a fragment arrives
+  while the page is open, clears the fragment and says in an alert what to
+  key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
+  text that anyone can write, so `programFromHash()` reads it strictly: one
+  shape, a decoder of its own that takes only the canonical text for its
+  bytes, and a block that lies inside `$0200-$03FB`, below the vectors in
+  RAM. Arriving while the page is open it presses RES first, which keeps
+  RAM. Covered by `tests/handoff.test.js`
 - Debug console commands exposed via global `debug` object
 
 **Memory Map:**
@@ -313,7 +323,7 @@ a cassette deck does to the signal; expect to adjust it, and its simulated
 faults in the test, when a real recording turns up. See Cassette Sound Format
 below.
 
-### 6. lang.js (~420 lines)
+### 6. lang.js (~490 lines)
 The home page's two languages, exposed as the single global `AmicoLang`.
 - Loaded in `<head>`, before the body is read, unlike the other five: it sets
   `<html lang>` before anything is drawn

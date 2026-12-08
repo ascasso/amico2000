@@ -212,6 +212,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // leaves in the board drawing must not get any.
     setupHandheldLayout();
 
+    // A program handed over in the address, by the Amico page. After the
+    // power-on reset above, which would clear it, and with the machine
+    // started, so that the program is there for the visitor to key AD and
+    // RUN; nothing here runs it.
+    setupHandoff();
+
     // The page can change language where it stands (lang.js). Its text and
     // tooltips change by themselves; these are the words this file puts
     // there. The tape's status line needs nothing: it is worked out afresh
@@ -882,6 +888,205 @@ function setupFileLoader() {
         // Clear file input
         e.target.value = '';
     });
+}
+
+// ============================================================================
+// A program handed over in the address
+// ============================================================================
+
+// The Amico page (amico.html) compiles a program in the browser and hands it
+// to this page as index.html#program=0200.<bytes in base64url>. The bytes go
+// into memory and nothing is started: the visitor keys AD 0200 RUN on the
+// board's own keys. That is the North Star's test (NextSession.md): putting a
+// program's bytes in memory for a visitor makes the machine easier to
+// approach, a button that ran it would make the machine easier than it was.
+//
+// The address is the way in because it needs no storage, works from file://
+// and can be sent to someone. It is also text that anyone can write, so it is
+// read strictly, and nothing of it is ever shown: what the alert says is made
+// of numbers formatted here.
+
+// Where a handed-over program may lie. The compiler lays its code out from
+// $0200, and the four bytes from $03FC are the monitor's NMI and IRQ vectors
+// in RAM (see HLT and the NMI Line in AGENTS.md), which a program over them
+// would replace. A block outside this range is refused rather than loaded,
+// because nothing the Amico page makes can be there, so whatever is there was
+// not made by it. When the compiler takes the second kilobyte, $0400-$07FF,
+// the upper end moves with it.
+const HANDOFF_FIRST = 0x0200;
+const HANDOFF_LAST = 0x03FB;
+
+// The whole fragment. Capitals only in the address, as the page that makes
+// the link writes it; base64url with no padding (RFC 4648, section 5). 2 to
+// 678 characters is 1 to 508 bytes, the most that fits between the two ends
+// above. A fragment of any other shape is damaged, not partly read.
+const HANDOFF_PATTERN = /^#program=([0-9A-F]{4})\.([A-Za-z0-9_-]{2,678})$/;
+
+const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** Bytes as base64url with no padding: 1 byte is 2 characters, 2 are 3. */
+function base64UrlFromBytes(bytes) {
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+        const group = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+        const characters = Math.min(4, bytes.length - i + 1);
+        for (let c = 0; c < characters; c++) {
+            text += BASE64URL_ALPHABET[(group >> (18 - 6 * c)) & 0x3F];
+        }
+    }
+    return text;
+}
+
+/**
+ * The bytes a base64url text stands for, or null if it is not the canonical
+ * base64url of any bytes.
+ *
+ * Written here rather than left to atob(), which reads the other alphabet,
+ * with + and /, and is lenient: it skips spaces, takes padding or none, and
+ * ignores the unused bits of the last character, so that several texts
+ * decode to the same bytes. Here only one text does. The bytes are encoded
+ * again and must give back exactly the text that came, which refuses a
+ * length no bytes have (one character left over) and a last character with
+ * bits set that no byte uses.
+ */
+function bytesFromBase64Url(text) {
+    if (typeof text !== 'string') return null;
+    const bytes = new Uint8Array(Math.floor(text.length * 3 / 4));
+    let value = 0;
+    let bits = 0;
+    let at = 0;
+    for (const character of text) {
+        const six = BASE64URL_ALPHABET.indexOf(character);
+        if (six < 0) return null;
+        value = (value << 6) | six;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            bytes[at++] = (value >> bits) & 0xFF;
+        }
+        // Only the bits not yet given to a byte are kept, so value stays small.
+        value &= (1 << bits) - 1;
+    }
+    return base64UrlFromBytes(bytes) === text ? bytes : null;
+}
+
+/**
+ * What a fragment of the page's address hands over.
+ *
+ * @param {string} hash - location.hash, with its '#'
+ * @returns {null|{error: 'damaged'}|{error: 'outside', start: number, end: number, bytes: number}|{start: number, bytes: Uint8Array}}
+ *     null when the fragment is not a program link at all, which is left
+ *     alone; otherwise the program, or why it cannot be taken.
+ */
+function programFromHash(hash) {
+    if (typeof hash !== 'string' || !hash.startsWith('#program=')) return null;
+    const parts = HANDOFF_PATTERN.exec(hash);
+    const bytes = parts && bytesFromBase64Url(parts[2]);
+    if (!bytes) return { error: 'damaged' };
+    const start = parseInt(parts[1], 16);
+    const end = start + bytes.length - 1;
+    if (start < HANDOFF_FIRST || end > HANDOFF_LAST) {
+        return { error: 'outside', start, end, bytes: bytes.length };
+    }
+    return { start, bytes };
+}
+
+/**
+ * Put a handed-over program in memory.
+ *
+ * On a page that is already open the board may be running something,
+ * perhaps the last program handed over, at the very addresses about to be
+ * written. A person keying a program over it would press RES first, and so
+ * does this: RES stops whatever runs and keeps RAM (Reset Semantics in
+ * AGENTS.md), so everything outside the new block stays as the visitor left
+ * it. Not reset(), the power-on reset, which clears all of RAM. At startup
+ * the page has just made its power-on reset and nothing has run, so there
+ * is nothing to stop.
+ *
+ * loadProgram() refuses what it refuses, and its error is the caller's.
+ */
+function loadHandedProgram(amico, program, alreadyOpen) {
+    if (alreadyOpen) amico.res();
+    amico.loadProgram(program.bytes, program.start);
+}
+
+/**
+ * What became of a program link, as a function of the language, in the
+ * manner of `summary` in setupFileLoader(): the alert asks for the page's
+ * language, the console for English. `program` is what programFromHash()
+ * returned, other than null.
+ */
+function handedProgramSummary(program) {
+    return (language) => {
+        if (program.error === 'damaged') {
+            return AmicoLang.t('load.linkDamaged', {}, language);
+        }
+        if (program.error === 'outside') {
+            const values = { bytes: program.bytes, start: hexWord(program.start), end: hexWord(program.end) };
+            // "1 bytes" is wrong in English, and "for $03FC-$03FC" says one
+            // address twice; tape.saved and recording.readOne do the same.
+            return AmicoLang.t(program.bytes === 1 ? 'load.linkOutsideOne' : 'load.linkOutside', values, language);
+        }
+        const values = {
+            bytes: program.bytes.length,
+            start: hexWord(program.start),
+            end: hexWord(program.start + program.bytes.length - 1)
+        };
+        return AmicoLang.t(program.bytes.length === 1 ? 'load.programOne' : 'load.program', values, language);
+    };
+}
+
+/**
+ * Take a program from the page's address: at startup, and whenever one
+ * arrives while the page is open. The Amico page opens its links in a named
+ * window, so that a second program reaches this same tab, and the browser
+ * then changes only the fragment and fires hashchange, without a reload that
+ * would clear the machine.
+ */
+function setupHandoff() {
+    const take = (alreadyOpen) => {
+        const program = programFromHash(location.hash);
+        if (program === null) return;
+
+        let say;
+        if (program.error) {
+            say = handedProgramSummary(program);
+            console.warn(say('en'));
+        } else {
+            try {
+                loadHandedProgram(amico, program, alreadyOpen);
+                say = handedProgramSummary(program);
+                console.log(say('en'));
+            } catch (err) {
+                // The machine's reason is English; lang.js has its Italian.
+                say = (language) => AmicoLang.t('load.linkError',
+                    { message: AmicoLang.message(err.message, language) }, language);
+                console.error('Error loading the program in the link:', err);
+            }
+        }
+
+        // The fragment goes, good or bad, so that the same link followed
+        // again is a change of fragment and is seen again; a fragment left in
+        // place would make it no change at all. replaceState() changes the
+        // address without a hashchange. A browser may refuse it on a page
+        // opened from file://, as lang.js allows for (Chrome 158 was seen to
+        // accept it), and then location.replace('#') clears it instead,
+        // which does fire hashchange, with an empty fragment that take()
+        // leaves alone. Neither adds to the history.
+        try {
+            history.replaceState(null, '', location.pathname + location.search);
+        } catch (err) {
+            location.replace('#');
+        }
+
+        // After the next paint, as after a file is read: at startup the
+        // board is drawn before a dialog stops the page. Worded then, in the
+        // language the page is in by that time.
+        requestAnimationFrame(() => requestAnimationFrame(() => alert(say(AmicoLang.current))));
+    };
+
+    window.addEventListener('hashchange', () => take(true));
+    take(false);
 }
 
 // ============================================================================

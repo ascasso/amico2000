@@ -25,7 +25,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const { AmicoLang } = require(path.join(ROOT, 'lang'));
@@ -497,23 +496,12 @@ test('a picture of a part in the handheld layout carries no tooltip in either la
 // lang.js against a stand-in for the page
 // ---------------------------------------------------------------------------
 
-/** An element with attributes and text, as much of one as lang.js touches. */
-function element(attributes, text = '') {
-    const store = new Map(Object.entries(attributes));
-    const handlers = {};
-    return {
-        textContent: text,
-        hasAttribute: (name) => store.has(name),
-        getAttribute: (name) => (store.has(name) ? store.get(name) : null),
-        setAttribute: (name, value) => { store.set(name, String(value)); },
-        addEventListener: (type, handler) => { handlers[type] = handler; },
-        click: () => handlers.click(),
-        store
-    };
-}
+// The stand-in is shared with tests/handoff.test.js, which loads main.js on
+// it as well.
+const { loadAsPage, element, pageStandIn } = require('./helpers/page-scripts');
 
 /** Load lang.js as a page would, with this address, storage and browser. */
-function loadInPage({ search = '', stored = null, languages = ['en-US'], storageWorks = true } = {}) {
+function loadInPage(options = {}) {
     const elements = {
         '[data-it-title]': [element({ title: 'Cold', 'data-it-title': 'Freddo' })],
         '[data-it-aria-label]': [element({ 'aria-label': 'Single step', 'data-it-aria-label': 'Passo singolo' })],
@@ -521,27 +509,16 @@ function loadInPage({ search = '', stored = null, languages = ['en-US'], storage
         '[data-it-text]': [element({ 'data-it-text': 'Titolo' }, 'Title')],
         '[data-set-lang]': [element({ 'data-set-lang': 'it' }), element({ 'data-set-lang': 'en' })]
     };
-    const storage = new Map(stored === null ? [] : [['amico2000.lang', stored]]);
-    const listeners = {};
-    const replaced = [];
-    const context = {
-        URL,
-        document: {
-            documentElement: { lang: 'en' },
-            querySelectorAll: (selector) => elements[selector] || [],
-            addEventListener: (type, handler) => { listeners[type] = handler; }
-        },
-        location: { search, href: `https://example.test/index.html${search}` },
-        navigator: { languages, language: languages[0] },
-        localStorage: {
-            getItem: (key) => { if (!storageWorks) throw new Error('blocked'); return storage.has(key) ? storage.get(key) : null; },
-            setItem: (key, value) => { if (!storageWorks) throw new Error('blocked'); storage.set(key, value); }
-        },
-        history: { state: null, replaceState: (state, title, url) => { replaced.push(String(url)); } }
+    const page = pageStandIn({ ...options, elements });
+    const { evaluate } = loadAsPage(['lang.js'], page.globals);
+    return {
+        lang: evaluate('AmicoLang'),
+        document: page.globals.document,
+        elements,
+        storage: page.storage,
+        replaced: page.replaced,
+        ready: () => page.fireDocument('DOMContentLoaded')
     };
-    vm.createContext(context);
-    vm.runInContext(`${langSource}\nthis.AmicoLang = AmicoLang;`, context);
-    return { lang: context.AmicoLang, document: context.document, elements, storage, replaced, ready: () => listeners.DOMContentLoaded() };
 }
 
 test('in a page, <html lang> is set the moment lang.js is loaded', () => {
