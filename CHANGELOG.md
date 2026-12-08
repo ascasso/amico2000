@@ -1272,6 +1272,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The emulator lights a digit that a program selects with Port B bit 0
+  low. It took a Port B value with that bit low for a scan of the keys and
+  left the displays dark, but on the board the bit is only the cassette
+  latch's clear, and the 74LS145 picks a digit from PB1-PB4 alone
+  (supplement, page 28). The monitor's own scan sets the bit, so nothing
+  showed it, until the supplement's Slot machine (page 111), which drives
+  its digits with `$0A` to `$12`: on the emulator its reels and tokens
+  were dark. `tests/display-persistence.test.js` holds both, and that the
+  key rows and the monitor's resting `$07` light nothing.
 - In the coloured text box, a list of words longer than its room could
   not be scrolled: Ctrl+Space on an empty program offers 19 words, and
   in a window of ordinary height the last few could be chosen with the

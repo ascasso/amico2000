@@ -551,17 +551,15 @@ class Amico2000 {
         const portB = this.pia.portB;
         const segmentPattern = this.pia.portA & 0x7F;
 
-        // Bit 0 of port B distinguishes keyboard scan (0) from display mode (1)
-        // Keyboard scan: portB & 0x01 == 0 (values: 0x00, 0x02, 0x04, 0x06...)
-        // Display mode: portB & 0x01 == 1 (values: 0x09, 0x0B, 0x0D, 0x0F, 0x11, 0x13, 0x15)
-        if ((portB & 0x01) === 0) {
-            // Keyboard scanning mode, don't update display
-            return;
-        }
-
-        // In display mode, bits 1-4 encode a counter value
-        // The ROM uses values 0x09-0x15, which when shifted give indices 4-10
-        // We need to subtract 4 to get digit indices 0-5
+        // PB1-PB4 drive the 74LS145, whose outputs 4 to 9 switch the six
+        // digits and 0 to 2 the key rows (supplement, schematic on page 28).
+        // Bit 0 plays no part in it: it is the cassette latch's clear line.
+        // The monitor happens to drive its digits with bit 0 high, $09 to
+        // $13, but the supplement's Slot machine drives them with $0A to
+        // $12, and on the board they light all the same. The key rows (PB
+        // $01, $03, $05), the monitor's resting $07 and every value the
+        // cassette routines write decode to no digit, so the range check
+        // below is the whole of the test.
         const digitIndex = ((portB >> 1) & 0x0F) - 4;
 
         // Update the display if digit index is valid (0-5)
@@ -604,7 +602,7 @@ class Amico2000 {
         const now = this.cpu.cycles;
         const portB = this.pia.portB;
         // The digit selected at this moment, by the test _updateDisplay() uses.
-        const driven = (portB & 0x01) && (this.pia.portA & 0x7F) ? ((portB >> 1) & 0x0F) - 4 : -1;
+        const driven = this.pia.portA & 0x7F ? ((portB >> 1) & 0x0F) - 4 : -1;
         return this.display.map((pattern, digit) => (
             digit === driven || now - this.displayDriven[digit] <= Amico2000.DISPLAY_PERSISTENCE_CYCLES
                 ? pattern
