@@ -952,8 +952,10 @@ const AmicoBox = (() => {
             } finally {
                 applying = false;
             }
-            if (heard || textarea.value !== before) changed();
+            const told = heard || textarea.value !== before;
+            if (told) changed();
             caretMoved();
+            return told;
         }
 
         // After Escape, Tab leaves the box as it leaves any other: the one
@@ -1325,17 +1327,21 @@ const AmicoBox = (() => {
             getText: () => textarea.value,
             setText(text) {
                 closeList();
-                textarea.value = text$(text);
-                textarea.setSelectionRange(0, 0);
+                // As an edit of the box's own, through the browser's
+                // editing, so that one undo brings back what an example or
+                // a file replaced, as it does in the plain box of
+                // editor/page.js. The command needs the focus.
+                textarea.focus({ preventScroll: true });
+                const told = applyEdit({ from: 0, to: textarea.value.length, insert: text$(text), start: 0, end: 0 });
                 textarea.scrollTop = 0;
                 textarea.scrollLeft = 0;
-                if (mode === 'box') {
-                    scroller.scrollLeft = 0;
-                    draw();
-                    checkSoon();
+                if (mode === 'box') scroller.scrollLeft = 0;
+                // The same text again changes nothing, and is still told:
+                // the page asked for it.
+                if (!told) {
+                    tell(changeListeners);
+                    report();
                 }
-                tell(changeListeners);
-                report();
             },
             onChange(listener) {
                 if (typeof listener === 'function') changeListeners.push(listener);

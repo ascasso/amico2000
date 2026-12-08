@@ -1198,6 +1198,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- In the coloured text box, a program loaded from the menu of examples or
+  from a file could not be undone, where the plain box lets one undo
+  bring back what it replaced. It now goes in through the browser's
+  editing, as the plain box's does.
 - In the coloured text box, Shift+Tab on a line with no margin to take
   away left the box backwards, where Tab never leaves it forwards. It now
   does nothing there; Escape then Shift+Tab still leaves.
