@@ -1,0 +1,176 @@
+# Slot machine, after the one in the Sperimentare supplement (Appendice 2,
+# page 111). The two digits on the right are our tokens, 25 to begin
+# with. A key plays one of them: the three reels on the second, third and
+# fourth digits turn, and stop one after another from the left, each on
+# the middle bar with nothing beside it, the upper right bar, the lower,
+# or both. Three alike pay 15, 7, 5 or 4 tokens, in that order; else a
+# left-hand reel with both bars pays 2. The tokens stop at 99, and at none
+# the AMICO gives no credit: RES and AD 0200 RUN to play again.
+#
+# The original's numbers, at the original's places, $00-$09, worked out in
+# the same order, and the same digits driven the same way. The number the
+# reels stop by is the count of showings of the displays between letting
+# go of a key and pressing the next, as there. The original is a handful
+# of routines; Amico has none, so this is one loop, a showing of the
+# displays each time round, and the step of the game that the showing is
+# for. Its time is the original's, within a few parts in a thousand.
+
+# The steps of the game.
+const letgo = 1       # waiting for the key to come up
+const counting = 2    # counting showings until a key goes down
+const spinning = 3
+const paying = 4
+const lost = 5        # nothing won: on, while there are tokens
+
+byte port_a at $fd00
+byte port_b at $fd01
+byte control at $fd03
+
+# The five digits as they are lit, from the right: the tokens' two digits,
+# then the reels, right, middle and left. A reel is a byte of segments
+# that turns by counting up, and stops on $40, $42, $44 or $46.
+byte digit[5] at $00
+# The tokens, two decimal digits.
+byte tokens at $05
+# How many reels are turning, 3 to 0.
+byte turning at $06
+# What a win pays, and one more.
+byte pay at $07
+# Showings left in a reel's turn or a token's payment.
+byte count at $08
+# The number the reels stop by.
+byte number at $09
+# The monitor's segments for the sixteen hex digits.
+byte hexdigits[16] at $ffea
+
+# Port B for the digits as they are lit: the sixth digit first, then the
+# fifth, and so to the second.
+const select = table byte = $12, $10, $0e, $0c, $0a
+# What three alike pay, and one more, by the reel's two bits: three of
+# $40, $42, $44 and $46.
+const triple = table byte = $10, 0, $08, 0, $06, 0, $05
+
+tokens = $25
+turning = 0
+step = letgo
+loop
+    # The tokens' two digits, from the monitor's table.
+    low = tokens & $0f
+    digit[0] = hexdigits[low]
+    high = 0
+    rest = tokens
+    loop
+        if rest < $10
+            break
+        end
+        rest = rest - $10
+        high = high + 1
+    end
+    digit[1] = hexdigits[high]
+
+    # A showing. The reels that are turning go on a step, and the five
+    # digits are lit from the left, each for some 0.7 ms.
+    for i in 0..2
+        if i < turning
+            j = i + 2
+            reel = digit[j]
+            reel = reel + 1
+            digit[j] = reel
+        end
+    end
+    control = $89
+    for x in 4..0
+        port_b = select[x]
+        port_a = digit[x]
+        for pause in 0..46
+        end
+        port_b = 0
+    end
+    key = keypad.read()
+
+    if step == letgo
+        if key == keypad.none
+            number = number + 1
+            step = counting
+        end
+    else if step == counting
+        if key == keypad.none
+            number = number + 1
+        else
+            # A play: one token, and the number doubled. The bit that comes
+            # in is bit 3 of the tokens left, as in the original, where it
+            # is the carry that drawing the tokens' digits leaves behind.
+            turning = 3
+            decimal
+                tokens = tokens - 1
+            end
+            number = number + number
+            carry = tokens & $08
+            if carry != 0
+                number = number | 1
+            end
+            step = spinning
+        end
+    else if step == spinning
+        count = count - 1
+        if count == 0
+            # A reel stops, the leftmost of those turning, on two bits of
+            # the number, which is halved twice for the next.
+            pattern = number & $06
+            pattern = pattern | $40
+            j = turning + 1
+            digit[j] = pattern
+            half = 0
+            loop
+                if number < 4
+                    break
+                end
+                number = number - 4
+                half = half + 1
+            end
+            number = half
+            turning = turning - 1
+            if turning == 0
+                # Three alike, or a left-hand reel with both bars.
+                left = digit[4]
+                middle = digit[3]
+                right = digit[2]
+                pay = 0
+                if left == middle and left == right
+                    bars = left & $06
+                    pay = triple[bars]
+                else if left == $46
+                    pay = $03
+                end
+                if pay == 0
+                    step = lost
+                else
+                    count = $80
+                    step = paying
+                end
+            end
+        end
+    else if step == paying
+        # A token every 128 showings.
+        count = count - 1
+        if count == 0
+            pay = pay - 1
+            if pay == 0
+                step = letgo
+            else if tokens == $99
+                step = letgo
+            else
+                decimal
+                    tokens = tokens + 1
+                end
+                count = $80
+            end
+        end
+    else
+        # Nothing won: play on while there are tokens. With none, this
+        # step is for ever: the AMICO gives no credit.
+        if tokens != 0
+            step = letgo
+        end
+    end
+end
