@@ -65,13 +65,13 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 
 Among the games the supplement's Appendice 2 prints in machine code are a
 lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
-Duesette and Caccia al numero. Each
+Duesette, Caccia al numero and Il labirinto. Each
 written again here keeps as close to the original as the language allows,
 says at its top where it does not, and starts with `AD 0200 RUN`.
 `tests/amico-games.test.js` plays each on the emulated board: the lander,
-the battleship, the asteroids, the slot machine, the two sevens and the
-number hunt against the original, the same keys to both, and Filetto in every position of the
-game.
+the battleship, the asteroids, the slot machine, the two sevens, the
+number hunt and the maze against the original, the same keys to both, and
+Filetto in every position of the game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -189,6 +189,20 @@ What reading and running the originals found, faults included, is in the
   of the original's, from 100 up within a twenty-fifth, and nearer 0 it is
   longer. 393 bytes, where the original is 211.
   [Original listing](../docs/manual-extraction/listings/caccia-al-numero-0200.hex)
+- [maze.amico](examples/maze.amico) is Il labirinto, which is Jim
+  Butterfield's Multi-Maze for the KIM-1. We are the blinking middle bar
+  of the third digit; each digit is a column of the maze, its bars the
+  walls above, beside and below us. 9 goes up, 1 down, 4 left and 6
+  right; out of the maze nothing shows but us. RUN makes a new maze from
+  the last, turning over as many pairs of walls as bits were set in a
+  count kept while it was down. It plays as the original, read for read
+  of the keys, with the same numbers in the same bytes and the same
+  writes to the 8255, at its pace within three thousandths, and keeps its
+  faults. Its maze is in page zero, so AD 0200 RUN starts again from the
+  maze on the page, where the original goes on from the last; and its
+  count goes up a third as fast. 507 bytes, where the original is 288,
+  its maze included.
+  [Original listing](../docs/manual-extraction/listings/labirinto-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

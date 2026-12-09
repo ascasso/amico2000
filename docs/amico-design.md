@@ -452,6 +452,18 @@ round's outcome kept in a variable and tested after it cost 18 bytes
 more than leaving the round loop for a flight and going on for a good
 guess, as the original branches.
 
+Il labirinto is 507 bytes against 288, and was 602 at first. The
+original moves each column of its maze up a row at a time with `ASL` and
+`ROL` through three bytes; Amico adds each byte to itself and tests its
+top bit first, eleven lines for the original's three instructions. Its
+maze, which the original changes in its own bytes, is a table copied to
+page zero at the start, 48 bytes and the loop that copies them. What took
+it under 508 was spending less on the same work: separate `if`s for the
+four keys, where `else if` put a `JMP` after each; the bytes of the walls
+a RUN turns over read before the maze, so that the index is loaded once;
+and a second name for the maze two bytes on, so that the next column
+needs no sum.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

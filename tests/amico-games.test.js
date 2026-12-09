@@ -1447,3 +1447,160 @@ test('Number hunt keeps the original\'s faults: a guess more than 80 away measur
     assert.equal(places[places.length - 1], 0x00);
     assert.ok(places.includes(0xf0));
 });
+
+// ---- Maze ----------------------------------------------------------------
+
+/**
+ * A game of Il labirinto, noted at each look at the keys in a pass of the
+ * displays: where we are ($D2, $D4), the blink's count and the last key
+ * ($D5, $D7), and the six digits from the left. The Amico version also
+ * calls the key routine while RUN is down, to count; those calls come back
+ * to a `CMP #$15` and are not noted. RUN is pressed by AD 0200 RUN, and
+ * again at each read in `runs`, and let go when the count at $D0 has
+ * moved and come to the value given, so that both programs make the same
+ * maze, though the Amico version counts more slowly. A key of `keys`, [read, key], is held
+ * for one read.
+ */
+function mazeGame(m, { first = 0, runs = [], keys = [], reads }) {
+    tick(m);
+    for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+    m.keyDown('Enter');
+    let target = first;
+    let from = m.cpu.memory[0xd0];
+    let held = null;
+    const seen = [];
+    const at = [];
+    // What goes to the 8255 between one read and the next, but while RUN
+    // is down, when the two count in their own ways.
+    const ports = [];
+    let writes = [];
+    let counting = true;
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address >= 0xfd00 && address <= 0xfd03) writes.push(hex([address & 3, value]));
+        write(address, value);
+    };
+    const end = m.cpu.cycles + reads * 40000 + 5e6;
+    while (seen.length < reads && m.cpu.cycles < end) {
+        const mem = m.cpu.memory;
+        if (target !== null && m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0400) {
+            if (mem[0xd0] !== from) from = null;
+            if (from === null && mem[0xd0] === target) {
+                m.keyUp('Enter');
+                target = null;
+            }
+        }
+        if (m.cpu.PC === 0xff57) {
+            const ret = (mem[0x101 + m.cpu.SP] | (mem[0x102 + m.cpu.SP] << 8)) + 1;
+            if (mem[ret] !== 0xc9) {
+                const n = seen.length;
+                if (held) m.keyUp(held);
+                held = null;
+                for (const [read, key] of keys) if (read === n) m.keyDown(held = key);
+                ports.push(counting ? '' : writes.join(' '));
+                writes = [];
+                counting = target !== null;
+                for (const [read, count] of runs) if (read === n) {
+                    m.keyDown('Enter');
+                    target = count;
+                    from = mem[0xd0];
+                    counting = true;
+                }
+                seen.push(hex([mem[0xd2], mem[0xd4], mem[0xd5], mem[0xd7]]) + ' ' + hex([0xe2, 0xe0, 0xde, 0xdc, 0xda, 0xd8].map((a) => mem[a])));
+                at.push(m.cpu.cycles);
+            }
+        }
+        m.cpu.step();
+    }
+    return { seen, at, ports, m };
+}
+
+/**
+ * The Amico version's writes to the 8255 as the original's: they are the
+ * same, write for write, but that `keypad.read()` writes the mode word $99
+ * again before it calls the key routine, after the monitor's INIZIO has.
+ */
+const samePorts = (ports) => ports.map((p) => p.replace(/ 0399$/, ''));
+
+const mazeBoth = (game) => ({
+    original: mazeGame(boardWith('labirinto-0200.hex'), game),
+    amico: mazeGame(amicoBoard('maze.amico'), game)
+});
+
+/** The bytes of the maze: the original's own, at $02DE, or the Amico version's, at $A4. */
+const mazeOf = (m, at) => hex(m.cpu.memory.slice(at, at + 30));
+const PRINTED_MAZE = 'ffff0400f57f150041fe5f04517d5d04c1b61514' + '77d514547d5e0500fdff';
+// The KIM book's, page 90: the page's with the pairs of bits 2 to 5 turned over.
+const BOOK_MAZE = 'ffff0400f57f150041fe5f04517d5d0451b65414' + 'f7d504547f5e0100fdff';
+
+test('the maze plays as the original, read for read, out of the maze as printed and through a second maze made by RUN', () => {
+    // Let go at a count of 0, nothing is turned over: the maze as printed,
+    // the way out of it, and on left to the far end, where the last column
+    // is wall. Then RUN, let go at $3C, turns over the pairs of bits 2 to
+    // 5: Butterfield's maze, and a walk up to the top row and into the
+    // wall above it.
+    const walk = '1144111111144944144944144999999966994444444';
+    const keys = [...walk + '4444'].map((key, i) => [10 + i * 6, key])
+        .concat([...'44499996999'].map((key, i) => [400 + i * 6, key]));
+    const { original, amico } = mazeBoth({ first: 0, runs: [[330, 0x3c]], keys, reads: 480 });
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.equal(firstDifference(original.ports, samePorts(amico.ports)), '');
+    assert.equal(amico.seen[0], 'da080500 090941494000');
+    // Out: nothing shows but us, blinking in the third digit; then one
+    // place on, and the far end, where 4 takes us no further.
+    const out = 10 + walk.length * 6 - 2;
+    assert.match(amico.seen[out], /^fc08.... 0000(00|40)000000$/);
+    assert.match(amico.seen[out + 6], /^fe08.... 0900(00|40)000000$/);
+    assert.match(amico.seen[out + 18], /^fe08.... 0900(00|40)000000$/);
+    // At the top, row 2, with the wall above us lit: the top bar of the
+    // third digit, with or without our blink.
+    assert.match(amico.seen[400 + 11 * 6 + 2], /^..02.... ....(41|01)/);
+    assert.equal(mazeOf(original.m, 0x2de), BOOK_MAZE);
+    assert.equal(mazeOf(amico.m, 0xa4), BOOK_MAZE);
+});
+
+test('the maze plays as the original for other counts, and passes over every other key', () => {
+    const keys = [...'9146025af1469914'].map((key, i) => [8 + i * 5, key])
+        .concat([[100, 'ArrowUp'], [105, '+'], [110, 'r'], [115, '6'], [116, '6'], [117, '4']]);
+    for (const first of [0x01, 0x55, 0xaa, 0xff, 0x80]) {
+        const { original, amico } = mazeBoth({ first, keys, reads: 140 });
+        assert.equal(firstDifference(original.seen, amico.seen), '', `count ${first}`);
+        assert.equal(firstDifference(original.ports, samePorts(amico.ports)), '', `count ${first}`);
+        assert.equal(mazeOf(amico.m, 0xa4), mazeOf(original.m, 0x2de), `count ${first}`);
+    }
+});
+
+test('the maze keeps the original\'s pace within three thousandths, and shows a move 3 ms later', () => {
+    const { original, amico } = mazeBoth({ first: 0, keys: [[20, '1'], [40, '1'], [60, '4']], reads: 100 });
+    const gaps = ({ at }) => at.slice(1).map((t, i) => t - at[i]);
+    const [o, a] = [gaps(original), gaps(amico)];
+    for (let i = 0; i < o.length; i++) {
+        const moved = [20, 40, 60].includes(i);
+        if (moved) assert.ok(a[i] - o[i] > 2500 && a[i] - o[i] < 3500, `a move: ${a[i]} against ${o[i]}`);
+        else assert.ok(Math.abs(a[i] / o[i] - 1) < 0.003, `pass ${i}: ${a[i]} against ${o[i]}`);
+    }
+});
+
+test('the maze counts a third as fast while RUN is down, and AD 0200 RUN starts from the maze on the page, where the original goes on from the last', () => {
+    const rate = (m) => {
+        tick(m);
+        for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+        m.keyDown('Enter');
+        tick(m, 100000);
+        const before = m.cpu.memory[0xd0];
+        tick(m, 20000);
+        m.keyUp('Enter');
+        return (m.cpu.memory[0xd0] - before + 256) % 256;
+    };
+    const ratio = rate(boardWith('labirinto-0200.hex')) / rate(amicoBoard('maze.amico'));
+    assert.ok(ratio > 2.9 && ratio < 3.3, String(ratio));
+    // A maze made with RUN let go at $3C, then RES and AD 0200 RUN let go
+    // at 0, which turns nothing over.
+    const again = (m) => {
+        mazeGame(m, { first: 0x3c, reads: 3 });
+        m.res();
+        return mazeGame(m, { first: 0, reads: 3 }).m;
+    };
+    assert.equal(mazeOf(again(boardWith('labirinto-0200.hex')), 0x2de), BOOK_MAZE);
+    assert.equal(mazeOf(again(amicoBoard('maze.amico')), 0xa4), PRINTED_MAZE);
+});

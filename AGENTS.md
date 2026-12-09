@@ -1407,10 +1407,10 @@ produces a listing, a binary or an `.amtape` image for the board:
   with a line that only it refuses: without them `x = a + b + 4` is one
   dropped check away from compiling as `x = a + b`, and nothing says so.
 - **The supplement's games.** `lander.amico`, `tictactoe.amico`,
-  `battleship.amico`, `asteroids.amico`, `slot.amico`, `sevens.amico`
-  and `hunt.amico` are the supplement's Atterraggio lunare, Filetto,
-  Battaglia navale, Asteroidi, Slot machine, Duesette and Caccia al
-  numero written again, at the owner's requests of 2026-12-08,
+  `battleship.amico`, `asteroids.amico`, `slot.amico`, `sevens.amico`,
+  `hunt.amico` and `maze.amico` are the supplement's Atterraggio lunare,
+  Filetto, Battaglia navale, Asteroidi, Slot machine, Duesette, Caccia al
+  numero and Il labirinto written again, at the owner's requests of 2026-12-08,
   "as closely as possible to the original if possible, but make
   modifications if not possible". Each says at its top what is not as in
   the original, and why. The originals are transcribed in
@@ -1419,8 +1419,8 @@ produces a listing, a binary or an `.amtape` image for the board:
   transcriptions to it and pins their bytes by SHA-256.
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
-  asteroids, the slot machine, the two sevens and the number hunt
-  against the original,
+  asteroids, the slot machine, the two sevens, the number hunt and the
+  maze against the original,
   the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a

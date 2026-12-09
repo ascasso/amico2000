@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Il labirinto of the supplement as an example of Amico,
+  `compiler/examples/maze.amico`, on the Amico page's menu as "The maze"
+  and "Il labirinto". It plays as its original, the same keys to both,
+  read for read: the same numbers in the same bytes, the same writes to
+  the 8255 but a mode word, the maze as printed walked out and on to its
+  far end, a maze made by RUN and walked to its top row, five other
+  counts and keys that do nothing; at the original's pace within three
+  thousandths. Its maze is copied to page zero at the start, so AD 0200
+  RUN starts from the maze on the page, and its count goes up a third as
+  fast. 507 bytes. Asked for by the owner.
 - Il gioco del 21 and Il labirinto, the supplement's games of pages 104
   and 105, transcribed in `docs/manual-extraction/listings/` and run on
   the emulated board. Both are Jim Butterfield's, from *The First Book of
