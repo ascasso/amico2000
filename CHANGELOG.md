@@ -78,6 +78,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the figures above move by a cycle or two, as the code moved: a key held
   and not acted on is 71 cycles quicker to 184 slower, and the pass that
   acts on a key 2107 quicker to 1063 slower. 498 bytes, where it was 505.
+
+  The same review found the tests short in four places, now closed. C is
+  played through all 90 in the order a whole game drew them: a C that
+  never found 1, 90 or 45 passed every test the review had, and since then
+  only the test of the pass that acts, which has the numbers out in order,
+  caught it. A test holds the size the header gives, 498 bytes and below
+  the vectors, and the number keyed in binary at `$07`; three stores that
+  took the program over the vectors, or the number at `$06`, passed every
+  test the review had. A number keyed and then FINE, or U---, is played in
+  the tests of both versions, and in the original's a number keyed and
+  then a draw, where a program that kept the number passed. And the test
+  of keys at random fails unless RUN starts at least two new games, which
+  a changed seed could have lost without a word.
 - La tombola elettronica, the second program on side 2 of the kit's
   cassette, whose use the supplement describes on pages 47 and 48 and
   whose 512 bytes it prints on page 51, transcribed in

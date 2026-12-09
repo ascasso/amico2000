@@ -1312,6 +1312,15 @@ test('La tombola elettronica draws each number once at F, on the data digits, an
     press(m, 'f');
     tick(m, 100000);
     assert.equal(tombolaWords(m), 'FINE  ');
+    // A number keyed and then F: FINE forgets it, and D shows 00.
+    tombolaKey(m, 45);
+    assert.equal(tombolaWords(m), '45    ');
+    press(m, 'f');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'FINE  ');
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '00    ');
     // All out, every key is read at every pass: E, then B and C through the
     // 90 in the order they came out, and D on the last of the table.
     press(m, 'e');
@@ -1360,6 +1369,13 @@ test('La tombola elettronica says at D whether a number keyed is out, "24 i" or 
     // Only the last two digits keyed count.
     for (const digit of '123') press(m, digit);
     assert.equal(tombolaWords(m), '23  ' + last);
+    // A number keyed and then F: the draw forgets it, and D shows 00.
+    tombolaKey(m, 45);
+    const drawn = String(tombolaDraw(m)).padStart(2, '0');
+    assert.equal(tombolaWords(m), '    ' + drawn);
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '00  ' + drawn);
 });
 
 test('La tombola elettronica counts at E, NN-E, but shows 56-E before the first number; B shows P, and C the numbers in order, then U---', () => {
@@ -1372,6 +1388,14 @@ test('La tombola elettronica counts at E, NN-E, but shows 56-E before the first 
     press(m, 'c');
     tick(m, 100000);
     assert.equal(tombolaWords(m), 'U---  ', 'nothing out to see');
+    // A number keyed and then C: U--- forgets it, and D shows 00.
+    tombolaKey(m, 45);
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'U---  ');
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '00    ');
     const out = [];
     for (let i = 0; i < 5; i++) out.push(tombolaDraw(m));
     const two = (n) => String(n).padStart(2, '0');

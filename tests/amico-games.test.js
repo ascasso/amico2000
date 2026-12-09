@@ -2003,9 +2003,12 @@ const actsOn = (seen, i) => seen[i].slice(10, 12) === '00' && seen[i + 1].slice(
 test('the electronic tombola plays as the original, pass for pass: VIA, 90 numbers drawn with F, FINE, and then every key', () => {
     // F held for 20 passes in 40 until all 90 are out, the last ones
     // needing more than one press; then each key in turn, B twice, so that
-    // C still starts from the first number out.
+    // C still starts from the first number out; a number keyed and then F,
+    // which shows FINE and forgets it; B and C through all 90 in the order
+    // they came out, to U---; and a number keyed and then C, which shows
+    // U--- and forgets it too.
     const keys = ['e', 'b', 'b', 'c', 'c', 'c', '4', '5', 'd', '9', '9', 'd', 'd', 'a', 'ArrowUp', '+', 'r', 'ArrowDown', '1',
-        'c', 'f', 'Enter', 'f', 'e', 'c', 'd'];
+        'c', 'f', '4', '5', 'f', 'd', 'b', ...Array(91).fill('c'), '4', '5', 'c', 'd', 'Enter', 'f', 'e', 'c', 'd'];
     const after = keysFrom(8000, keys);
     const seen = sameTombola(tombolaBoth(() => (pass) => (pass < 8000 ? (pass % 40 < 20 ? 'f' : null) : after(pass)),
         8000 + 30 * keys.length + 30), 'a game');
@@ -2023,14 +2026,19 @@ test('the electronic tombola plays as the original, pass for pass: VIA, 90 numbe
     const drawn = tombolaOrder(seen.at(-1))[0];
     assert.deepEqual(words.slice(91), ['FINE  ', '90-E  ', 'P     ', ...order.slice(0, 3).map((n) => two(n) + '    '),
         '04    ', '45    ', '45 i  ', '09    ', '99    ', '99 o  ', '00    ', '01    ', two(order[3]) + '    ', 'FINE  ',
+        '04    ', '45    ', 'FINE  ', '00    ', 'P     ', ...order.map((n) => two(n) + '    '), 'U---  ',
+        '04    ', '45    ', 'U---  ', '00    ',
         'UIA   ', '    ' + two(drawn), '01-E' + two(drawn), two(drawn) + '  ' + two(drawn), '00  ' + two(drawn)]);
 });
 
 test('the electronic tombola shows 56-E before the first number, U--- at C, 00 at D, as the original', () => {
-    const keys = ['e', 'c', 'd', 'b', 'c', 'f', 'e', 'c', 'c', 'b', 'c', '7', 'd', 'f', 'f', 'c', 'c', 'e'];
+    // A number keyed and then C, which shows U--- and forgets it, so that
+    // D shows 00.
+    const keys = ['e', 'c', 'd', '4', '5', 'c', 'd', 'b', 'c', 'f', 'e', 'c', 'c', 'b', 'c', '7', 'd', 'f', 'f', 'c', 'c', 'e'];
     const seen = sameTombola(tombolaBoth(() => keysFrom(10, keys), 10 + 30 * keys.length), 'before the first number');
     const [first, second, third] = tombolaOrder(seen.at(-1));
-    assert.deepEqual(wordsShown(seen), ['UIA   ', '56-E  ', 'U---  ', '00    ', 'P     ', 'U---  ', '    ' + two(first),
+    assert.deepEqual(wordsShown(seen), ['UIA   ', '56-E  ', 'U---  ', '00    ', '04    ', '45    ', 'U---  ', '00    ',
+        'P     ', 'U---  ', '    ' + two(first),
         '01-E' + two(first), two(first) + '  ' + two(first), 'U---' + two(first), 'P   ' + two(first),
         two(first) + '  ' + two(first), '07  ' + two(first), '07 ' + (first === 7 ? 'i' : 'o') + two(first),
         '    ' + two(second), '    ' + two(third), two(second) + '  ' + two(third), two(third) + '  ' + two(third),
@@ -2099,6 +2107,11 @@ test('the electronic tombola plays as the original under keys pressed at random,
     const seen = sameTombola(tombolaBoth(plan, 30000), 'keys at random');
     const counts = seen.map((state) => parseInt(state.slice(8, 10), 16));
     assert.ok(Math.max(...counts) >= 60, 'a long game');
+    // RUN, pressed now and then, starts a new game with numbers out: the
+    // count goes back to 0 and the table is emptied.
+    const games = seen.filter((state, i) => i > 0 && counts[i] === 0 && counts[i - 1] > 0
+        && /^0+$/.test(state.split(' ')[1])).length;
+    assert.ok(games >= 2, `${games} new games`);
     assert.ok(new Set(wordsShown(seen).map((word) => word.slice(0, 4))).size > 50, 'many words');
 });
 
@@ -2338,6 +2351,29 @@ test('the electronic tombola starts at 0200 with VIA, where the original starts 
         assert.equal(tombolaLetters(m.getDisplay()), 'UIA   ', version.file);
         assert.ok(m.cpu.memory[0x0f] >= 1 && m.cpu.memory[0x0f] <= 0x90, version.file);
     }
+});
+
+test('the electronic tombola is the size its top gives, below the vectors at 03FC, and keeps the number keyed in binary at $07, beside the original\'s in decimal at $09', () => {
+    // So that like the original it needs no RAM expansion.
+    const source = fs.readFileSync(path.join(EXAMPLES, 'tombola.amico'), 'utf8');
+    const { origin, binary } = compile(source);
+    const said = source.match(/^# \$09\. (\d+) bytes, below the vectors,/m);
+    assert.ok(said, 'the size in the header');
+    assert.equal(binary.length, Number(said[1]));
+    assert.equal(binary.length, 498);
+    assert.equal(origin, 0x0200);
+    assert.ok(origin + binary.length <= 0x03fc, (origin + binary.length).toString(16));
+    // The header's two places for the number keyed.
+    assert.match(source, /the number keyed in binary at \$07, beside the original's in decimal at\n# \$09\./);
+    const m = tombolaBoard(TOMBOLA_AMICO);
+    const keyed = (keys) => {
+        tombolaGame(TOMBOLA_AMICO, keysActedOn(keys)(), 40 * keys.length, m, true);
+        return [m.cpu.memory[0x07], m.cpu.memory[0x09]];
+    };
+    m.cpu.PC = TOMBOLA_AMICO.start;
+    assert.deepEqual(keyed(['4', '5']), [45, 0x45]);
+    assert.deepEqual(keyed(['9', '9']), [99, 0x99]);
+    assert.deepEqual(keyed(['0', '7']), [7, 0x07]);
 });
 
 test('the electronic tombola keeps the order the numbers came out in a page up, at $0110 + n, where the original has $10 + n', () => {
