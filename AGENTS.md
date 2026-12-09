@@ -101,6 +101,36 @@ This file provides repository guidance for agents working in this repository.
     `docs:`, `fix:`, `feat:`, and `ui:`, optionally scoped as `feat(ui):`; add
     another type only when none of these fits. Reference the issue number when
     there is one.
+- Do most of the work through subagents. The owner asked for it on
+  2026-12-09, and for it to be written here: "you should use subagents for
+  most work". The session that talks with the owner plans, writes the
+  briefs, checks what comes back, commits and reports. Subagents do the
+  rest:
+  - investigating;
+  - writing code, tests and documents;
+  - running long checks;
+  - reviewing (A Review by Several Agents, below);
+  - chores on GitHub that the owner has asked for, such as a pull
+    request.
+
+  The main session's own context is kept for decisions and for checking.
+  - **Running them.** Run a subagent in the background when the session
+    has other work to do meanwhile. Run several at once only on separate
+    files, or each in a worktree of its own (`isolation: "worktree"`):
+    two agents writing the same file have nothing to keep them apart.
+  - **The brief.** A subagent starts with nothing but its brief, unless
+    it is a fork of the session. The brief gives:
+    - the goal;
+    - the files;
+    - the rules of this file that apply;
+    - what is known or ruled out;
+    - what it may and may not do: commit, push, change GitHub, touch a
+      working tree that holds someone else's changes;
+    - the form of its report.
+  - **Checking what comes back.** Read the diff and run the tests before
+    committing or passing anything on, as for a reviewer's findings.
+  - **What not to delegate.** A lookup of a line or two, or an edit of
+    one, is quicker done than briefed.
 - Run the narrowest relevant checks before handoff. At minimum, use
   `git diff --check`; for JavaScript changes also run `node --check` on the
   affected files and the targeted Node test when applicable.
@@ -1765,7 +1795,8 @@ reproduced every finding before passing any on.
   releasing it. It costs several times what one session costs, so it is for
   the owner to ask for, or to be offered.
 - **For building, one author.** Several agents writing the same files have
-  nothing to keep them apart. Let one session write, in small commits, and
+  nothing to keep them apart. Let one agent write a series, a subagent of
+  the session as the Agent Operating Contract has it, in small commits, and
   give the finished series to reviewers on other models before it is
   pushed, with the same kind of brief and the same form of report. The
   fixes for that check were made so, the same day: nine commits by one

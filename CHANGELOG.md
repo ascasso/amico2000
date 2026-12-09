@@ -828,6 +828,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- `AGENTS.md`, Agent Operating Contract: most of the work is done through
+  subagents, at the owner's request. The session that talks with the owner
+  plans, briefs, checks and commits; subagents investigate, write, run the
+  long checks, review and open the pull requests asked for. The rule says
+  what a brief carries and when several may run at once.
 - Open work is tracked as GitHub issues, one to a piece of work, at the
   owner's request: "individual slices/bugs/features etc should be GitHub
   items". `docs/open-work.md` is retired. Its items 5, 6, 7, 8, 10, 11,
