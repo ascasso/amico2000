@@ -785,7 +785,10 @@ const onDisplays = (m) => {
 // has the same routine end: BPL $03F7, RTS. The fourth byte is not known.
 const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
 
-/** Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. */
+/**
+ * Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. A
+ * halted CPU fails it, as it fails every loop of steps here (`failOnHalt()`).
+ */
 function until(m, pcs, max = 4e7) {
     const start = m.cpu.cycles;
     while (m.cpu.cycles - start < max) {
@@ -829,7 +832,8 @@ function game21(patch = ROUTINE_END) {
             m.keyUp(k);
         },
         go() {
-            for (;;) {
+            const end = m.cpu.cycles + 4e7;
+            while (m.cpu.cycles < end) {
                 m.cpu.step();
                 if (m.cpu.PC === 0x0328) g.pauses.push(words21(m));
                 if (m.cpu.PC === 0x025c || m.cpu.PC === 0x0287) {
@@ -837,6 +841,7 @@ function game21(patch = ROUTINE_END) {
                     return { at: m.cpu.PC === 0x025c ? 'question' : 'cards', seen };
                 }
             }
+            return assert.fail('neither a question nor a wait for a card in 4e7 cycles');
         },
         tokens: () => m.cpu.memory[0x77].toString(16).padStart(2, '0')
     };
@@ -1163,14 +1168,18 @@ function tombolaOut(m) {
     for (let n = 1; n <= 90; n++) if (m.cpu.memory[0x10 + n]) order[m.cpu.memory[0x10 + n] - 1] = n;
     return order;
 }
-/** Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. */
+/**
+ * Steps until PC is one of `pcs`, and gives the cycles it took; fails past
+ * `max` cycles, and at a halt (`failOnHalt()`), so that every target is
+ * reached and none is waited for for ever.
+ */
 function tombolaUntil(m, pcs, max = 4e7) {
     const start = m.cpu.cycles;
     while (m.cpu.cycles - start < max) {
         m.cpu.step();
         if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
     }
-    return -1;
+    return assert.fail(`none of ${pcs.map((pc) => pc.toString(16))} in ${max} cycles, PC ${m.cpu.PC.toString(16)}`);
 }
 /** The game started as the page says, AD 0230 RUN, and RUN let go. */
 function tombola(patch) {
@@ -1207,8 +1216,10 @@ test('La tombola elettronica starts at 0230 with VIA, as the page says; from 020
     const m = tombola();
     assert.equal(tombolaWords(m), 'UIA   ');
     assert.equal(tombolaSeen(m), 'UIA   ');
-    // $0200 is a routine. Run from there it returns into page zero, and the
-    // BRK at $0001 goes through the IRQ vector the page prints at $03FE,
+    // $0200 is a routine. Run from there, its RTS at $020C takes where to
+    // go from $0100-$0101, the foot of the stack, which nothing has written.
+    // The emulator clears RAM at power on, so it returns into page zero, and
+    // the BRK at $0001 goes through the IRQ vector the page prints at $03FE,
     // $F56F, where there is nothing.
     const from0200 = boardWith(TOMBOLA);
     assert.deepEqual([...from0200.cpu.memory.slice(0x3fc, 0x400)], [0x00, 0xfe, 0x6f, 0xf5]);
@@ -1224,6 +1235,20 @@ test('La tombola elettronica starts at 0230 with VIA, as the page says; from 020
     }
     assert.equal(from0200.cpu.halted, true);
     assert.ok(from0200.cpu.PC >= 0xf56f && from0200.cpu.PC <= 0xf570, from0200.cpu.PC.toString(16));
+    // On a board those two bytes are whatever the RAM holds. With side 2's
+    // first program loaded, the numbers 00 to 32 at $0100-$0132, the RTS
+    // goes into it, to $0101.
+    for (const [first, to] of [[false, 0x0001], [true, 0x0101]]) {
+        const m = boardWith(TOMBOLA);
+        if (first) m.cpu.memory.set(Array.from({ length: 0x33 }, (_, i) => i), 0x0100);
+        tick(m);
+        for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+        m.keyDown('Enter');
+        tombolaUntil(m, [0x020c]);
+        assert.equal(m.cpu.SP, 0xff);
+        m.cpu.step();
+        assert.equal(m.cpu.PC, to);
+    }
 });
 
 test('La tombola elettronica walks round all 90 numbers, eight on at each showing of the displays, in 0.43 s', () => {
@@ -1247,14 +1272,17 @@ test('La tombola elettronica walks round all 90 numbers, eight on at each showin
     assert.equal(after(83), 2);
     assert.equal(after(84), 1);
     // A pass is the monitor's showing of the six digits, 4119 cycles, and the
-    // number's conversion to binary, 11 cycles a unit: 4.27 to 5.25 ms. Each
+    // number's conversion to binary, 11 cycles a unit: 4.27 to 5.26 ms. Each
     // pass counted here begins with the conversion of `walk[i]`, and the
     // step past 90 that follows 83 to 90 takes ten to twelve cycles more.
     passes.slice(0, 90).forEach((cycles, i) => {
         const n = walk[i];
-        assert.equal(cycles - 11 * n, n >= 83 ? cycles - 11 * n : 4263, `${n}: ${cycles}`);
-        assert.ok(cycles - 11 * n <= 4275, `${n}: ${cycles}`);
+        const more = cycles - 11 * n - 4263;
+        if (n >= 83) assert.ok(more >= 10 && more <= 12, `${n}: ${cycles}`);
+        else assert.equal(more, 0, `${n}: ${cycles}`);
     });
+    assert.equal(Math.min(...passes.slice(0, 90)), 4274);
+    assert.equal(Math.max(...passes.slice(0, 90)), 5264);
     assert.equal(passes.slice(0, 90).reduce((a, b) => a + b, 0), 428803);
 });
 
@@ -1438,7 +1466,7 @@ test('La tombola elettronica reads the keys only when the walk is on a number no
     assert.equal(tombolaWords(m), '    45');
     // All out, the keys are read at every pass again.
     tombolaUntil(m, [0x0249]);
-    assert.notEqual(tombolaUntil(m, [0x0276], 6000), -1);
+    tombolaUntil(m, [0x0276], 6000);
 });
 
 test('La tombola elettronica takes a key let go between its look and its read for F, as no key reads 15 in decimal mode', () => {
@@ -1452,7 +1480,7 @@ test('La tombola elettronica takes a key let go between its look and its read fo
     assert.equal(m.cpu.memory[0x09], 0, 'the 5 was not keyed');
 });
 
-test('La tombola elettronica stops at HLT through the page\'s NMI vector, and the RUN that resumes it starts a new game unless let go at once', () => {
+test('La tombola elettronica stops at HLT through the page\'s NMI vector, and the RUN that resumes it starts a new game unless it is up before the next look at the keys', () => {
     const m = tombola();
     for (let i = 0; i < 5; i++) tombolaDraw(m);
     press(m, 'h');
@@ -1464,19 +1492,25 @@ test('La tombola elettronica stops at HLT through the page\'s NMI vector, and th
     tick(m, 100000);
     assert.equal(tombolaWords(m), 'UIA   ');
     assert.equal(m.cpu.memory[0x0c], 0);
-    // Let go within a millisecond of the monitor's RTI, RUN goes on with the
-    // game.
-    const g = tombola();
-    for (let i = 0; i < 5; i++) tombolaDraw(g);
-    press(g, 'h');
-    tick(g, 100000);
-    g.keyDown('Enter');
-    tombolaUntil(g, [0xfed9]);
-    g.cpu.step();
-    tick(g, 1000);
-    g.keyUp('Enter');
-    tick(g, 100000);
-    assert.equal(g.cpu.memory[0x0c], 5);
+    // Let go before the program next looks at the keys, RUN goes on with
+    // the game. HLT stopped it in START, whose digit at $FC the monitor's
+    // own showing overwrites, so that it lights more digits before it
+    // returns: up 3 ms after the monitor's RTI, RUN goes on; 6 ms after,
+    // it starts a new game.
+    for (const [after, count] of [[3000, 5], [6000, 0]]) {
+        const g = tombola();
+        for (let i = 0; i < 5; i++) tombolaDraw(g);
+        press(g, 'h');
+        tick(g, 100000);
+        assert.match(shown(g), /^FF[34]/);
+        g.keyDown('Enter');
+        tombolaUntil(g, [0xfed9]);
+        g.cpu.step();
+        tick(g, after);
+        g.keyUp('Enter');
+        tick(g, 100000);
+        assert.equal(g.cpu.memory[0x0c], count, `let go ${after} cycles after the RTI`);
+    }
 });
 
 test('La tombola elettronica as a transcription of the magazine\'s earlier printing has it: three of the five bytes where it differs from the page change the game, two only the IRQ vector', () => {

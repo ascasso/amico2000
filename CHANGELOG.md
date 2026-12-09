@@ -21,6 +21,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where the original starts at `0230`, and makes Port A an input before
   each look at the keys, which the original does not (#88). 505 bytes,
   below the vectors, against the original's 512. Asked for by the owner.
+
+  Three reviews on other models found its tests short in places, and
+  they are made stronger. A program that halts on an opcode the emulator
+  does not know now fails the games' tests at its next step, where loops
+  bounded in cycles went round for ever, since a halted processor counts
+  none. E is compared with the original at every count from 0 to 90 and D
+  on every number from 00 to 99, which let three wrong answers of D and
+  one of E through before; C is played after B pressed twice; the pass
+  that acts on a key is held to the cycle, by the key, from 2108 cycles
+  quicker than the original's to 1062 slower, which a loop of some 700
+  cycles planted there went through before; a key held and not acted on
+  is timed with numbers out as well as with none; RUN let go between the
+  look at the keys and the read is held to draw 09, at one moment in 26
+  where the original's is one in 38; and the RUN after HLT is held to go
+  on with the game if it is up before the next look, both a few
+  milliseconds after the monitor returns and near the end. Each defect
+  the reviews planted that passed before is now caught.
 - La tombola elettronica, the second program on side 2 of the kit's
   cassette, whose use the supplement describes on pages 47 and 48 and
   whose 512 bytes it prints on page 51, transcribed in
@@ -36,7 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It reads Port A while Port A is an output, the first program known to;
   what a real 8255A gives back there is #88, and
   `docs/8255-data-sheet.md` says so. `tests/manual-games.test.js`. Asked
-  for by the owner.
+  for by the owner. After three reviews its tests fail when an address
+  they wait for is not reached, where thirteen waits threw the answer
+  away, and hold a pass to 4,274 to 5,264 cycles, where one assertion
+  compared a value with itself.
 - Il gioco del 21 of the supplement as an example of Amico,
   `compiler/examples/blackjack.amico`, on the Amico page's menu as
   "Twenty-one" and "Il gioco del 21". It plays as its original, the same
