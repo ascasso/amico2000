@@ -1,12 +1,15 @@
 'use strict';
 
-// Nine games of the Sperimentare supplement's Appendice 2, as transcribed
-// in docs/manual-extraction/listings/, run on the emulated board with the
-// real monitor: Asteroidi (page 102), Il gioco del 21 (104), Il labirinto
-// (105), Duesette (106), Caccia al numero (107), Atterraggio lunare (108),
-// Filetto (109), Battaglia navale (110) and Slot machine (111). The README there says what reading and running them found; this
-// holds the transcriptions to it, so that a finding written wrong shows,
-// and pins their bytes, so that a byte changed by mistake shows.
+// Ten games of the Sperimentare supplement, as transcribed in
+// docs/manual-extraction/listings/, run on the emulated board with the
+// real monitor: from Appendice 2, Asteroidi (page 102), Il gioco del 21
+// (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
+// Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
+// machine (111); and from Capitolo V, La tombola elettronica (51), the
+// second program on side 2 of the kit's cassette. The README there says
+// what reading and running them found; this holds the transcriptions to
+// it, so that a finding written wrong shows, and pins their bytes, so that
+// a byte changed by mistake shows.
 //
 // The games written again in Amico, in compiler/examples/, are played
 // against these in tests/amico-games.test.js.
@@ -16,7 +19,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the nine listings are as long as the pages print them', () => {
+test('the ten listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -27,9 +30,10 @@ test('the nine listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('caccia-al-numero-0200.hex'), [[0x0200, 211]]);
     assert.deepEqual(lengths('gioco-del-21-0200.hex'), [[0x0200, 514]]);
     assert.deepEqual(lengths('labirinto-0200.hex'), [[0x0200, 288]]);
+    assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
 });
 
-test('the nine listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the ten listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -47,6 +51,7 @@ test('the nine listings hold the bytes read off the page, three readings or more
     assert.equal(sha256('caccia-al-numero-0200.hex'), '15053822457278c4baac876ec9af7e987c39f4fed6533d1f2cb5c51bf8c5edfc');
     assert.equal(sha256('gioco-del-21-0200.hex'), '67316902c68f2e40e39d8b605d16e4c468bc771a251868a3f7866f677c1bc29f');
     assert.equal(sha256('labirinto-0200.hex'), 'e3de8b9d90cb34482f8e9d6c0bae9e62059200025e3d0dc01d6a03c7c9e65536');
+    assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -1132,4 +1137,415 @@ test('Il labirinto makes each maze from the last: RUN turns over one pair of cel
     tick(g, 100000);
     assert.deepEqual(mazePlace(g), [0xda, 8]);
     assert.notDeepEqual([...g.cpu.memory.slice(0x2de, 0x2fc)], before);
+});
+
+// ---- La tombola elettronica ---------------------------------------------
+
+const TOMBOLA = 'tombola-0200.hex';
+
+// Its words have letters that shown() does not know: VIA, P, U---, the i and
+// o of D, -E and FINE. The digits are the monitor's, bit 7 and all.
+const TOMBOLA_LETTERS = new Map([[0x00, ' '], [0x3f, '0'], [0x06, '1'], [0x5b, '2'], [0x4f, '3'], [0x66, '4'],
+    [0x6d, '5'], [0x7d, '6'], [0x07, '7'], [0x7f, '8'], [0x6f, '9'], [0x3e, 'U'], [0x30, 'I'], [0x77, 'A'],
+    [0x10, 'i'], [0x5c, 'o'], [0x40, '-'], [0x79, 'E'], [0x73, 'P'], [0x71, 'F'], [0x37, 'N']]);
+const tombolaLetters = (bytes) => [...bytes].map((b) => TOMBOLA_LETTERS.get(b & 0x7f) ?? '<' + b.toString(16) + '>').join('');
+/** What the program has put in the six digits' bytes, $8F-$94. */
+const tombolaWords = (m) => tombolaLetters(m.cpu.memory.slice(0x8f, 0x95));
+/** What the six displays show, a frame on. */
+const tombolaSeen = (m) => {
+    tick(m, 16667);
+    return tombolaLetters(m.getDisplay());
+};
+const tombolaDecimal = (b) => (b >> 4) * 10 + (b & 15);
+/** The numbers out, in the order they came out: the table at $11-$6A. */
+function tombolaOut(m) {
+    const order = [];
+    for (let n = 1; n <= 90; n++) if (m.cpu.memory[0x10 + n]) order[m.cpu.memory[0x10 + n] - 1] = n;
+    return order;
+}
+/** Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. */
+function tombolaUntil(m, pcs, max = 4e7) {
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < max) {
+        m.cpu.step();
+        if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
+    }
+    return -1;
+}
+/** The game started as the page says, AD 0230 RUN, and RUN let go. */
+function tombola(patch) {
+    const m = boardWith(TOMBOLA, patch);
+    runFrom(m, '0230');
+    tick(m, 200000);
+    return m;
+}
+/** F held until a number comes out, then let go: one draw. */
+function tombolaDraw(m) {
+    const before = m.cpu.memory[0x0c];
+    m.keyDown('f');
+    for (let t = 0; t < 40 && m.cpu.memory[0x0c] === before; t++) tick(m, 20000);
+    m.keyUp('f');
+    tick(m, 60000);
+    return tombolaOut(m)[before];
+}
+/** A number keyed as two digits. */
+function tombolaKey(m, n) {
+    for (const digit of String(n).padStart(2, '0')) press(m, digit);
+}
+/** A board with every number out but those in `left`, as if drawn 1 to 90 in order. */
+function tombolaLeft(left) {
+    const m = tombola();
+    let order = 0;
+    for (let n = 1; n <= 90; n++) if (!left.includes(n)) m.cpu.memory[0x10 + n] = ++order;
+    m.cpu.memory[0x0c] = order;
+    return m;
+}
+
+test('La tombola elettronica starts at 0230 with VIA, as the page says; from 0200 it stops at the page\'s IRQ vector', () => {
+    // "l'istruzione di inizio è posizionata nella locazione 0230 [...] AD
+    // 0230 RUN apparirà sul display la parola VIA". The V is a U.
+    const m = tombola();
+    assert.equal(tombolaWords(m), 'UIA   ');
+    assert.equal(tombolaSeen(m), 'UIA   ');
+    // $0200 is a routine. Run from there it returns into page zero, and the
+    // BRK at $0001 goes through the IRQ vector the page prints at $03FE,
+    // $F56F, where there is nothing.
+    const from0200 = boardWith(TOMBOLA);
+    assert.deepEqual([...from0200.cpu.memory.slice(0x3fc, 0x400)], [0x00, 0xfe, 0x6f, 0xf5]);
+    const warn = console.warn;
+    const log = console.log;
+    console.warn = console.log = () => {};
+    try {
+        runFrom(from0200, '0200');
+        tick(from0200, 2e6);
+    } finally {
+        console.warn = warn;
+        console.log = log;
+    }
+    assert.equal(from0200.cpu.halted, true);
+    assert.ok(from0200.cpu.PC >= 0xf56f && from0200.cpu.PC <= 0xf570, from0200.cpu.PC.toString(16));
+});
+
+test('La tombola elettronica walks round all 90 numbers, eight on at each showing of the displays, in 0.43 s', () => {
+    const m = tombola();
+    // $0F at each pass, as it is looked up in the table.
+    tombolaUntil(m, [0x0268]);
+    const walk = [];
+    const passes = [];
+    for (let i = 0; i <= 90; i++) {
+        walk.push(tombolaDecimal(m.cpu.memory[0x0f]));
+        passes.push(tombolaUntil(m, [0x0268]));
+    }
+    assert.equal(walk[90], walk[0]);
+    assert.deepEqual([...walk.slice(0, 90)].sort((a, b) => a - b), Array.from({ length: 90 }, (_, i) => i + 1));
+    // In decimal, eight on; past 90, the units, but 1 and 2 change places,
+    // which joins the odd numbers and the even into one round.
+    const after = (n) => walk[(walk.indexOf(n) + 1) % 90];
+    assert.equal(after(24), 32);
+    assert.equal(after(82), 90);
+    assert.equal(after(90), 8);
+    assert.equal(after(83), 2);
+    assert.equal(after(84), 1);
+    // A pass is the monitor's showing of the six digits, 4119 cycles, and the
+    // number's conversion to binary, 11 cycles a unit: 4.27 to 5.25 ms. Each
+    // pass counted here begins with the conversion of `walk[i]`, and the
+    // step past 90 that follows 83 to 90 takes ten to twelve cycles more.
+    passes.slice(0, 90).forEach((cycles, i) => {
+        const n = walk[i];
+        assert.equal(cycles - 11 * n, n >= 83 ? cycles - 11 * n : 4263, `${n}: ${cycles}`);
+        assert.ok(cycles - 11 * n <= 4275, `${n}: ${cycles}`);
+    });
+    assert.equal(passes.slice(0, 90).reduce((a, b) => a + b, 0), 428803);
+});
+
+test('La tombola elettronica draws each number once at F, on the data digits, and FINE after the 90th', () => {
+    const m = tombola();
+    const drawn = [];
+    for (let i = 0; i < 90; i++) {
+        const n = tombolaDraw(m);
+        drawn.push(n);
+        const two = String(n).padStart(2, '0');
+        assert.equal(tombolaWords(m), '    ' + two);
+        assert.equal(tombolaSeen(m), '    ' + two);
+    }
+    assert.deepEqual([...drawn].sort((a, b) => a - b), Array.from({ length: 90 }, (_, i) => i + 1));
+    // The count at $0C and the table at $10 + n, the order n came out in,
+    // are binary; the walk at $0F and the number at $0E are decimal.
+    assert.equal(m.cpu.memory[0x0c], 90);
+    drawn.forEach((n, i) => assert.equal(m.cpu.memory[0x10 + n], i + 1));
+    assert.equal(m.cpu.memory[0x10], 0);
+    // "Dopo aver estratto il 90° numero, se premiamo ancora il tasto F
+    // comparirà sul display la parola FINE."
+    press(m, 'f');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'FINE  ');
+    assert.equal(tombolaSeen(m), 'FINE  ');
+    assert.equal(m.cpu.memory[0x0c], 90);
+    press(m, 'f');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'FINE  ');
+    // All out, every key is read at every pass: E, then B and C through the
+    // 90 in the order they came out, and D on the last of the table.
+    press(m, 'e');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '90-E  ');
+    press(m, 'b');
+    for (const n of drawn) {
+        press(m, 'c');
+        assert.equal(tombolaWords(m), String(n).padStart(2, '0') + '    ');
+    }
+    press(m, 'c');
+    assert.equal(tombolaWords(m), 'U---  ');
+    tombolaKey(m, 90);
+    press(m, 'd');
+    assert.equal(tombolaWords(m), '90 i  ');
+});
+
+test('La tombola elettronica says at D whether a number keyed is out, "24 i" or "24 o", and 00 with none keyed', () => {
+    const m = tombola();
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '00    ', 'D with no number');
+    const out = [tombolaDraw(m), tombolaDraw(m), tombolaDraw(m)];
+    const last = String(out[2]).padStart(2, '0');
+    // The number keyed shows on the first two digits as it is keyed.
+    tombolaKey(m, out[0]);
+    assert.equal(tombolaWords(m), String(out[0]).padStart(2, '0') + '  ' + last);
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), String(out[0]).padStart(2, '0') + ' i' + last);
+    assert.equal(tombolaSeen(m), String(out[0]).padStart(2, '0') + ' i' + last);
+    let notOut = 1;
+    while (out.includes(notOut)) notOut++;
+    tombolaKey(m, notOut);
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), String(notOut).padStart(2, '0') + ' o' + last);
+    // A number past 90 is not out; D again, with the number used up, is 00.
+    tombolaKey(m, 95);
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '95 o' + last);
+    press(m, 'd');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '00  ' + last);
+    // Only the last two digits keyed count.
+    for (const digit of '123') press(m, digit);
+    assert.equal(tombolaWords(m), '23  ' + last);
+});
+
+test('La tombola elettronica counts at E, NN-E, but shows 56-E before the first number; B shows P, and C the numbers in order, then U---', () => {
+    const m = tombola();
+    // The count is turned into decimal by adding 1 as many times as it
+    // says, and with X at 0 the loop goes round 256 times.
+    press(m, 'e');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '56-E  ');
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'U---  ', 'nothing out to see');
+    const out = [];
+    for (let i = 0; i < 5; i++) out.push(tombolaDraw(m));
+    const two = (n) => String(n).padStart(2, '0');
+    const last = two(out[4]);
+    press(m, 'e');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), '05-E' + last);
+    // C needs no B first: a game starts at the first number out.
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), two(out[0]) + '  ' + last);
+    press(m, 'b');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'P   ' + last);
+    for (const n of out) {
+        press(m, 'c');
+        tick(m, 100000);
+        assert.equal(tombolaWords(m), two(n) + '  ' + last);
+    }
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'U---' + last);
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'U---' + last);
+    // C goes on from where it stopped when another number comes out.
+    const sixth = tombolaDraw(m);
+    press(m, 'c');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), two(sixth) + '  ' + two(sixth));
+});
+
+test('La tombola elettronica reads the keys in decimal mode: RUN, 19, starts a new game, and A, AD, DA, + and REG do nothing', () => {
+    // The code the monitor's key routine gives at $0291, for each key.
+    const codeOf = (key) => {
+        const m = tombola();
+        m.keyDown(key);
+        tombolaUntil(m, [0x0291]);
+        m.keyUp(key);
+        return m.cpu.A;
+    };
+    const keys = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r'];
+    assert.deepEqual(keys.map(codeOf), [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09,
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x20]);
+    // "Per ricominciare basterà premere" a key the scan of the page has lost;
+    // $0380 compares with 19, which is RUN.
+    const m = tombola();
+    tombolaDraw(m);
+    tombolaDraw(m);
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'UIA   ');
+    assert.equal(m.cpu.memory[0x0c], 0);
+    assert.deepEqual(tombolaOut(m), []);
+    for (const key of ['a', 'ArrowUp', 'ArrowDown', '+', 'r']) {
+        const g = tombola();
+        tombolaDraw(g);
+        const before = [...g.cpu.memory.slice(0x08, 0x0d), ...g.cpu.memory.slice(0x10, 0x95)];
+        press(g, key);
+        tick(g, 100000);
+        assert.deepEqual([...g.cpu.memory.slice(0x08, 0x0d), ...g.cpu.memory.slice(0x10, 0x95)], before, key);
+    }
+});
+
+test('La tombola elettronica reads the keys only when the walk is on a number not out: with one left, once in 0.43 s', () => {
+    // "alla estrazione degli ultimi dieci numeri [...] Può capitare di
+    // dover premere più di una volta il tasto F per estrarre il numero."
+    const m = tombolaLeft([45]);
+    tombolaUntil(m, [0x0276]);
+    // A look comes once a round of the walk.
+    const revolution = tombolaUntil(m, [0x0276]);
+    assert.ok(revolution > 425000 && revolution < 432000, String(revolution));
+    // A press of a tenth of a second just after a look is lost, F or any
+    // other key.
+    for (const key of ['f', 'e']) {
+        const words = tombolaWords(m);
+        tombolaUntil(m, [0x0249]);
+        m.keyDown(key);
+        tick(m, 100000);
+        m.keyUp(key);
+        tombolaUntil(m, [0x0276]);
+        tombolaUntil(m, [0x0249]);
+        assert.equal(m.cpu.memory[0x0c], 89, key);
+        assert.equal(tombolaWords(m), words, key);
+    }
+    // Held over the next look, it is taken.
+    m.keyDown('f');
+    tick(m, 450000);
+    m.keyUp('f');
+    tick(m, 100000);
+    assert.equal(m.cpu.memory[0x0c], 90);
+    assert.equal(tombolaWords(m), '    45');
+    // All out, the keys are read at every pass again.
+    tombolaUntil(m, [0x0249]);
+    assert.notEqual(tombolaUntil(m, [0x0276], 6000), -1);
+});
+
+test('La tombola elettronica takes a key let go between its look and its read for F, as no key reads 15 in decimal mode', () => {
+    const m = tombola();
+    tombolaDraw(m);
+    m.keyDown('5');
+    tombolaUntil(m, [0x028e]);
+    m.keyUp('5');
+    tick(m, 100000);
+    assert.equal(m.cpu.memory[0x0c], 2);
+    assert.equal(m.cpu.memory[0x09], 0, 'the 5 was not keyed');
+});
+
+test('La tombola elettronica stops at HLT through the page\'s NMI vector, and the RUN that resumes it starts a new game unless let go at once', () => {
+    const m = tombola();
+    for (let i = 0; i < 5; i++) tombolaDraw(m);
+    press(m, 'h');
+    tick(m, 100000);
+    assert.equal(m.cpu.memory[0x0c], 5);
+    // The monitor shows where it stopped: in START, which is most of a pass.
+    assert.match(shown(m), /^FF[34]/);
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.equal(tombolaWords(m), 'UIA   ');
+    assert.equal(m.cpu.memory[0x0c], 0);
+    // Let go within a millisecond of the monitor's RTI, RUN goes on with the
+    // game.
+    const g = tombola();
+    for (let i = 0; i < 5; i++) tombolaDraw(g);
+    press(g, 'h');
+    tick(g, 100000);
+    g.keyDown('Enter');
+    tombolaUntil(g, [0xfed9]);
+    g.cpu.step();
+    tick(g, 1000);
+    g.keyUp('Enter');
+    tick(g, 100000);
+    assert.equal(g.cpu.memory[0x0c], 5);
+});
+
+test('La tombola elettronica as a transcription of the magazine\'s earlier printing has it: three of the five bytes where it differs from the page change the game, two only the IRQ vector', () => {
+    // $0253 10 for 91: the walk is a round of ten, 1 9 7 5 3 2 0 8 6 4, and
+    // once 1 to 9 and 00 are out the keys are never read again.
+    {
+        const m = tombola({ 0x253: 0x10 });
+        tombolaUntil(m, [0x0268]);
+        const walk = new Set();
+        for (let i = 0; i < 40; i++) {
+            walk.add(tombolaDecimal(m.cpu.memory[0x0f]));
+            tombolaUntil(m, [0x0268]);
+        }
+        assert.deepEqual([...walk].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        for (let i = 0; i < 12; i++) press(m, 'f', 100000);
+        assert.equal(m.cpu.memory[0x0c], 10);
+        const words = tombolaWords(m);
+        press(m, 'e', 500000);
+        assert.equal(tombolaWords(m), words, 'E is not read');
+    }
+    // 97, which the glyph of $0253 might also be read as, lets 91 and 95
+    // into the walk.
+    {
+        const m = tombola({ 0x253: 0x97 });
+        tombolaUntil(m, [0x0268]);
+        const walk = new Set();
+        for (let i = 0; i < 120; i++) {
+            walk.add(tombolaDecimal(m.cpu.memory[0x0f]));
+            tombolaUntil(m, [0x0268]);
+        }
+        assert.ok(walk.has(91) && walk.has(95));
+    }
+    // $0363 8F for 92: D's i or o goes over the number's first digit.
+    {
+        const m = tombola({ 0x363: 0x8f });
+        const n = tombolaDraw(m);
+        tombolaKey(m, n);
+        press(m, 'd');
+        tick(m, 100000);
+        const two = String(n).padStart(2, '0');
+        assert.equal(tombolaWords(m), 'i' + two[1] + '  ' + two);
+    }
+    // $0381 10 for 19: A starts a new game, and RUN does nothing.
+    {
+        const m = tombola({ 0x381: 0x10 });
+        tombolaDraw(m);
+        press(m, 'Enter');
+        tick(m, 100000);
+        assert.equal(m.cpu.memory[0x0c], 1);
+        press(m, 'a');
+        tick(m, 100000);
+        assert.equal(m.cpu.memory[0x0c], 0);
+        assert.equal(tombolaWords(m), 'UIA   ');
+    }
+    // $03FE-$03FF 00 FE for 6F F5: the IRQ vector, which the game never
+    // uses; from 0200 the BRK then brings the monitor back.
+    {
+        const m = boardWith(TOMBOLA, { 0x3fe: 0x00, 0x3ff: 0xfe });
+        runFrom(m, '0200');
+        tick(m, 2e6);
+        assert.equal(m.cpu.halted, false);
+        assert.equal(shown(m), '000300');
+    }
+});
+
+test('La tombola elettronica on the displays is what it writes, frame for frame, early in a game and with one number left', () => {
+    const m = tombola();
+    tombolaDraw(m);
+    for (let frame = 0; frame < 60; frame++) assert.equal(tombolaSeen(m), tombolaWords(m), `frame ${frame}`);
+    const late = tombolaLeft([7]);
+    for (let frame = 0; frame < 60; frame++) assert.equal(tombolaSeen(late), tombolaWords(late), `frame ${frame}`);
 });

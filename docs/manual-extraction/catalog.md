@@ -12,7 +12,7 @@ section matters to the emulator project.
 | `CAPITOLO II - Il linguaggio del microelaboratore` | 15 | Programming model, 6502 instruction introduction, program counter. |
 | `CAPITOLO III - Montaggio e collaudo del microelaboratore` | 21 | Hardware architecture, assembly, first programs, key descriptions. |
 | `CAPITOLO IV - Il sistema di indirizzamento` | 35 | Addressing, zero page, memory map, early AMICO exercises. |
-| `CAPITOLO V - L'uso del registratore a cassette` | 43 | Cassette interface and software behavior: IC10 at $FB00-$FCFF, LOAD at $FC54, SAVE at $FBBC, zero-page parameters, 300 bit/s tape rate, GND/IN/OUT wiring, and the tape record layout. |
+| `CAPITOLO V - L'uso del registratore a cassette` | 43 | Cassette interface and software behavior: IC10 at $FB00-$FCFF, LOAD at $FC54, SAVE at $FBBC, zero-page parameters, 300 bit/s tape rate, GND/IN/OUT wiring, and the tape record layout. Its last pages describe La tombola elettronica, program 02 on side 2 of the kit's cassette, whose bytes page 51 prints; transcribed in `listings/`. |
 | `CAPITOLO VI - I numeri negativi` | 53 | Arithmetic, status flags, branching, indexed addressing, games. |
 | `CAPITOLO VII - Registro indice Y e Stack Pointer` | 63 | Y register, stack pointer, subroutines, shift/rotate, multiplication. |
 | `CAPITOLO VIII - Uso della porta utente` | 75 | 8255 usage, display and keyboard monitor routines, interrupts, single step. |
@@ -72,3 +72,4 @@ rendered page images.
 | `slot-machine-0200.hex` | 111 | verified |
 | `gioco-del-21-0200.hex` | 104 | verified; stops at its start as printed |
 | `labirinto-0200.hex` | 105 | verified |
+| `tombola-0200.hex` | 51 | verified; starts at 0230, not at its first byte |

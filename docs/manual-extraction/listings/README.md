@@ -58,6 +58,7 @@ They establish the workflow and are easier to check:
 | `slot-machine-0200.hex` | verified | PDF page 111, Appendix 2 | `0200` | Three reels and 25 tokens; no fault found, see below. |
 | `duesette-0200.hex` | verified | PDF page 106, Appendix 2 | `0200` | Two digits made alike key by key; "settematto" is not as the page says, see below. |
 | `caccia-al-numero-0200.hex` | verified | PDF page 107, Appendix 2 | `0200` | A number found by ear on Port C; the keys are read once a round, see below. |
+| `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -493,3 +494,123 @@ emulator once showed it as the pattern of the digit still selected: the
 left, with two steady bars where out should show nothing. Since #62 it
 shows what the eye sees, and the tests check the displays beside the
 games' own bytes.
+
+## La tombola elettronica
+
+The owner asked on 2026-12-09 for Tombola to be taken on as the games of
+Appendice 2 were (#87). It is not one of them. La tombola elettronica is
+the second program on side 2 of the kit's cassette, and the supplement
+ends its chapter on the recorder, Capitolo V, with it: how to load it and
+play it on pages 47 and 48 ("Utilizzo della cassetta registrata"), and its
+512 bytes, `$0200-$03FF`, in a box on page 51, "Codice oggetto ovvero
+lista delle istruzioni che compongono il programma della 'Tombola
+elettronica'". The box has no number; Fig. 35, above it, is a NAND gate.
+This is what reading and running it found; `tests/manual-games.test.js`
+holds it.
+
+**How it was read.** Cut from the scan and read four times, on Claude
+Opus, Claude Sonnet, Claude Haiku and Claude Fable, none seeing another's
+reading. They agree on all 512 bytes. The readers' doubts are settled by
+the code: `$0253` is `91`, where `97` would let 91 and 95 into the
+numbers drawn; `$023C` is `77`, the A of VIA; `$03E0` is `A8`, `TAY`,
+where `AB` is no documented instruction.
+
+A transcription of the magazine's earlier printing, made outside the
+repository, differs from the page in five bytes, each tried on the
+emulated board:
+
+- `$0253` `10`: the numbers come round in tens, and once 1 to 9 and 00
+  are out no key is read again.
+- `$0363` `8F`: D's mark goes over the number's first digit, `i2` for 82,
+  where the page has "24 i".
+- `$0381` `10`: A starts a new game and RUN does nothing. The
+  transcription's note reasons that the monitor's key routine cannot give
+  19; in decimal mode it does (below).
+- `$03FE-$03FF` `00 FE` for `6F F5`: the IRQ vector, which the game does
+  not use.
+
+Where they change the game, the page has it right, and the supplement
+is the source. The errata corrige the transcription records, `$0294`
+`4F` to `4B` and `$02F1` `0F` to `0B`, are on the page already; before
+them every key but F showed the count, and the count's second digit was
+the wrong byte. The transcription's own correction at `$02BE`, `D5` to
+`95`, is what the page has.
+
+**It starts at `0230`**, as the page says: "La prima istruzione del
+programma è stata caricata nella locazione 0200, mentre l'istruzione di
+inizio è posizionata nella locazione 0230." `$0200` is a routine: AD 0200
+RUN returns into page zero, and the `BRK` there goes through the IRQ
+vector the page prints, `$F56F`, where there is nothing; the emulator's
+CPU stops there. The page's row `03F0` ends in `00 FE 6F F5`, the board's
+vectors, as other listings' rows `03F0` do (Il gioco del 21, above); here
+the code ends at `$03F4` and nothing runs into them. HLT goes through
+`$FE00`, as it should.
+
+**The game.** AD 0230 RUN: `VIA`, the V a U. F draws a number, which
+shows on the data digits. A number keyed shows on the first two digits,
+and D then says whether it is out, `24 i` for si or `24 o` for no; D with
+nothing keyed shows `00`. E shows how many are out, `09-E`. B shows `P`,
+and each C the next number in the order they came out, then `U---`, as
+the page has it. After the 90th, F shows `FINE`. The key that starts a
+new game, which the scan of page 48 has lost ("Per ricominciare basterà
+premere ~"), is RUN. A, AD, DA, + and REG do nothing. The data digits
+keep the last number drawn while the others show the rest.
+
+**How it draws.** A byte at `$0F` goes through the numbers in a fixed
+round: eight on each pass of the program's loop, in decimal, and past 90
+only the units, with 1 and 2 changed round, so that 83 goes on to 2 and
+84 to 1 and the odd numbers and the even make one round of 90. A pass is
+the monitor's showing of the six digits and the number turned into binary
+by counting, 4.27 to 5.25 ms, and the round takes 0.43 s. The program
+reads the keys only when that byte stands on a number not yet out, and F
+draws that number. So the number drawn is the first not out that the
+round reaches after the press, and the only chance in it is the moment of
+the press. Each number comes out once; a table at `$10 + n` keeps the
+order n came out in, in binary. The program runs in decimal mode from its
+first pass and never leaves it, so the monitor's key routine gives it
+decimal codes (the [monitor review](../../monitor-rom-review.md), bug 2):
+F 15, which it compares with, E 14, D 13, C 12, B 11, A 10, and RUN 19.
+
+- **E before the first number shows `56-E`.** The count is made decimal
+  by adding 1 as many times as it says, with X counting down; at 0 the
+  loop goes round 256 times.
+- **Near the end every key is slow, not only F.** With k numbers left the
+  keys are read k times in 0.43 s, and a press between two readings is
+  lost. With one left a press of a tenth of a second is taken about one
+  time in four, of a fifth about one time in two, and one held 0.43 s
+  always. The page warns of it for F in the last ten numbers; it is so
+  for E, B, C, D and the digits too. Played by a model of a person,
+  presses of 60 to 140 ms some 0.4 s apart, the 81st to 89th numbers took
+  two presses each on average and the 90th three and a half. Once all 90
+  are out the keys are read at every pass.
+- **A key let go between the program's look and its read is F.** It asks
+  the monitor whether a key is down and, 103 to 167 cycles later, which
+  one; a key up by then reads as no key, 15 in decimal mode, which is F,
+  and a number is drawn. A press is rarely so short, but a key that
+  bounces open in that tenth of a millisecond would do it; how the board's
+  keys bounce is not known.
+- **HLT and RUN start a new game.** The RUN that resumes it is still down
+  when the program next reads the keys, and RUN is the key for a new game.
+  Only a RUN let go within about a millisecond goes on with the game.
+- **The draw is not even.** A number's chance is the time from the
+  reading before it in the round to its own. For the first number that is
+  0.90 of an even chance for 1 and 1.10 for 90, since the counting takes
+  longer for higher numbers; with two left, the one after the longer
+  stretch of numbers out has on average three chances in four.
+- The rightmost digit is lit about twice as long as the others, 26% of
+  the time against 14%, because the monitor's routine leaves it lit and
+  the counting comes next.
+
+**It reads Port A while Port A is an output.** On a number already out
+the program asks the monitor whether a key is down straight after the
+monitor has shown the digits, without first making Port A an input. The
+emulator reads the keys whatever Port A's direction, so there the game
+plays as above; it is the first program known to read the port as an
+output. What a real 8255A gives back there, the pins or its own output
+latch, is not settled (#88, `docs/8255-data-sheet.md`). Run with a
+stand-in that gives back the latch, which is a guess, a held F after a
+number ending in 8 drew a second number, 6 times in 102 presses.
+
+Nothing was tried on a board. The bytes at `$03F5-$03FB`, `99 09 69 A2
+19 69 98`, are never reached, and 57 of the program's 68 NOPs are never
+run; what the seven bytes were is not known.

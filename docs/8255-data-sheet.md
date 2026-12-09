@@ -77,14 +77,21 @@ Quoted as printed, with the page of the data book.
 - **Reading the control register is allowed.** `$FD03` reads back the last
   value written. Nothing in the ROMs reads it.
 - **Reading Port A does not depend on its direction.** It always returns the
-  key columns and the cassette latch. The ROMs read it only as an input.
+  key columns and the cassette latch. The ROMs read it only as an input. The
+  supplement's La tombola elettronica (page 51) reads it as an output, on a
+  number already drawn; the emulator gives it the keys there, and whether a
+  real chip does is not known (#88).
 - **Reading Port C does not depend on its direction either.** It returns
   the last value written. On the chip an input port reads its pins: open
   on the board as it is, low with the supplement's loudspeaker wired to
   ground. Nothing known reads Port C.
 
-The last four are differences from the chip. None is known to matter to any
-program, and each is a small change if one turns up.
+The last four are differences from the chip. Each is a small change if a
+program turns up that depends on it. One has: La tombola elettronica reads
+Port A while it is an output. What a real 8255A returns there, its output
+latch or the pins, has not been looked up, so whether the game as printed
+has a fault that the emulator hides is not known (#88). None of the other
+three is known to matter to any program.
 
 ## Other Copies, and Why Not to Use Them
 

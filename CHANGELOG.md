@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- La tombola elettronica, the second program on side 2 of the kit's
+  cassette, whose use the supplement describes on pages 47 and 48 and
+  whose 512 bytes it prints on page 51, transcribed in
+  `docs/manual-extraction/listings/` and run on the emulated board (#87).
+  Four readings of the scan, on four models, agree on every byte; a
+  transcription of the magazine's earlier printing differs in five, three
+  of which would change the game, and two the IRQ vector, which it does
+  not use. It starts at `0230`, as the page says. Run, it keeps
+  faults of its own: E shows 56-E before the first number; near the end
+  every key, not only F, has to be held until the program looks, up to
+  0.43 s with one number left; a key let go between its look and its read
+  draws a number; and the RUN that resumes it after HLT starts a new game.
+  It reads Port A while Port A is an output, the first program known to;
+  what a real 8255A gives back there is #88, and
+  `docs/8255-data-sheet.md` says so. `tests/manual-games.test.js`. Asked
+  for by the owner.
 - Il gioco del 21 of the supplement as an example of Amico,
   `compiler/examples/blackjack.amico`, on the Amico page's menu as
   "Twenty-one" and "Il gioco del 21". It plays as its original, the same

@@ -1,0 +1,47 @@
+# Title: La tombola elettronica
+# Source: Sperimentare supplement, PDF page 51, Capitolo V: the unnumbered
+# box "Codice oggetto ovvero lista delle istruzioni che compongono il
+# programma della Tombola elettronica". Fig. 35, above it, is a NAND gate.
+# Its use is on pages 47 and 48.
+# Status: verified (four independent readings of the scan agree byte for byte)
+# Load address: 0200
+# Entry point: 0230
+# Notes: program 02 on side 2 of the kit's cassette. The page has it loaded
+# at 0200 and started with AD 0230 RUN; 0200 is a routine, and run from there
+# it returns into page zero, where a BRK goes through the IRQ vector below to
+# F56F and nothing. 03FC-03FF are the board's vectors, NMI 00 FE and IRQ
+# 6F F5, which the game does not use; 03F5-03FB are never reached. See
+# README.md, La tombola elettronica.
+@0200
+A2 00 F8 18 E8 69 99 C9 00 D0 F8 8A 60 AA A9 00
+F8 18 69 01 CA D0 FA 60 EA EA EA EA EA A9 00 AA
+95 00 E8 E0 99 D0 F9 60 EA EA EA EA EA EA EA EA
+20 1D 02 A9 3E 85 8F A9 30 85 90 A9 77 85 91 A9
+01 85 08 EA EA EA EA E6 0F 20 7E FF A5 0F F8 18
+69 08 C9 91 90 10 29 0F C9 02 D0 04 A9 01 D0 06
+C9 01 D0 02 A9 02 85 0F 20 00 02 AA B5 10 F0 06
+4C A6 03 EA EA EA A5 0F 85 0E 20 2D FF D0 04 85
+0D F0 C6 A5 0D D0 C2 E6 0D A9 99 8D 03 FD 20 57
+FF C9 15 D0 4B E6 0C A5 0C C9 5B F0 26 A5 0E 20
+E0 03 A5 0A 85 93 A5 0B 85 94 20 D0 03 EA EA EA
+EA EA EA EA 85 09 A5 0E 20 00 02 AA A5 0C 95 10
+4C 49 02 C6 0C A9 71 85 8F A9 30 85 90 A9 37 85
+91 A9 79 85 92 A9 00 85 93 85 94 85 09 4C 49 02
+C9 14 D0 1B A5 0C 20 0D 02 20 E0 03 A5 0A 85 8F
+A5 0B 85 90 A9 40 85 91 A9 79 85 92 4C 75 03 C9
+11 D0 0E A9 01 85 08 20 D0 03 A9 73 85 8F 4C 75
+03 C9 12 D0 36 A5 08 A2 00 E8 E0 5B F0 16 D5 10
+D0 F7 20 D0 03 8A 20 0D 02 20 E0 03 20 42 03 E6
+08 4C 75 03 A9 3E 85 8F A9 40 85 90 85 91 85 92
+D0 EF A5 0A 85 8F A5 0B 85 90 60 C9 13 D0 31 A5
+09 D0 05 4C 8B 03 EA EA 20 00 02 AA B5 10 F0 0D
+A9 10 85 92 A9 00 85 91 85 09 4C 49 02 A9 5C D0
+F1 EA EA EA EA A9 00 85 09 4C 49 02 EA EA EA EA
+C9 19 D0 03 4C 30 02 C9 10 B0 DF 85 0A A5 09 0A
+0A 0A 0A 05 0A 85 09 20 E0 03 20 D0 03 20 42 03
+4C 49 02 EA EA EA 20 EB FE D0 02 85 0D A5 0C C9
+5A D0 03 4C 76 02 4C 49 02 EA EA EA EA EA EA EA
+EA EA EA EA EA EA EA EA EA EA EA EA EA EA EA EA
+A9 00 85 8F 85 90 85 91 85 92 60 EA EA EA EA EA
+A8 29 0F AA BD EA FF 85 0B 98 4A 4A 4A 4A AA BD
+EA FF 85 0A 60 99 09 69 A2 19 69 98 00 FE 6F F5
