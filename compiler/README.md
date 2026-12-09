@@ -63,16 +63,17 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 
 ## Games from the supplement
 
-Among the games the supplement's Appendice 2 prints in machine code are a
-lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
-Duesette, Caccia al numero, Il labirinto and Il gioco del 21. Each
-written again here keeps as close to the original as the language allows,
-says at its top where it does not, and starts with `AD 0200 RUN`.
-`tests/amico-games.test.js` plays each on the emulated board: the lander,
-the battleship, the asteroids, the slot machine, the two sevens, the
-number hunt, the maze and the 21 against the original, the same keys to
-both, and
-Filetto in every position of the game.
+Among the games the supplement prints in machine code are, in Appendice
+2, a lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
+Duesette, Caccia al numero, Il labirinto and Il gioco del 21, and at the
+end of Capitolo V, the program on the kit's cassette, La tombola
+elettronica. Each written again here keeps as close to the original as
+the language allows, says at its top where it does not, and starts with
+`AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
+board: the lander, the battleship, the asteroids, the slot machine, the
+two sevens, the number hunt, the maze, the 21 and the tombola against the
+original, the same keys to both, and Filetto in every position of the
+game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -220,6 +221,33 @@ What reading and running the originals found, faults included, is in the
   the RAM expansion, as the original does, and goes on over the vectors
   at `$03FC`.
   [Original listing](../docs/manual-extraction/listings/gioco-del-21-0200.hex)
+- [tombola.amico](examples/tombola.amico) is La tombola elettronica,
+  which is not one of Appendice 2's games: it is the second program on
+  side 2 of the kit's cassette, whose use the supplement describes in
+  Capitolo V, on pages 47 and 48, and whose bytes it prints on page 51,
+  the chapter's last. The board is the bag the 90 numbers come out of.
+  AD 0200 RUN shows VIA; F draws a number, shown on the data digits, and
+  after the 90th shows FINE. Key a number and D says whether it is out,
+  `24 i` or `24 o`; E shows how many are out, `09-E`; B and then C go
+  through them in the order they came out, to `U---`; RUN starts again.
+  The number drawn is where a count stands when F is seen, which goes
+  round all 90 in 0.43 s, as there. It plays as the original, pass for
+  pass of its loop, with the same numbers in the same bytes, `$08-$0F`, a
+  round of the count within three thousandths of the original's while a
+  number is left, and keeps its faults as part of the game: `56-E` before
+  the first number, keys that have to be held near the end, a key let go
+  between the look at the keys and the read that is taken for F, RUN among
+  them, which held and let go can open a game with 09 drawn, and the RUN
+  after HLT that starts a new game unless it is up before the next look.
+  It starts at `0200`, where the original starts at `0230`; it keeps the
+  order the numbers came out in a page up, at `$0110 + n`, since the
+  original's `$10 + n` is where Amico keeps its variables; and it makes
+  Port A an input before each look at the keys, which the original does
+  not on a number already out (#88). With all 90 out both look at the keys
+  twice a pass, and that pass is 92 cycles longer here, a round two
+  hundredths. 498 bytes, where the original is 512, 68 of them NOPs: it
+  fits below the vectors, as the original does.
+  [Original listing](../docs/manual-extraction/listings/tombola-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

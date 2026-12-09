@@ -5,14 +5,13 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-#87, Tombola (La tombola elettronica): its listing is read and run; the
-Amico version and its tests are being written.
+#91, 21 fiammiferi, and #92, Master Mind: the owner put these two first
+(2026-12-09) of the supplement's programs not yet done, #93 to #96.
 
 ## Waiting for the Owner
 
-- #62, the displays as a board shows them: built on `develop` and
-  reviewed (the log of 2026-12-09), looked at in headless Chrome; no
-  person has yet looked at the page with it.
+- #62, the displays as a board shows them: live on the site since pull
+  request #89; looked at in headless Chrome, not yet by a person.
 - #63: the interrupt vectors at power-on. The authentic choice is to seed
   nothing, and HLT then needs `00 FE` keyed at `$03FC`, as in the manual.
 - Amico's small print, not yet seen (`docs/amico-design.md`, Built).

@@ -12,14 +12,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { bootedMachine } = require('./helpers/machine');
 const { compile } = require('../compiler/compile');
-const { boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
+const { failOnHalt, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
 const EXAMPLES = path.join(__dirname, '..', 'compiler', 'examples');
 
 /** A board with an example compiled and loaded at $0200. */
 function amicoBoard(file) {
     const { origin, binary } = compile(fs.readFileSync(path.join(EXAMPLES, file), 'utf8'));
-    const m = bootedMachine();
+    const m = failOnHalt(bootedMachine());
     m.loadProgram(binary, origin);
     return m;
 }
@@ -417,7 +417,7 @@ const MS = 1000;
 /** Filetto in Amico on a board, and where the compiler put its variables. */
 function ticTacToe() {
     const { origin, binary, rows } = compile(fs.readFileSync(path.join(EXAMPLES, 'tictactoe.amico'), 'utf8'));
-    const m = bootedMachine();
+    const m = failOnHalt(bootedMachine());
     m.loadProgram(binary, origin);
     const at = Object.fromEntries(rows.filter((row) => row.kind === 'variable').map((row) => [row.name.slice(4), row.address]));
     // Where a pass over the lines begins, to put a position in between two.
@@ -1876,4 +1876,809 @@ test('the 21 shuffles when fewer than ten cards are left, as the original, and k
         assert.equal(seen.slice(from).some((state) => shownAt(state) === 'b9f7d0f8f9c0'), shuffles, 'next card ' + next);
         samePace({ original, amico }, 'next card ' + next);
     }
+});
+
+// ---- The electronic tombola ----------------------------------------------
+
+// START, the monitor's routine that lights the six digits from $8F-$94.
+// Both programs call it once a pass, and nothing else calls it while they
+// run, so a pass is from one call of it to the next.
+const START_ROUTINE = 0xff7e;
+// Where each starts, and where each keeps the order the numbers came out
+// in: the original at $10 + n, the Amico version a page up.
+const TOMBOLA_ORIGINAL = { file: 'tombola-0200.hex', start: 0x0230, table: 0x10 };
+const TOMBOLA_AMICO = { file: 'tombola.amico', start: 0x0200, table: 0x0110 };
+
+const tombolaBoard = ({ file }) => (file.endsWith('.hex') ? boardWith(file) : amicoBoard(file));
+
+// The words both put in $8F-$94. The digits are the monitor's, bit 7 and all.
+const TOMBOLA_LETTERS = new Map([[0x00, ' '], [0x3f, '0'], [0x06, '1'], [0x5b, '2'], [0x4f, '3'], [0x66, '4'],
+    [0x6d, '5'], [0x7d, '6'], [0x07, '7'], [0x7f, '8'], [0x6f, '9'], [0x3e, 'U'], [0x30, 'I'], [0x77, 'A'],
+    [0x10, 'i'], [0x5c, 'o'], [0x40, '-'], [0x79, 'E'], [0x73, 'P'], [0x71, 'F'], [0x37, 'N']]);
+const tombolaLetters = (bytes) => [...bytes].map((b) => TOMBOLA_LETTERS.get(b & 0x7f) ?? '<' + b.toString(16) + '>').join('');
+/** The six digits' bytes of a state noted by tombolaGame, as letters. */
+const tombolaWords = (state) => tombolaLetters(Buffer.from(state.slice(-12), 'hex'));
+/** The numbers out in a state noted by tombolaGame, in the order they came out. */
+function tombolaOrder(state) {
+    const table = Buffer.from(state.split(' ')[1], 'hex');
+    const order = [];
+    for (let n = 1; n <= 90; n++) if (table[n]) order[table[n] - 1] = n;
+    return order;
+}
+const two = (n) => String(n).padStart(2, '0');
+
+/**
+ * Steps until `done()`, and fails past `max` cycles, so that a program
+ * that never gets there fails its test and does not hang it; a program
+ * that halts fails at its next step (`failOnHalt()`).
+ */
+function stepUntil(m, done, max = 2e6) {
+    const end = m.cpu.cycles + max;
+    do {
+        m.cpu.step();
+        assert.ok(m.cpu.cycles < end, `not reached in ${max} cycles, PC ${m.cpu.PC.toString(16)}`);
+    } while (!done());
+}
+
+/**
+ * A game of La tombola elettronica or of the Amico version, started where
+ * each starts, with no key down, and noted at each pass as it calls START:
+ * the original's bytes $08-$0F, the order the numbers 0 to 99 came out in,
+ * from where each keeps it, and the six digits' bytes. `plan(pass, mem)`
+ * names the key held through the pass, or nothing; `keys` has it for each
+ * pass. With `goOn`, a game already under way goes on from where it is.
+ */
+function tombolaGame(version, plan, passes, m = tombolaBoard(version), goOn = false) {
+    const seen = [];
+    const at = [];
+    const keys = [];
+    const mem = m.cpu.memory;
+    let held = null;
+    if (!goOn) m.cpu.PC = version.start;
+    // A pass with no key down is 4,284 to 5,257 cycles, and one that acts
+    // on a key some thousands more at most. A halt fails at the next step.
+    const end = m.cpu.cycles + passes * 20000;
+    while (seen.length < passes) {
+        assert.ok(m.cpu.cycles < end, `${version.file}: ${seen.length} passes of ${passes}, PC ${m.cpu.PC.toString(16)}`);
+        if (m.cpu.PC === START_ROUTINE) {
+            seen.push(hex(mem.slice(0x08, 0x10)) + ' ' + hex(mem.slice(version.table, version.table + 100)) + ' ' + hex(mem.slice(0x8f, 0x95)));
+            at.push(m.cpu.cycles);
+            const key = plan(seen.length - 1, mem) || null;
+            keys.push(key);
+            if (key !== held) {
+                if (held) m.keyUp(held);
+                if (key) m.keyDown(key);
+                held = key;
+            }
+        }
+        m.cpu.step();
+    }
+    return { seen, at, keys, m };
+}
+
+const tombolaBoth = (plan, passes) => ({
+    original: tombolaGame(TOMBOLA_ORIGINAL, plan(), passes),
+    amico: tombolaGame(TOMBOLA_AMICO, plan(), passes)
+});
+
+/** Both alike, pass for pass; the original's states. */
+function sameTombola({ original, amico }, what) {
+    assert.equal(firstDifference(original.seen, amico.seen), '', what);
+    assert.equal(original.seen.length, amico.seen.length, what);
+    return original.seen;
+}
+
+/** The words of a game, each once for as long as it stays. */
+const wordsShown = (seen) => seen.map(tombolaWords).filter((word, i, all) => i === 0 || word !== all[i - 1]);
+
+/** Each of `keys` held for `hold` passes in `every`, from pass `from`. */
+const keysFrom = (from, keys, every = 30, hold = 15) => (pass) => {
+    const i = Math.floor((pass - from) / every);
+    return pass >= from && i < keys.length && (pass - from) % every < hold ? keys[i] : null;
+};
+
+/**
+ * A plan of `keys` one after another, each held until the program acts on
+ * it, which sets the held flag at $0D, and let go until a look sees no key
+ * down, which clears it: so each is taken once, however rarely the keys
+ * are looked at. Not RUN, whose new game clears the flag.
+ */
+const keysActedOn = (keys) => () => {
+    let i = 0;
+    let down = false;
+    return (pass, mem) => {
+        if (down && mem[0x0d]) {
+            down = false;
+            i++;
+        } else if (!down && !mem[0x0d] && i < keys.length) {
+            down = true;
+        }
+        return down ? keys[i] : null;
+    };
+};
+
+/** Whether pass `i` of a game noted by tombolaGame acted on a key: it set the held flag at $0D. */
+const actsOn = (seen, i) => seen[i].slice(10, 12) === '00' && seen[i + 1].slice(10, 12) === '01';
+
+test('the electronic tombola plays as the original, pass for pass: VIA, 90 numbers drawn with F, FINE, and then every key', () => {
+    // F held for 20 passes in 40 until all 90 are out, the last ones
+    // needing more than one press; then each key in turn, B twice, so that
+    // C still starts from the first number out; a number keyed and then F,
+    // which shows FINE and forgets it; B and C through all 90 in the order
+    // they came out, to U---; and a number keyed and then C, which shows
+    // U--- and forgets it too.
+    const keys = ['e', 'b', 'b', 'c', 'c', 'c', '4', '5', 'd', '9', '9', 'd', 'd', 'a', 'ArrowUp', '+', 'r', 'ArrowDown', '1',
+        'c', 'f', '4', '5', 'f', 'd', 'b', ...Array(91).fill('c'), '4', '5', 'c', 'd', 'Enter', 'f', 'e', 'c', 'd'];
+    const after = keysFrom(8000, keys);
+    const seen = sameTombola(tombolaBoth(() => (pass) => (pass < 8000 ? (pass % 40 < 20 ? 'f' : null) : after(pass)),
+        8000 + 30 * keys.length + 30), 'a game');
+    const words = wordsShown(seen);
+    assert.equal(words[0], 'UIA   ');
+    // Each draw on the data digits, the four on the left dark; the 90
+    // different, and in the table in the order they came out.
+    const order = tombolaOrder(seen[7999]);
+    assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 90 }, (_, i) => i + 1));
+    assert.deepEqual(words.slice(1, 91), order.map((n) => '    ' + two(n)));
+    // Then FINE, and each key's word: the count, P, the numbers in their
+    // order, a number keyed and whether it is out, 00 with none keyed;
+    // A, AD, +, REG and DA nothing; F again FINE; RUN a new game, a draw,
+    // 01-E and the first number out again.
+    const drawn = tombolaOrder(seen.at(-1))[0];
+    assert.deepEqual(words.slice(91), ['FINE  ', '90-E  ', 'P     ', ...order.slice(0, 3).map((n) => two(n) + '    '),
+        '04    ', '45    ', '45 i  ', '09    ', '99    ', '99 o  ', '00    ', '01    ', two(order[3]) + '    ', 'FINE  ',
+        '04    ', '45    ', 'FINE  ', '00    ', 'P     ', ...order.map((n) => two(n) + '    '), 'U---  ',
+        '04    ', '45    ', 'U---  ', '00    ',
+        'UIA   ', '    ' + two(drawn), '01-E' + two(drawn), two(drawn) + '  ' + two(drawn), '00  ' + two(drawn)]);
+});
+
+test('the electronic tombola shows 56-E before the first number, U--- at C, 00 at D, as the original', () => {
+    // A number keyed and then C, which shows U--- and forgets it, so that
+    // D shows 00.
+    const keys = ['e', 'c', 'd', '4', '5', 'c', 'd', 'b', 'c', 'f', 'e', 'c', 'c', 'b', 'c', '7', 'd', 'f', 'f', 'c', 'c', 'e'];
+    const seen = sameTombola(tombolaBoth(() => keysFrom(10, keys), 10 + 30 * keys.length), 'before the first number');
+    const [first, second, third] = tombolaOrder(seen.at(-1));
+    assert.deepEqual(wordsShown(seen), ['UIA   ', '56-E  ', 'U---  ', '00    ', '04    ', '45    ', 'U---  ', '00    ',
+        'P     ', 'U---  ', '    ' + two(first),
+        '01-E' + two(first), two(first) + '  ' + two(first), 'U---' + two(first), 'P   ' + two(first),
+        two(first) + '  ' + two(first), '07  ' + two(first), '07 ' + (first === 7 ? 'i' : 'o') + two(first),
+        '    ' + two(second), '    ' + two(third), two(second) + '  ' + two(third), two(third) + '  ' + two(third),
+        '03-E' + two(third)]);
+});
+
+/** The keys that take E to every count: E, then F and E in turn, and F and E once all are out. */
+function everyCount() {
+    const keys = ['e'];
+    for (let n = 0; n <= 90; n++) keys.push('f', 'e');
+    return keys;
+}
+
+/** The keys that ask D about every number, 00 to 99: its two digits, and D. */
+function everyNumber() {
+    const keys = [];
+    for (let n = 0; n <= 99; n++) keys.push(...two(n), 'd');
+    return keys;
+}
+
+const ODD = Array.from({ length: 45 }, (_, i) => 2 * i + 1);
+
+/** Both with the even numbers out, as if drawn in order, and `keys` acted on one after another. */
+const tombolaEvenOut = (keys, passes) => ({
+    original: tombolaGame(TOMBOLA_ORIGINAL, keysActedOn(keys)(), passes, tombolaLeft(TOMBOLA_ORIGINAL, ODD), true),
+    amico: tombolaGame(TOMBOLA_AMICO, keysActedOn(keys)(), passes, tombolaLeft(TOMBOLA_AMICO, ODD), true)
+});
+
+test('the electronic tombola shows at E every count from 0 to 90, and says at D for every number from 00 to 99 whether it is out, as the original', () => {
+    const counted = sameTombola(tombolaBoth(keysActedOn(everyCount()), 3000), 'E at every count');
+    const order = tombolaOrder(counted.at(-1));
+    assert.equal(order.length, 90);
+    assert.deepEqual(wordsShown(counted), ['UIA   ', '56-E  ',
+        ...order.flatMap((n, i) => ['    ' + two(n), two(i + 1) + '-E' + two(n)]), 'FINE  ', '90-E  ']);
+    // The even numbers out. A number keyed shows on the first two digits
+    // as it is keyed, and D marks it; D on 00 is the digit 0 keyed.
+    const asked = sameTombola(tombolaEvenOut(everyNumber(), 6000), 'D on every number');
+    const words = ['UIA   '];
+    for (let n = 0; n <= 99; n++) {
+        words.push('0' + two(n)[0] + '    ', two(n) + '    ');
+        if (n) words.push(two(n) + ' ' + (n % 2 === 0 && n <= 90 ? 'i' : 'o') + '  ');
+    }
+    assert.deepEqual(wordsShown(asked), words.filter((word, i) => i === 0 || word !== words[i - 1]));
+});
+
+test('the electronic tombola plays as the original under keys pressed at random, a game after another', () => {
+    // Keys held from one pass to sixty, F most often, RUN now and then.
+    const keys = ['f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd',
+        'e', 'ArrowUp', 'ArrowDown', '+', 'r'];
+    const plan = () => {
+        let seed = 20261209;
+        const random = (n) => {
+            seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+            return (seed >>> 12) % n;
+        };
+        let until = 0;
+        let key = null;
+        return (pass) => {
+            if (pass >= until) {
+                key = key ? null : (random(300) === 0 ? 'Enter' : keys[random(keys.length)]);
+                until = pass + 1 + random(60);
+            }
+            return key;
+        };
+    };
+    const seen = sameTombola(tombolaBoth(plan, 30000), 'keys at random');
+    const counts = seen.map((state) => parseInt(state.slice(8, 10), 16));
+    assert.ok(Math.max(...counts) >= 60, 'a long game');
+    // RUN, pressed now and then, starts a new game with numbers out: the
+    // count goes back to 0 and the table is emptied.
+    const games = seen.filter((state, i) => i > 0 && counts[i] === 0 && counts[i - 1] > 0
+        && /^0+$/.test(state.split(' ')[1])).length;
+    assert.ok(games >= 2, `${games} new games`);
+    assert.ok(new Set(wordsShown(seen).map((word) => word.slice(0, 4))).size > 50, 'many words');
+});
+
+/** A board with every number out but `left`, as if drawn in order. */
+function tombolaLeft(version, left) {
+    const m = tombolaBoard(version);
+    tombolaGame(version, () => null, 2, m);
+    let order = 0;
+    for (let n = 1; n <= 90; n++) if (!left.includes(n)) m.cpu.memory[version.table + n] = ++order;
+    m.cpu.memory[0x0c] = order;
+    return m;
+}
+
+/** Steps until START with the count at `walk`, just after a look at the keys on it. */
+function untilWalk(m, walk) {
+    stepUntil(m, () => m.cpu.PC === START_ROUTINE && m.cpu.memory[0x0f] === walk);
+    return m.cpu.cycles;
+}
+
+test('the electronic tombola reads the keys only when the count is on a number not out: with one left, once in 0.43 s, as the original', () => {
+    // "Può capitare di dover premere più di una volta il tasto F per
+    // estrarre il numero."
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const m = tombolaLeft(version, [45]);
+        const first = untilWalk(m, 0x45);
+        const round = untilWalk(m, 0x45) - first;
+        assert.ok(round > 428000 && round < 431000, `${version.file}: ${round}`);
+        // A key of a tenth of a second just after the look is lost, F or E.
+        for (const key of ['f', 'e']) {
+            const words = tombolaLetters(m.cpu.memory.slice(0x8f, 0x95));
+            m.keyDown(key);
+            tick(m, 100000);
+            m.keyUp(key);
+            untilWalk(m, 0x45);
+            assert.equal(m.cpu.memory[0x0c], 89, `${version.file}, ${key}`);
+            assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), words, `${version.file}, ${key}`);
+        }
+        // Held over the next look, it is taken.
+        m.keyDown('f');
+        tick(m, 450000);
+        m.keyUp('f');
+        tick(m, 100000);
+        assert.equal(m.cpu.memory[0x0c], 90, version.file);
+        assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), '    45', version.file);
+    }
+});
+
+test('the electronic tombola, with all 90 out, takes a key up when it asks on the number out and down at the look for a new press, as the original', () => {
+    // With all out both ask on the number out whether a key is down, and
+    // forget a key acted on if none is, and then look at the keys. A key
+    // held until it is acted on, let go at the next START and pressed again
+    // 4,580 cycles later is up at the first and down at the second: a new
+    // press, in that same pass. The review's smallest case, with C and 5.
+    for (const [key, word, next, keyed] of [['c', '02    ', 3, 0x00], ['5', '55    ', 1, 0x55]]) {
+        for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+            const m = tombolaLeft(version, []);
+            const mem = m.cpu.memory;
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            m.keyDown(key);
+            stepUntil(m, () => mem[0x0d] === 1);
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            m.keyUp(key);
+            m.cpu.run(4580);
+            m.keyDown(key);
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            assert.deepEqual([tombolaLetters(mem.slice(0x8f, 0x95)), mem[0x08], mem[0x09], mem[0x0d]], [word, next, keyed, 1],
+                `${version.file}, ${key}`);
+            // Held, it is not taken again.
+            tick(m, 50000);
+            assert.deepEqual([tombolaLetters(mem.slice(0x8f, 0x95)), mem[0x08], mem[0x09]], [word, next, keyed], `${version.file}, ${key}`);
+        }
+    }
+});
+
+test('the electronic tombola takes a key let go between its look at the keys and its read for F, and draws, as the original', () => {
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const m = tombolaBoard(version);
+        tombolaGame(version, (pass) => (pass >= 5 && pass < 20 ? 'f' : null), 40, m);
+        assert.equal(m.cpu.memory[0x0c], 1, version.file);
+        // The read is the monitor's key routine, after the program has
+        // marked the key acted on; the 5 is let go as it starts.
+        m.keyDown('5');
+        stepUntil(m, () => m.cpu.PC === 0xff57 && m.cpu.memory[0x0d] === 1);
+        m.keyUp('5');
+        tick(m, 100000);
+        assert.equal(m.cpu.memory[0x0c], 2, version.file);
+        assert.equal(m.cpu.memory[0x09], 0, `${version.file}: the 5 was not keyed`);
+        assert.match(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), /^ {4}\d\d$/, version.file);
+    }
+});
+
+/**
+ * How long after a pass begins a key let go is taken for F, the fault
+ * above: from the look that sees it down to the read that sees it up, in
+ * cycles, at instruction boundaries. The first pass of a game, every
+ * number in, so that the keys are looked at in it.
+ */
+function releaseGap(version, key) {
+    const drawsAt = (d) => {
+        const m = tombolaBoard(version);
+        tombolaGame(version, () => null, 2, m);
+        m.keyDown(key);
+        m.cpu.run(d);
+        m.keyUp(key);
+        m.cpu.run(30000);
+        return m.cpu.memory[0x0c] === 1;
+    };
+    let d = 0;
+    while (!drawsAt(d)) {
+        d += 40;
+        assert.ok(d < 10000, `${version.file}, ${key}: never taken for F`);
+    }
+    let low = d - 40;
+    let high = d;
+    while (high - low > 1) {
+        const mid = (low + high) >> 1;
+        if (drawsAt(mid)) high = mid; else low = mid;
+    }
+    const from = high;
+    low = d;
+    high = d + 400;
+    assert.equal(drawsAt(high), false);
+    while (high - low > 1) {
+        const mid = (low + high) >> 1;
+        if (drawsAt(mid)) low = mid; else high = mid;
+    }
+    return high - from;
+}
+
+test('the electronic tombola takes a key let go for F in a gap of 107 to 277 cycles after its look, by the key, where the original\'s is 103 to 167', () => {
+    // The look is the key routine, which works out the key's number before
+    // it returns; the original's quick test does not.
+    const gaps = {};
+    for (const key of ['0', '7', 'e', 'r']) gaps[key] = [releaseGap(TOMBOLA_ORIGINAL, key), releaseGap(TOMBOLA_AMICO, key)];
+    assert.deepEqual(gaps, { 0: [103, 107], 7: [135, 165], e: [167, 223], r: [167, 277] });
+});
+
+/**
+ * The moments at which RUN, held from the third pass of a game, draws a
+ * number when it is let go, as cycles from the press, found as releaseGap
+ * finds its gap: the second and the third stretch of them, each [first,
+ * last]. The first stretch is in the game under way; by the second, RUN
+ * held has started a new game at every pass.
+ */
+function runWindows(version) {
+    const drawsAt = (d) => {
+        const m = tombolaBoard(version);
+        tombolaGame(version, () => null, 2, m);
+        m.keyDown('Enter');
+        m.cpu.run(d);
+        m.keyUp('Enter');
+        m.cpu.run(30000);
+        return m.cpu.memory[0x0c] === 1;
+    };
+    // The first moment from `low` to `high` that draws as `high` does.
+    const edge = (low, high) => {
+        const at = drawsAt(high);
+        while (high - low > 1) {
+            const mid = (low + high) >> 1;
+            if (drawsAt(mid) === at) high = mid; else low = mid;
+        }
+        return high;
+    };
+    const windows = [];
+    let d = 0;
+    while (windows.length < 3) {
+        while (!drawsAt(d)) {
+            d += 100;
+            assert.ok(d < 40000, `${version.file}: RUN let go never draws`);
+        }
+        const first = edge(d - 100, d);
+        while (drawsAt(d + 100)) d += 100;
+        const after = edge(d, d + 100);
+        windows.push([first, after - 1]);
+        // A pass is longer than 4,000 cycles.
+        d = after + 4000;
+    }
+    return windows.slice(1);
+}
+
+test('the electronic tombola draws 09 for a RUN held and let go between a look at the keys and the read, at one moment in 26 where the original\'s is one in 38', () => {
+    // Held, RUN starts a new game at every pass, and so is looked at and
+    // read at every one; let go between the two, it is taken for F, and the
+    // new game's first number comes out, 9, in place of VIA.
+    const sizes = {};
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const [[first, last], [next]] = runWindows(version);
+        sizes[version.file] = [last - first + 1, next - first];
+        const m = tombolaBoard(version);
+        tombolaGame(version, () => null, 2, m);
+        m.keyDown('Enter');
+        m.cpu.run(first);
+        m.keyUp('Enter');
+        tick(m, 100000);
+        assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), '    09', version.file);
+        assert.equal(m.cpu.memory[0x0c], 1, version.file);
+        assert.equal(m.cpu.memory[version.table + 9], 1, version.file);
+    }
+    // The moments and the pass with RUN held, which in the Amico version
+    // is 696 cycles longer.
+    assert.deepEqual(sizes, { 'tombola-0200.hex': [167, 6389], 'tombola.amico': [268, 7085] });
+    assert.deepEqual(Object.values(sizes).map(([moments, pass]) => Math.round(pass / moments)), [38, 26]);
+});
+
+test('the electronic tombola shows on the displays what it writes, frame for frame, early in a game and with one number left', () => {
+    const m = tombolaBoard(TOMBOLA_AMICO);
+    tombolaGame(TOMBOLA_AMICO, (pass) => (pass >= 5 && pass < 20 ? 'f' : null), 40, m);
+    const late = tombolaLeft(TOMBOLA_AMICO, [7]);
+    for (const board of [m, late]) {
+        for (let frame = 0; frame < 60; frame++) {
+            tick(board, 16667);
+            assert.equal(tombolaLetters(board.getDisplay()), tombolaLetters(board.cpu.memory.slice(0x8f, 0x95)), `frame ${frame}`);
+        }
+    }
+});
+
+test('the electronic tombola starts at 0200 with VIA, where the original starts at 0230, and a RUN still down starts it again', () => {
+    for (const [version, address] of [[TOMBOLA_ORIGINAL, '0230'], [TOMBOLA_AMICO, '0200']]) {
+        const m = tombolaBoard(version);
+        tick(m);
+        for (const key of ['ArrowUp', ...address]) press(m, key);
+        // RUN held: each look at the keys sees it and starts a new game.
+        m.keyDown('Enter');
+        tick(m, 200000);
+        assert.equal(m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0400 || m.cpu.PC >= 0xfe00, true);
+        assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), 'UIA   ', version.file);
+        assert.equal(m.cpu.memory[0x0d], 0, version.file);
+        // Let go away from a look at the keys, so that it is not taken for
+        // F (the tests of that fault are above; runFrom(), which lets RUN go
+        // 60,000 cycles after the press, lets it go in the Amico version's
+        // gap).
+        stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+        m.keyUp('Enter');
+        tick(m, 200000);
+        assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), 'UIA   ', version.file);
+        tick(m, 16667);
+        assert.equal(tombolaLetters(m.getDisplay()), 'UIA   ', version.file);
+        assert.ok(m.cpu.memory[0x0f] >= 1 && m.cpu.memory[0x0f] <= 0x90, version.file);
+    }
+});
+
+test('the electronic tombola is the size its top gives, below the vectors at 03FC, and keeps the number keyed in binary at $07, beside the original\'s in decimal at $09', () => {
+    // So that like the original it needs no RAM expansion.
+    const source = fs.readFileSync(path.join(EXAMPLES, 'tombola.amico'), 'utf8');
+    const { origin, binary } = compile(source);
+    const said = source.match(/^# \$09\. (\d+) bytes, below the vectors,/m);
+    assert.ok(said, 'the size in the header');
+    assert.equal(binary.length, Number(said[1]));
+    assert.equal(binary.length, 498);
+    assert.equal(origin, 0x0200);
+    assert.ok(origin + binary.length <= 0x03fc, (origin + binary.length).toString(16));
+    // The header's two places for the number keyed.
+    assert.match(source, /the number keyed in binary at \$07, beside the original's in decimal at\n# \$09\./);
+    const m = tombolaBoard(TOMBOLA_AMICO);
+    const keyed = (keys) => {
+        tombolaGame(TOMBOLA_AMICO, keysActedOn(keys)(), 40 * keys.length, m, true);
+        return [m.cpu.memory[0x07], m.cpu.memory[0x09]];
+    };
+    m.cpu.PC = TOMBOLA_AMICO.start;
+    assert.deepEqual(keyed(['4', '5']), [45, 0x45]);
+    assert.deepEqual(keyed(['9', '9']), [99, 0x99]);
+    assert.deepEqual(keyed(['0', '7']), [7, 0x07]);
+});
+
+test('the electronic tombola keeps the order the numbers came out in a page up, at $0110 + n, where the original has $10 + n', () => {
+    const { original, amico } = tombolaBoth(() => (pass) => (pass % 40 < 20 && pass < 400 ? 'f' : null), 420);
+    sameTombola({ original, amico }, 'ten draws');
+    const out = (m, at) => [...m.cpu.memory.slice(at, at + 100)];
+    assert.deepEqual(out(amico.m, 0x0110), out(original.m, 0x10));
+    assert.equal(out(amico.m, 0x0110).filter((order) => order).length, 10);
+    assert.deepEqual(out(amico.m, 0x0110).filter((order) => order).sort((a, b) => a - b), Array.from({ length: 10 }, (_, i) => i + 1));
+    // The stack stays above it.
+    assert.ok(amico.m.cpu.SP > 0x73 + 16, amico.m.cpu.SP.toString(16));
+});
+
+/** Pass lengths with no key down, as [number reached, the Amico version's less the original's]. */
+function tombolaPaces(left) {
+    const lengths = (version) => {
+        const m = left ? tombolaLeft(version, left) : tombolaBoard(version);
+        const { seen, at } = tombolaGame(version, () => null, 200, m, Boolean(left));
+        // So that a board set up with numbers out is not started afresh.
+        if (left) assert.equal(parseInt(seen.at(-1).slice(8, 10), 16), 90 - left.length);
+        return seen.slice(1).map((state, i) => [parseInt(state.slice(14, 16), 10), at[i + 1] - at[i]]);
+    };
+    const original = lengths(TOMBOLA_ORIGINAL);
+    const amico = lengths(TOMBOLA_AMICO);
+    // The two count alike; line them up on the same number.
+    const from = amico.findIndex(([n], i) => i > 0 && n === original[10][0] && amico[i + 1][0] === original[11][0]);
+    return original.slice(10, 100).map(([n, cycles], i) => {
+        assert.equal(amico[from + i][0], n);
+        return [n, amico[from + i][1] - cycles, cycles];
+    });
+}
+
+test('the electronic tombola keeps the original\'s time with no key down while a number is left, within ten cycles a pass but for the eight numbers after 90, up to 86 more, and a round within three thousandths; with all out 92 more, up to 171, and a round two hundredths longer', () => {
+    const after90 = {};
+    for (const left of [null, [45], []]) {
+        const paces = tombolaPaces(left);
+        assert.equal(paces.length, 90);
+        // With all 90 out both ask twice a pass whether a key is down, and
+        // the second time the key routine takes longer is not made up.
+        const allOut = Boolean(left) && left.length === 0;
+        let amico = 0;
+        let original = 0;
+        for (const [n, more, cycles] of paces) {
+            if (n > 8 && allOut) assert.equal(more, 92, `${left}: ${n}`);
+            else if (n > 8) assert.ok(Math.abs(more) <= 10, `${left}: ${n}, ${more}`);
+            else assert.ok(more >= (allOut ? 92 : 0) - 10, `${left}: ${n}, ${more}`);
+            amico += cycles + more;
+            original += cycles;
+        }
+        const state = allOut ? 'all out' : 'left';
+        after90[state] = Math.max(after90[state] ?? -Infinity, ...paces.filter(([n]) => n <= 8).map(([, more]) => more));
+        if (allOut) assert.ok(Math.abs(amico / original - 1.02) < 0.001, `${left}: ${amico} against ${original}`);
+        else assert.ok(Math.abs(amico / original - 1) < 0.003, `${left}: ${amico} against ${original}`);
+        // The original's 11 cycles a unit, for the count's conversion, here
+        // a wait: 90 takes 891 cycles more than 9 in both.
+        const at = (n) => paces.find(([m]) => m === n);
+        assert.equal(at(90)[2] + at(90)[1] - at(9)[2] - at(9)[1], at(90)[2] - at(9)[2]);
+        assert.equal(at(90)[2] - at(9)[2], 891);
+    }
+    assert.deepEqual(after90, { left: 86, 'all out': 171 });
+    // The first eight after 90 are each as long in the Amico version, where
+    // in the original 1 is the shortest.
+    const paces = tombolaPaces(null);
+    const length = (n) => paces.find(([m]) => m === n).slice(1).reduce((a, b) => a + b, 0);
+    const original = (n) => paces.find(([m]) => m === n)[2];
+    for (let n = 2; n <= 8; n++) {
+        assert.ok(Math.abs(length(n) - length(1)) <= 6, `${n}: ${length(n)} against ${length(1)}`);
+        assert.ok(original(n) > original(1));
+    }
+});
+
+/** How much longer pass `i` is in the Amico version than in the original. */
+const passMore = ({ original, amico }, i) => (amico.at[i + 1] - amico.at[i]) - (original.at[i + 1] - original.at[i]);
+
+/** Every key but RUN, which starts a new game at every pass it is held. */
+const TOMBOLA_KEYS = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'r'];
+
+test('the electronic tombola keeps the original\'s time while a key is held and not acted on, from 71 cycles quicker to 184 slower while a number is left and up to 367 slower with all out, by the key and the number the count is on', () => {
+    // Each key held for a round of the count and more, with none out, the
+    // odd or the even numbers out, and all out, where both ask twice a pass
+    // whether a key is down and the key routine's time depends on the key.
+    const all = Array.from({ length: 90 }, (_, i) => i + 1);
+    const even = ODD.map((n) => n + 1);
+    const ranges = {};
+    for (const key of TOMBOLA_KEYS) {
+        for (const left of [all, ODD, even, []]) {
+            const range = ranges[left.length ? 'left' : 'all out'] ??= [Infinity, -Infinity];
+            const plan = (pass) => (pass >= 5 && pass < 105 ? key : null);
+            const both = {
+                original: tombolaGame(TOMBOLA_ORIGINAL, plan, 110, tombolaLeft(TOMBOLA_ORIGINAL, left), true),
+                amico: tombolaGame(TOMBOLA_AMICO, plan, 110, tombolaLeft(TOMBOLA_AMICO, left), true)
+            };
+            const seen = sameTombola(both, `${key}, ${left.length} left`);
+            assert.equal(seen.slice(5, 104).filter((state, i) => actsOn(seen, i + 5)).length, 1, `${key}, ${left.length} left`);
+            for (let i = 5; i < 104; i++) {
+                if (actsOn(seen, i)) continue;
+                range[0] = Math.min(range[0], passMore(both, i));
+                range[1] = Math.max(range[1], passMore(both, i));
+            }
+        }
+    }
+    assert.deepEqual(ranges, { left: [-71, 184], 'all out': [-55, 367] });
+});
+
+test('the electronic tombola takes from 2107 cycles less than the original to 1063 more for the pass that acts on a key, E and C with no number out, and up to 1182 more with all out, by the key', () => {
+    // Each key once with none out; E at every count and F at every draw;
+    // D on every number and every digit, the even numbers out; and all out,
+    // drawn in order, B and C at every number, and every other key. With
+    // all out the pass asks twice whether a key is down before it acts.
+    const runs = [
+        tombolaBoth(keysActedOn(['c', 'e', 'b', 'd', 'a', 'ArrowUp', 'ArrowDown', '+', 'r', '5', 'f']), 100),
+        tombolaBoth(keysActedOn(everyCount()), 3000),
+        tombolaEvenOut(everyNumber(), 6000),
+        {
+            original: tombolaGame(TOMBOLA_ORIGINAL, keysActedOn(['b', ...Array(92).fill('c'), ...TOMBOLA_KEYS])(), 600,
+                tombolaLeft(TOMBOLA_ORIGINAL, []), true),
+            amico: tombolaGame(TOMBOLA_AMICO, keysActedOn(['b', ...Array(92).fill('c'), ...TOMBOLA_KEYS])(), 600,
+                tombolaLeft(TOMBOLA_AMICO, []), true)
+        }
+    ];
+    const ranges = { left: {}, 'all out': {} };
+    for (const both of runs) {
+        const seen = sameTombola(both, 'the keys acted on');
+        for (let i = 0; i + 1 < seen.length; i++) {
+            if (!actsOn(seen, i)) continue;
+            const key = /^\d$/.test(both.original.keys[i]) ? 'digit' : both.original.keys[i];
+            const state = parseInt(seen[i].slice(8, 10), 16) === 90 ? 'all out' : 'left';
+            const range = ranges[state][key] ??= [Infinity, -Infinity];
+            range[0] = Math.min(range[0], passMore(both, i));
+            range[1] = Math.max(range[1], passMore(both, i));
+        }
+    }
+    assert.deepEqual(ranges, {
+        left: {
+            digit: [-81, 223], a: [-11, -11], b: [37, 37], c: [1063, 1063], d: [-1069, 41], e: [-2107, 74], f: [-736, 135],
+            ArrowUp: [46, 46], ArrowDown: [55, 55], '+': [64, 64], r: [82, 82]
+        },
+        'all out': {
+            digit: [-65, 263], a: [90, 90], b: [147, 147], c: [140, 1182], d: [169, 169], e: [-397, -397], f: [247, 250],
+            ArrowUp: [196, 196], ArrowDown: [214, 214], '+': [298, 298], r: [268, 268]
+        }
+    });
+});
+
+test('the electronic tombola stops at HLT, and the RUN that takes it up again starts a new game unless it is up before the next look at the keys, as the original', () => {
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const halted = () => {
+            const m = tombolaBoard(version);
+            tombolaGame(version, (pass) => (pass % 40 < 20 && pass < 200 ? 'f' : null), 220, m);
+            assert.equal(m.cpu.memory[0x0c], 5, version.file);
+            press(m, 'h');
+            tick(m, 100000);
+            // The monitor shows where it stopped: in START, which is most of a pass.
+            assert.match(shown(m), /^FF[3-9]/, version.file);
+            return m;
+        };
+        const m = halted();
+        press(m, 'Enter');
+        tick(m, 100000);
+        assert.equal(tombolaLetters(m.cpu.memory.slice(0x8f, 0x95)), 'UIA   ', version.file);
+        assert.equal(m.cpu.memory[0x0c], 0, version.file);
+        // HLT stopped it in START, which the monitor's own showing upsets:
+        // START keeps the digit it is on at $FC, which the monitor uses too,
+        // and lights more digits before it returns. A RUN up 3 ms after the
+        // monitor's RTI goes on with the game; one up 6 ms after it does not.
+        for (const [after, count] of [[0, 5], [3000, 5], [6000, 0]]) {
+            const g = halted();
+            g.keyDown('Enter');
+            stepUntil(g, () => g.cpu.PC === 0xfed9);
+            g.cpu.step();
+            g.cpu.run(after);
+            g.keyUp('Enter');
+            tick(g, 100000);
+            assert.equal(g.cpu.memory[0x0c], count, `${version.file}, let go ${after} cycles after the RTI`);
+        }
+        // With one number left the keys are looked at once in 0.43 s. HLT
+        // just after a look, and a RUN held a tenth of a second goes on with
+        // the game: F over the next look draws the last number.
+        const late = tombolaLeft(version, [45]);
+        untilWalk(late, 0x45);
+        press(late, 'h');
+        press(late, 'Enter', 100000);
+        assert.equal(late.cpu.memory[0x0c], 89, version.file);
+        late.keyDown('f');
+        tick(late, 450000);
+        late.keyUp('f');
+        tick(late, 100000);
+        assert.equal(late.cpu.memory[0x0c], 90, version.file);
+        assert.equal(tombolaLetters(late.cpu.memory.slice(0x8f, 0x95)), '    45', version.file);
+    }
+});
+
+test('the electronic tombola leaves decimal mode clear at HLT, where the original leaves it set for the monitor to hand on', () => {
+    const status = (version) => {
+        const m = tombolaBoard(version);
+        tombolaGame(version, (pass) => (pass % 40 < 20 && pass < 200 ? 'f' : null), 220, m);
+        press(m, 'h');
+        tick(m, 100000);
+        return m.cpu.memory[0xfd];
+    };
+    assert.equal(status(TOMBOLA_ORIGINAL) & 0x08, 0x08);
+    assert.equal(status(TOMBOLA_AMICO) & 0x08, 0);
+});
+
+/**
+ * A board whose 8255 gives back on Port A, while it is an output, the
+ * segments it drives, where the emulator reads the keys whatever its
+ * direction (#88): a guess at a real chip, a stand-in.
+ */
+function latched(m) {
+    const read = m._readPIA.bind(m);
+    m._readPIA = (address) => ((address & 3) === 0 && !m.pia.portAInput ? m.pia.portA : read(address));
+    return m;
+}
+
+test('the electronic tombola draws one number for an F held from a number ending in 8 on a board whose 8255 gave back its own pattern on Port A as an output, where the original would draw two', () => {
+    // F from a pass that counts on to a number ending in 8, for a round and
+    // more.
+    const plan = () => {
+        let from = null;
+        return (pass, mem) => {
+            if (from === null && pass > 5 && (mem[0x0f] & 0x0f) === 0) from = pass;
+            return from !== null && pass < from + 120 ? 'f' : null;
+        };
+    };
+    const original = tombolaGame(TOMBOLA_ORIGINAL, plan(), 200, latched(tombolaBoard(TOMBOLA_ORIGINAL)));
+    const amico = tombolaGame(TOMBOLA_AMICO, plan(), 200, latched(tombolaBoard(TOMBOLA_AMICO)));
+    assert.equal(tombolaOrder(original.seen.at(-1)).length, 2);
+    assert.equal(tombolaOrder(original.seen.at(-1))[0] % 10, 8);
+    assert.deepEqual(tombolaOrder(amico.seen.at(-1)), tombolaOrder(original.seen.at(-1)).slice(0, 1));
+    // As the emulator reads the keys, both draw the one.
+    const plain = tombolaBoth(plan, 200);
+    sameTombola(plain, 'an F held');
+    assert.deepEqual(tombolaOrder(plain.amico.seen.at(-1)), tombolaOrder(amico.seen.at(-1)));
+    // With all 90 out, on a number out, the original asks with Port A an
+    // output; the Amico version makes it an input first, as at every look,
+    // and asks the key routine twice a pass, never the quick test.
+    const asked = tombolaLeft(TOMBOLA_ORIGINAL, []);
+    stepUntil(asked, () => asked.cpu.PC === 0xfeeb);
+    assert.equal(asked.pia.portAInput, false);
+    const reading = tombolaLeft(TOMBOLA_AMICO, []);
+    let reads = 0;
+    // From inside a call of START, ten passes.
+    tombolaGame(TOMBOLA_AMICO, () => null, 1, reading, true);
+    for (let pass = 0; pass < 10; pass++) {
+        stepUntil(reading, () => {
+            assert.notEqual(reading.cpu.PC, 0xfeeb);
+            if (reading.cpu.PC === 0xff57) {
+                reads++;
+                assert.equal(reading.pia.portAInput, true);
+            }
+            return reading.cpu.PC === START_ROUTINE;
+        });
+    }
+    assert.equal(reads, 20);
+    // A C held there moves on one number, on either board, in both.
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const m = tombolaLeft(version, []);
+        for (const board of [m, latched(tombolaLeft(version, []))]) {
+            let from = null;
+            tombolaGame(version, (pass, mem) => {
+                if (pass >= 5 && pass < 15) return 'b';
+                if (from === null && pass > 30 && (mem[0x0f] & 0x0f) === 0) from = pass;
+                return from !== null && pass < from + 120 ? 'c' : null;
+            }, 200, board, true);
+            assert.equal(board.cpu.memory[0x08], 2, version.file);
+        }
+    }
+});
+
+test('the electronic tombola takes a key pressed near the end after another is let go, on a board whose 8255 gave back its own pattern on Port A as an output, where the original would wait for a look that sees no key', () => {
+    // On such a board the original, asking on a number out with Port A an
+    // output, reads the last digit's pattern, a key down unless it is an 8,
+    // and so never forgets a key let go there: only its look at the keys,
+    // with Port A an input, does. With one number left, 20, E held over the
+    // look and let go, and C pressed 0.13 s later and held over the next
+    // look: the original stays at 89-E, and the Amico version, which makes
+    // Port A an input to ask, shows the first number out. As the emulator
+    // reads the keys, both do.
+    const plan = () => {
+        let phase = 0;
+        let mark = 0;
+        return (pass, mem) => {
+            // The pass that counts on to 20, and looks.
+            if (phase === 0 && mem[0x0f] === 0x12) phase = 1;
+            // E acted on: 89-E.
+            if (phase === 1 && mem[0x92] === 0x79) {
+                phase = 2;
+                mark = pass;
+            }
+            if (phase === 2 && pass >= mark + 30) phase = 3;
+            if (phase === 3 && pass >= mark + 200) phase = 4;
+            return phase === 1 ? 'e' : phase === 3 ? 'c' : null;
+        };
+    };
+    const shows = {};
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const { m, keys } = tombolaGame(version, plan(), 400, latched(tombolaLeft(version, [20])), true);
+        assert.ok(keys.includes('e') && keys.includes('c') && keys.at(-1) === null, version.file);
+        shows[version.file] = tombolaLetters(m.cpu.memory.slice(0x8f, 0x95));
+    }
+    assert.deepEqual(shows, { 'tombola-0200.hex': '89-E  ', 'tombola.amico': '01    ' });
+    const plain = {
+        original: tombolaGame(TOMBOLA_ORIGINAL, plan(), 400, tombolaLeft(TOMBOLA_ORIGINAL, [20]), true),
+        amico: tombolaGame(TOMBOLA_AMICO, plan(), 400, tombolaLeft(TOMBOLA_AMICO, [20]), true)
+    };
+    assert.equal(tombolaWords(sameTombola(plain, 'E and then C, one left').at(-1)), '01    ');
 });

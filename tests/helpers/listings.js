@@ -23,9 +23,26 @@ function listing(file) {
     return blocks;
 }
 
+/**
+ * Makes a step of a halted CPU fail, and gives back the board. The core
+ * halts on an opcode it does not know and then steps by doing nothing in
+ * no cycles, so a loop of steps bounded in cycles, as most in the games'
+ * tests are, would go round for ever: a byte of a listing planted wrong
+ * did that (#87). `cpu.run()`, and so `tick()`, stops at the halt and
+ * never steps a halted CPU, so a test that expects one still sees it.
+ */
+function failOnHalt(m) {
+    const step = m.cpu.step.bind(m.cpu);
+    m.cpu.step = () => {
+        if (m.cpu.halted) throw new Error(`the CPU is halted, PC $${m.cpu.PC.toString(16).padStart(4, '0')}: a step would do nothing`);
+        return step();
+    };
+    return m;
+}
+
 /** A board with the listing in memory, as keyed in, and `patch` over it. */
 function boardWith(file, patch = {}) {
-    const m = bootedMachine();
+    const m = failOnHalt(bootedMachine());
     for (const { at, bytes } of listing(file)) m.cpu.memory.set(bytes, at);
     for (const [at, value] of Object.entries(patch)) m.cpu.memory[Number(at)] = value;
     return m;
@@ -54,4 +71,4 @@ function shown(m) {
     return m.getDisplay().map((p) => digits.get(p & 0x7f) ?? '?').join('');
 }
 
-module.exports = { listing, boardWith, tick, press, runFrom, shown };
+module.exports = { listing, failOnHalt, boardWith, tick, press, runFrom, shown };

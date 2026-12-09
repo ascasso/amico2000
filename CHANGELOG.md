@@ -8,6 +8,120 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- La tombola elettronica of the supplement as an example of Amico,
+  `compiler/examples/tombola.amico`, on the Amico page's menu as "The
+  electronic tombola" and "La tombola elettronica" (#87). It plays as its
+  original, the same keys to both, pass for pass of its loop: the same
+  numbers in the same bytes, `$08-$0F`, the order the numbers came out in
+  a page up, at `$0110 + n`, and the same six digits, through a whole
+  game and every key after it, keys pressed at random over several games,
+  the keys near the end, a key let go between the look and the read, and
+  HLT; with no key down a round of its count within three thousandths of
+  the original's 0.43 s while a number is left. It keeps the original's
+  faults, starts at `0200` where the original starts at `0230`, and makes
+  Port A an input before each look at the keys, which the original does
+  not on a number already out (#88). 498 bytes, below the vectors, against
+  the original's 512. Asked for by the owner.
+
+  Three reviews on other models found its tests short in places, and
+  they are made stronger. A program that halts on an opcode the emulator
+  does not know now fails the games' tests at its next step, where loops
+  bounded in cycles went round for ever, since a halted processor counts
+  none. E is compared with the original at every count from 0 to 90 and D
+  on every number from 00 to 99, which let three wrong answers of D and
+  one of E through before; C is played after B pressed twice; the pass
+  that acts on a key is held to the cycle, by the key, from 2108 cycles
+  quicker than the original's to 1062 slower, which a loop of some 700
+  cycles planted there went through before; a key held and not acted on
+  is timed with numbers out as well as with none; RUN let go between the
+  look at the keys and the read is held to draw 09, at one moment in 26
+  where the original's is one in 38; and the RUN after HLT is held to go
+  on with the game if it is up before the next look, both a few
+  milliseconds after the monitor returns and near the end. Each defect
+  the reviews planted that passed before is now caught.
+
+  The reviews also found claims in the documents that were not so, and
+  they are corrected in the header of `tombola.amico`, in
+  `compiler/README.md`, in the listings' README and the listing's own
+  header, in `docs/manual-extraction/catalog.md` and in
+  `docs/amico-design.md`. RUN held and let go can draw a number, 09 at the
+  start of a game, however long it was held, and so AD 0200 RUN does not
+  always show VIA; the RUN after HLT goes on with the game if it is up
+  before the next look at the keys, mostly 3.2 to 4.9 ms after the monitor
+  returns and near the end a good while, not "within about a millisecond";
+  a key held and not acted on makes a showing up to 186 cycles slower or
+  77 quicker, not 181 and 71, and the showing that acts on a key, which
+  the header did not set apart, from 2108 cycles quicker to 1062 slower;
+  pages 47 and 48, which describe the game, are not the end of Capitolo V,
+  whose last page is the listing's, 51; run from 0200 the original returns
+  into page zero only with RAM cleared, as the emulator starts, since its
+  `RTS` takes the address from `$0100-$0101`; a pass of the original is
+  4.27 to 5.26 ms, not 5.25; its rightmost digit is lit nearly twice as
+  long as the others, 1.83 times; and the original calls its routines from
+  two to four places each, not five.
+
+  A fourth review, of the code, found a difference in play that the header
+  did not list, and it is made as the original. With all 90 out the
+  original asks twice a pass whether a key is down: on the number out,
+  where no key down makes it forget the key it acted on, and then at the
+  look. `tombola.amico` called the monitor there only for the time it
+  takes and threw the answer away, so that a key up at the first and down
+  at the second, a new press to the original, was none to it. It now asks
+  the key routine there, with Port A an input as at every look, and a test
+  plays the review's case on both. The key routine is slower than the
+  original's quick test, and the wait makes up the difference once a pass;
+  it cannot make it up a second time without a cost to every other pass.
+  So with all out a pass with no key down is 92 cycles longer than the
+  original's, a round two hundredths, a key held and not acted on up to
+  367 cycles slower, and the pass that acts on a key up to 1182; the
+  header says so, and the tests hold each figure. While a number is left
+  the figures above move by a cycle or two, as the code moved: a key held
+  and not acted on is 71 cycles quicker to 184 slower, and the pass that
+  acts on a key 2107 quicker to 1063 slower. 498 bytes, where it was 505.
+
+  The same review found the tests short in four places, now closed. C is
+  played through all 90 in the order a whole game drew them: a C that
+  never found 1, 90 or 45 passed every test the review had, and since then
+  only the test of the pass that acts, which has the numbers out in order,
+  caught it. A test holds the size the header gives, 498 bytes and below
+  the vectors, and the number keyed in binary at `$07`; three stores that
+  took the program over the vectors, or the number at `$06`, passed every
+  test the review had. A number keyed and then FINE, or U---, is played in
+  the tests of both versions, and in the original's a number keyed and
+  then a draw, where a program that kept the number passed. And the test
+  of keys at random fails unless RUN starts at least two new games, which
+  a changed seed could have lost without a word.
+
+  The review found a second difference on the stand-in for an 8255 that
+  gives back its own pattern on Port A as an output (#88), beside the F
+  held from a number ending in 8. There the original, asking on a number
+  out, sees a key down unless the last digit lit is an 8, and forgets a
+  key let go only at its look at the keys; so with one number left, E
+  acted on and let go and C pressed 0.13 s later, it still shows 89-E
+  where the Amico version shows the first number out. The header of
+  `tombola.amico` and the listings' README say so, and a test plays it on
+  the stand-in.
+- La tombola elettronica, the second program on side 2 of the kit's
+  cassette, whose use the supplement describes on pages 47 and 48 and
+  whose 512 bytes it prints on page 51, transcribed in
+  `docs/manual-extraction/listings/` and run on the emulated board (#87).
+  Four readings of the scan, on four models, agree on every byte; a
+  transcription of the magazine's earlier printing differs in five, three
+  of which would change the game, and two the IRQ vector, which it does
+  not use. It starts at `0230`, as the page says. Run, it keeps
+  faults of its own: E shows 56-E before the first number; near the end
+  every key, not only F, has to be held until the program looks, up to
+  0.43 s with one number left; a key let go between its look and its read
+  draws a number, RUN among them, which held and let go can open a game
+  with 09 drawn; and the RUN that resumes it after HLT starts a new game
+  unless it is up before the next look at the keys.
+  It reads Port A while Port A is an output, the first program known to;
+  what a real 8255A gives back there is #88, and
+  `docs/8255-data-sheet.md` says so. `tests/manual-games.test.js`. Asked
+  for by the owner. After three reviews its tests fail when an address
+  they wait for is not reached, where thirteen waits threw the answer
+  away, and hold a pass to 4,274 to 5,264 cycles, where one assertion
+  compared a value with itself.
 - Il gioco del 21 of the supplement as an example of Amico,
   `compiler/examples/blackjack.amico`, on the Amico page's menu as
   "Twenty-one" and "Il gioco del 21". It plays as its original, the same
@@ -1453,6 +1567,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The two tables of the transcribed listings name every listing: the
+  listings' README lacked Il gioco del 21 and Il labirinto, and the
+  catalog's Duesette and Caccia al numero, each added with its section
+  but not its row.
 - The displays show what a board's eye would see (#62). Each segment shows
   if it was lit for at least a hundredth of the last sixtieth of a second,
   one frame of the page, where before a digit kept the last pattern it was
