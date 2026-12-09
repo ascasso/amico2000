@@ -385,10 +385,11 @@ end
 
 Each `break` and each `next` is one jump, three bytes; one that leaves a
 `decimal` block has a `CLD` before it, and is four. Alone in an `if` with no
-`else`, as above, it costs nothing: the `if`'s branch goes where the jump
-would have gone, and the `if` is no longer than one that holds nothing. So
-is a `stop`, whose branch goes to a `JMP $FE22` of the program's within
-its reach, or round one of its own.
+`else`, as above, one that does not leave a `decimal` block costs nothing
+while the `if`'s branch reaches where the jump would have gone: the branch
+goes there, and the `if` is no longer than one that holds nothing. So does
+a `stop`'s, by a `JMP $FE22` of the program's within its reach, or round
+one of its own.
 
 ## Decimal
 
@@ -655,7 +656,7 @@ its own, five bytes where a branch is two; the listing shows that as `*+5`.
 So an `if`, an `else if` or a `for` whose statements come to more than that
 costs three bytes more: there is one branch to cross them for most
 conditions, and a `>` against anything but a literal or a constant has two,
-the second of which goes by the first one's `JMP`.
+one of which goes by the other's `JMP`.
 
 The compiler writes what a hand would where it can see it. `x = x + 1`
 and `x = x - 1` are `INC` and `DEC`, two bytes, for a variable, a display
@@ -664,8 +665,9 @@ named above page zero may be a port, and `INC` writes its byte twice. A comparis
 when whatever put its left side in A set the flags from it, as a load, an
 `AND` or a sum outside `decimal` does, and `x > 0` is `x != 0`. An `if`
 that holds only a `break`, a `next` or a `stop` is one branch (see Loops). A
-and X are loaded only with what they do not hold already, also where the
-ways out of an `if` meet. Inside a `decimal` block `+ 1` stays a sum,
+and X are not loaded again with a name or a number the compiler knows they
+hold, also where the ways out of an `if` meet; A is known by one name at a
+time, so after `x = 0` a `0` is loaded again. Inside a `decimal` block `+ 1` stays a sum,
 since `INC` counts in binary, and a comparison after a sum keeps its `CMP`,
 since on this 6502 a sum in decimal does not set the flags from its result.
 A program that keeps time by counting its own steps, as the clock and

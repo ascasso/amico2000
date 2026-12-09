@@ -1308,7 +1308,7 @@ test('Number hunt plays as the original, read for read, when the number is keyed
     const { original, amico } = huntBoth(find, 2500);
     // Found, the original counts its sixteen showings between squawks at
     // $01, from 16 down; the Amico version counts them in a variable of its
-    // own, for want of the bytes. $01 is 0 before them and after, in both.
+    // own. $01 is 0 before them and after, in both.
     const unlessCounting = (state) => state.split(' ').map((part, i) => (i === 2 ? part.slice(0, 2) + '..' + part.slice(4) : part)).join(' ');
     assert.equal(firstDifference(original.map(unlessCounting), amico.map(unlessCounting)), '');
     const found = original.findIndex((state) => state.startsWith('ff7e') && huntByte(state, 0x01) === 0x10);

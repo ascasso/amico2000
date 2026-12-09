@@ -283,7 +283,10 @@ ROM and the memory budget, and `tests/compiler-tighter.test.js` holds:
 - in the back end, a branch that cannot reach goes by a `JMP` to the same
   place that it can reach, the program's own or the one in a long branch,
   and only otherwise round a `JMP` of its own. A `stop` in an `if` goes by
-  a `JMP $FE22` so.
+  a `JMP $FE22` so. Which branches are made long depends on the order
+  they are settled in, and neither order is the shorter for every
+  program, so the layout is made from the last branch and from the
+  first, and the shorter kept.
 
 What was left alone inside a `decimal` block, and must stay so: `+ 1` is a
 sum, since `INC` and `DEC` count in binary; a comparison after a sum keeps
@@ -295,10 +298,15 @@ out.
 How it was shown. `node tests/helpers/amico-sizes.js <commit>` compiles
 the examples and thousands of generated programs beside the compiler at a
 commit. Against the one before, no program of 6,000 came out longer, in
-code or in page zero, and 4,911 shorter; over those that fit both times,
-5% fewer bytes. The differential test ran 30,000 programs and the test
-of assignment six statements deep, both passing. Defects were planted in a
-copy, one at a time, to see the tests fail (the log of the day).
+code or in page zero, each held on its own, and 4,911 shorter; over those
+that fit both times, 5% fewer bytes. The differential test ran 30,000
+programs and the test of assignment six statements deep, both passing.
+Defects were planted in a copy, one at a time, to see the tests fail, and
+the series went to Codex for the code and to Claude Opus for the tests
+and the documents before it was pushed (the log of the day has what each
+found). Codex found programs made longer where an `or` holding a `stop`
+was made one branch, one of which no longer fitted; the layout from both
+ends was the fix.
 
 The games: each changed size is under How to Steer It. Four keep time by
 counting their own steps and had to be set again: Asteroidi's pause
@@ -321,8 +329,8 @@ What is left, found while doing it, for a later step if asked:
   branch on the `INC` or `DEC` and skip its load and compare; it would
   change every such loop's time, and the clock's second is one;
 - Caccia al numero counts its showings between squawks in a variable of
-  its own, where the original uses `$01`, "for want of the bytes", as its
-  top says. It now has 115 to spare, and could count at `$01` as the
+  its own, where the original uses `$01`, for want of the bytes when it
+  was written. It now has 115 to spare, and could count at `$01` as the
   original does.
 
 ## Not Built
@@ -385,7 +393,8 @@ told.
 Two of the supplement's games, written again on 2026-12-08, are longer by
 more. The sizes in these paragraphs are after tighter code; the parts of a
 game measured line by line were measured before it, which took from 21 to
-110 bytes off each game. The lunar lander is 422 bytes against the
+94 bytes off each game, and 16 more off Caccia al numero when its wait
+moved to page zero. The lunar lander is 422 bytes against the
 original's 218. Most of the
 difference is its sums of decimal numbers three bytes long: the original
 adds them with the carry going on from byte to byte, which a statement of
@@ -429,7 +438,7 @@ the original's within a fourteenth from 48 up, with five numbers in a row
 alike; in page zero the program was 16 bytes smaller, but the note up to
 a sixth fast counted by five and a seventh slow counted by four. Tighter
 code made the step 20 cycles in page zero and 23 outside, and the note at
-`$0100` more than a fourteenth fast at the top, 7.3%. So the wait went to
+`$0100` more than a fourteenth fast at the top, 7.5%. So the wait went to
 `$02`, which the original does not use, counting by four: 20 cycles for
 four units, the original's own five a unit. The note is within a
 thirteenth from 48 up, 7.3% at 49, where it was within a fourteenth, and

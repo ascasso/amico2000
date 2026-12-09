@@ -23,7 +23,7 @@
 #   four numbers nearest 0, which the original sounds at 14 kHz and
 #   higher, all sound at near 13 kHz.
 # - Found, the original counts its showings between squawks at $01; here
-#   a variable counts them, for want of the bytes. $01 is 0 before them
+#   a variable counts them. $01 is 0 before them
 #   and after, in both.
 # - Started by AD 0200 RUN, the displays count from the program's first
 #   byte, which the monitor leaves in $F9: $E6 there, $D8 here. So they
