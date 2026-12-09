@@ -171,10 +171,13 @@ document.addEventListener('DOMContentLoaded', () => {
         display.update(patterns);
     };
     
-    // Connect state callback
+    // Connect state callback. It is called once a frame, after the frame's
+    // processor time has run, which is when the loudspeaker plays what the
+    // frame did.
     amico.onStateUpdate = (state) => {
         updateStatusDisplay(state);
         updateTapeStatus();
+        if (speaker) speaker.flush(amico.cpu.cycles / Amico2000.CLOCK_HZ);
     };
 
     // The cassette recorder, wired to the board's interface. It runs only
@@ -188,6 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
     amico.onCassetteTrap = reportTrap;
     setupCassetteMode();
     setupSingleStepSwitch();
+    setupSpeaker();
 
     // The machine owns its run state; the bench controls only reflect it, so
     // a console start() or stop() updates the label and the run lamp as well.
@@ -411,6 +415,56 @@ function setupCassetteMode() {
             apply(button.dataset.tape);
             try {
                 localStorage.setItem(CASSETTE_MODE_KEY, button.dataset.tape);
+            } catch (err) {
+                // Storage blocked: the choice lasts until the page is reloaded.
+            }
+        });
+    });
+}
+
+// A loudspeaker on Port C (speaker.js), which the board does not have and
+// the supplement's Caccia al numero has the reader wire. Off is the default,
+// since the board has none, and since a browser starts sound only after a
+// click or a key: the speaker's context is made at the click that switches
+// it on, and a speaker remembered as on waits for the first key or click.
+// The choice is remembered like the display look, and for the same reason
+// may not be.
+const SPEAKER_KEY = 'amico2000.speaker';
+let speaker = null;
+
+function setupSpeaker() {
+    const buttons = document.querySelectorAll('.speaker-btn');
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+        buttons.forEach((button) => { button.disabled = true; });
+        return;
+    }
+    speaker = amico.connectSpeaker(AmicoSpeaker.createSpeaker(() => new AudioContextClass()));
+
+    const apply = (choice) => {
+        speaker.setOn(choice === 'on');
+        buttons.forEach((button) => {
+            button.setAttribute('aria-pressed', String(button.dataset.speaker === choice));
+        });
+    };
+
+    let saved = null;
+    try {
+        saved = localStorage.getItem(SPEAKER_KEY);
+    } catch (err) {
+        // Storage blocked: keep the default.
+    }
+    apply(saved === 'on' ? 'on' : 'off');
+
+    for (const type of ['pointerdown', 'keydown']) {
+        document.addEventListener(type, () => speaker.wake(), { capture: true });
+    }
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            apply(button.dataset.speaker);
+            try {
+                localStorage.setItem(SPEAKER_KEY, button.dataset.speaker);
             } catch (err) {
                 // Storage blocked: the choice lasts until the page is reloaded.
             }
@@ -897,7 +951,7 @@ function setupFileLoader() {
 // The Amico page (amico.html) compiles a program in the browser and hands it
 // to this page as index.html#program=0200.<bytes in base64url>. The bytes go
 // into memory and nothing is started: the visitor keys AD 0200 RUN on the
-// board's own keys. That is the North Star's test (NextSession.md): putting a
+// board's own keys. That is the North Star's test (AGENTS.md): putting a
 // program's bytes in memory for a visitor makes the machine easier to
 // approach, a button that ran it would make the machine easier than it was.
 //
@@ -907,20 +961,22 @@ function setupFileLoader() {
 // of numbers formatted here.
 
 // Where a handed-over program may lie. The compiler lays its code out from
-// $0200, and the four bytes from $03FC are the monitor's NMI and IRQ vectors
-// in RAM (see HLT and the NMI Line in AGENTS.md), which a program over them
-// would replace. A block outside this range is refused rather than loaded,
-// because nothing the Amico page makes can be there, so whatever is there was
-// not made by it. When the compiler takes the second kilobyte, $0400-$07FF,
-// the upper end moves with it.
+// $0200, below the monitor's NMI and IRQ vectors in RAM at $03FC (see HLT
+// and the NMI Line in AGENTS.md), and a program longer than that goes over
+// them to the end of the second kilobyte at $07FF, which this board has. Its
+// image holds the vectors, set to $FE00 and $FE30, the values the emulator
+// starts with, so loading it changes neither unless a program had (the
+// second kilobyte in docs/amico-design.md). A block outside this range is
+// refused rather than loaded, because nothing the Amico page makes can be
+// there, so whatever is there was not made by it.
 const HANDOFF_FIRST = 0x0200;
-const HANDOFF_LAST = 0x03FB;
+const HANDOFF_LAST = 0x07FF;
 
 // The whole fragment. Capitals only in the address, as the page that makes
 // the link writes it; base64url with no padding (RFC 4648, section 5). 2 to
-// 678 characters is 1 to 508 bytes, the most that fits between the two ends
-// above. A fragment of any other shape is damaged, not partly read.
-const HANDOFF_PATTERN = /^#program=([0-9A-F]{4})\.([A-Za-z0-9_-]{2,678})$/;
+// 2048 characters is 1 to 1536 bytes, the most that fits between the two
+// ends above. A fragment of any other shape is damaged, not partly read.
+const HANDOFF_PATTERN = /^#program=([0-9A-F]{4})\.([A-Za-z0-9_-]{2,2048})$/;
 
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 

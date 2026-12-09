@@ -80,8 +80,8 @@ loop
             end
             port_b = digits[d]
             port_a = lit
-            for slow in 1..2
-                for pause in 0..212
+            for slow in 1..4
+                for pause in 0..105
                 end
             end
             port_a = 0

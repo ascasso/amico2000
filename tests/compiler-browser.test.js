@@ -66,7 +66,7 @@ test('a page is left with two names and no more', () => {
 test('loaded as scripts, the compiler makes of every example what the module makes', () => {
     const compile = loadAsPage(FILES).evaluate('AmicoCompiler.compile');
     const examples = fs.readdirSync(EXAMPLES).filter((name) => name.endsWith('.amico'));
-    assert.equal(examples.length, 12);
+    assert.equal(examples.length, 16);
     for (const name of examples) {
         const source = fs.readFileSync(path.join(EXAMPLES, name), 'utf8');
         const made = outcome(compile, source);

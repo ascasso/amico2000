@@ -137,6 +137,13 @@ const AmicoMessagesIt = (() => {
             (name) => 'Le locazioni da $20 a $7F sono quelle in cui il compilatore tiene le variabili del programma; ' +
                 `la fila ${name} ne prenderebbe una parte`],
 
+        ['$0200-${term} is where the program\'s own bytes are; {term} is inside it',
+            (last, written) => `Le locazioni da $0200 a $${last} sono quelle in cui sta il programma stesso; ` +
+                `${written} è una di quelle`],
+        ['$0200-${term} is where the program\'s own bytes are; {term} would overlap it',
+            (last, name) => `Le locazioni da $0200 a $${last} sono quelle in cui sta il programma stesso; ` +
+                `la fila ${name} ne prenderebbe una parte`],
+
         // --- Constants -----------------------------------------------------
         ['Expected const name = byte, or const name = table byte with a formula or with its bytes, ' +
             'or const name = table segments "TEXT"',
@@ -242,9 +249,9 @@ const AmicoMessagesIt = (() => {
         ['The program has no statement to run', () => 'Il programma non ha nessuna istruzione da eseguire'],
         // The supplement calls the four bytes at $03FC "vettori di restart"
         // (Fig. 64), and has no other name for them.
-        ['Program needs {count} bytes. Only {count} fit below the interrupt vectors at ${term}.',
-            (needed, room, address) => `Il programma occupa ${needed} byte. Sotto i vettori di restart, ` +
-                `che sono a $${address}, ce ne stanno solo ${room}.`],
+        ['Program needs {count} bytes. Only {count} fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.',
+            (needed, room) => `Il programma occupa ${needed} byte. Da $0200 alla fine della RAM, a $07FF, ` +
+                `ce ne stanno solo ${room}, compresi i vettori di restart a $03FC.`],
         ['Program exceeds {count} bytes of variable storage.',
             (room) => `Le variabili del programma non stanno nei ${room} byte che ci sono per loro.`],
 

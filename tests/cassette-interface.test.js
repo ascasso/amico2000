@@ -54,6 +54,9 @@ test('Port A bit 7 is the tape latch: a pulse sets it and Port B bit 0 low clear
     }));
     const latch = () => amico.cpu.read(PORT_A) >> 7;
 
+    // Port B an output, as the monitor's INIZIO makes it: after a reset it
+    // is an input, and its floating lines would hold the clear high.
+    amico.cpu.write(CONTROL, PORT_A_IN);
     amico.cpu.write(PORT_B, 0x07);
     assert.equal(latch(), 0, 'nothing heard yet');
 

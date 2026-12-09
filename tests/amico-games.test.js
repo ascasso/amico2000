@@ -1107,3 +1107,755 @@ test('the Slot machine keeps the original\'s time, at every step of a play and a
     tick(m, 200000);
     assert.equal(shown(m).slice(4), '25');
 });
+
+// ---- Two sevens ----------------------------------------------------------
+
+const START = 0xff7e;
+
+/**
+ * A game of Duesette, noted at each call of the monitor's START, which both
+ * programs call to show the six digits: the digits' bytes at $8F-$94, the
+ * bytes $00, $01, $03, $04 and $05, and the four bytes past the digits that
+ * the turning segments reach, $95-$98. `keys` are [from, to, key]: the key
+ * is held from one showing to another. `poke` is put into memory first.
+ */
+function sevensGame(m, keys, showings, poke = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    m.cpu.PC = 0x0200;
+    const seen = [];
+    const at = [];
+    const end = m.cpu.cycles + showings * 40000;
+    while (seen.length < showings && m.cpu.cycles < end) {
+        if (m.cpu.PC === START) {
+            const n = seen.length;
+            for (const [from, to, key] of keys) {
+                if (n === from) m.keyDown(key);
+                if (n === to) m.keyUp(key);
+            }
+            const mem = m.cpu.memory;
+            seen.push(hex(mem.slice(0x8f, 0x95)) + ' ' + hex([0x00, 0x01, 0x03, 0x04, 0x05].map((a) => mem[a])) + ' ' + hex(mem.slice(0x95, 0x99)));
+            at.push(m.cpu.cycles);
+        }
+        m.cpu.step();
+    }
+    return { seen, at };
+}
+
+function sevensBoth(keys, showings, poke) {
+    return {
+        original: sevensGame(boardWith('duesette-0200.hex'), keys, showings, poke),
+        amico: sevensGame(amicoBoard('sevens.amico'), keys, showings, poke)
+    };
+}
+
+/** The fewest hex keys that take the right digit from `right` to the model. */
+function keysToModel(right, model) {
+    const goal = (x) => ((x << 1) & 0xff) === ((model << 1) & 0xff);
+    const from = new Map([[right, null]]);
+    const queue = [right];
+    while (queue.length) {
+        const x = queue.shift();
+        for (let key = 0; key < 16; key++) {
+            const y = ((x << 1) | key) & 0xff;
+            if (from.has(y)) continue;
+            from.set(y, [x, key]);
+            if (goal(y)) {
+                const keys = [];
+                for (let z = y; from.get(z); z = from.get(z)[0]) keys.unshift(from.get(z)[1]);
+                return keys;
+            }
+            queue.push(y);
+        }
+    }
+    return null;
+}
+
+/** REG held from showing 250, then `digits`, each held 20 showings in 40. */
+const sevensKeys = (digits, after = []) => [[250, 270, 'r'], ...digits.map((d, i) => [300 + i * 40, 320 + i * 40, d.toString(16)]), ...after];
+
+test('Two sevens plays as the original, showing for showing: the turning, REG, moves over rounds, the win, the blinking and RUN', () => {
+    // At showing 250, $04 is $FC; REG is read at the next tenth showing, and
+    // the model is $04 as it is then.
+    const { original: first } = sevensBoth(sevensKeys([]), 300);
+    const model = parseInt(first.seen[299].slice(8, 10), 16);
+    const right = parseInt(first.seen[299].slice(10, 12), 16);
+    assert.equal(right, model ^ 0x55, 'the right digit is the model with every other bit turned over');
+    const digits = keysToModel(right, model);
+    assert.ok(digits.length > 4, 'more than one round of moves');
+    const end = 300 + digits.length * 40;
+    // RUN held long enough to be seen, then a second game begins.
+    const keys = sevensKeys(digits, [[end + 600, end + 1100, 'Enter']]);
+    const { original, amico } = sevensBoth(keys, end + 1500);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.ok(original.seen.some((s) => s.startsWith('7c7b377b')), 'bEnE');
+    const last = amico.seen[end + 1499];
+    assert.ok(!last.startsWith('7c7b377b') && last.slice(0, 12) !== amico.seen[end + 1489].slice(0, 12), 'turning again');
+});
+
+test('Two sevens wins on "settematto" as the original: the right digit, moved up, as the leftmost digit\'s byte', () => {
+    // Seven 0s push the right digit's bits out; the eighth move, a 1, makes
+    // it $01, moved up $02, and lights the leftmost digit's second segment:
+    // the leftmost digit's byte is 2. The original compares the two.
+    const digits = [0, 0, 0, 0, 0, 0, 0, 1];
+    const end = 300 + digits.length * 40;
+    const { original, amico } = sevensBoth(sevensKeys(digits), end + 900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.ok(!['01', '81'].includes(amico.seen[end].slice(8, 10)), 'not the model\'s win');
+    assert.ok(amico.seen[end + 899].startsWith('7c7b377b'), 'bEnE');
+    assert.equal(amico.seen[end - 20].slice(10, 12), '01', 'the right digit');
+});
+
+test('Two sevens takes a key once however long it is held, and passes over the function keys, as the original', () => {
+    const keys = [[250, 270, 'r'], [300, 600, '3'], [620, 640, 'ArrowUp'], [660, 680, 'Enter'], [700, 720, '+'], [740, 760, '7']];
+    const { original, amico } = sevensBoth(keys, 900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    // Two moves: one segment on each of the two right-hand address digits.
+    assert.equal(amico.seen[899].slice(0, 8), '00000101');
+});
+
+test('Two sevens keeps the original\'s time, within a hundredth turning and winning, and its blinking within a thousandth', () => {
+    const digits = [0, 0, 0, 0, 0, 0, 0, 1];
+    const end = 300 + digits.length * 40;
+    const { original, amico } = sevensBoth(sevensKeys(digits), end + 1100);
+    const per = (at, from, to) => (at[to] - at[from]) / (to - from);
+    // Waiting for a key to be let go, Amico asks the key routine, which
+    // looks row by row, where the original asks the monitor's quick test:
+    // two hundredths slower with no key down, up to four and a half with
+    // one held (the header says so). Here key 0 is down half the time.
+    for (const [step, from, to, most] of [['turning', 10, 240, 1.01], ['waiting for a key', 300, 600, 1.05], ['winning', end + 300, end + 500, 1.01]]) {
+        const ratio = per(amico.at, from, to) / per(original.at, from, to);
+        assert.ok(ratio >= 1 && ratio < most, `${step}: ${ratio}`);
+    }
+    // The dark spells of the blinking: "bEnE" goes out for a third of a
+    // second, all but the right digit, which START leaves lit.
+    const spells = ({ at }) => at.slice(1).map((t, i) => t - at[i]).filter((gap) => gap > 100000);
+    const [a, o] = [spells(amico), spells(original)];
+    assert.equal(a.length, o.length);
+    assert.ok(o.length >= 2);
+    for (let i = 0; i < o.length; i++) assert.ok(Math.abs(a[i] / o[i] - 1) < 0.001, `${a[i]} against ${o[i]}`);
+});
+
+// ---- Number hunt ---------------------------------------------------------
+
+const KEY_ROUTINE = 0xff57;
+
+/**
+ * A game of Caccia al numero, noted at each call of START, of the scan of
+ * the three display fields ($FF0C) and of the key routine: the digits'
+ * bytes, the game's bytes $00, $01, $03, $04, $06, $07 and $08, the
+ * display fields $F9-$FB, and how many times Port C has been written while
+ * it is an output, and so heard.
+ * `choose(read, memory)` names the key to be down at the program's read-th
+ * call of the key routine, or nothing; it goes down just before the call
+ * and up when the routine returns. `poke` is put into memory first.
+ */
+function huntGame(m, choose, events, poke = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    m.cpu.PC = 0x0200;
+    let portC = 0;
+    const write = m._writePIA.bind(m);
+    m._writePIA = (address, value) => {
+        if ((address & 3) === 2 && m.pia.portCInputs !== 0xff) portC++;
+        return write(address, value);
+    };
+    const seen = [];
+    let reads = 0;
+    let held = null;
+    // A state is noted every few thousand cycles, and never more than the
+    // longest round, 1.72 s, apart.
+    const end = m.cpu.cycles + events * 1e5;
+    while (seen.length < events && m.cpu.cycles < end) {
+        const pc = m.cpu.PC;
+        if (pc === KEY_ROUTINE) {
+            held = choose(reads++, m.cpu.memory);
+            if (held) m.keyDown(held);
+        }
+        if (pc === START || pc === SCAN || pc === KEY_ROUTINE) {
+            const mem = m.cpu.memory;
+            seen.push(`${pc.toString(16)} ${hex(mem.slice(0x8f, 0x95))} ${hex([0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08].map((a) => mem[a]))} ${hex(mem.slice(0xf9, 0xfc))} ${portC}`);
+        }
+        m.cpu.step();
+        if (held && pc === 0xff7d) {   // the key routine's RTS
+            m.keyUp(held);
+            held = null;
+        }
+    }
+    return seen;
+}
+
+function huntBoth(choose, events, poke) {
+    return {
+        original: huntGame(boardWith('caccia-al-numero-0200.hex'), choose(), events, poke),
+        amico: huntGame(amicoBoard('hunt.amico'), choose(), events, poke)
+    };
+}
+
+/** The game's byte at `at` in a state noted by huntGame. */
+const huntByte = (state, at) => parseInt(state.split(' ')[2].substr([0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08].indexOf(at) * 2, 2), 16);
+
+test('Number hunt plays as the original, read for read, when the number is keyed at once', () => {
+    // REG at the fifth read; then the hiding place's two digits.
+    const find = () => {
+        let place = null;
+        return (read, mem) => {
+            if (read === 5) return 'r';
+            if (read === 6) place = mem[0x07];
+            if (read === 7) return (place >> 4).toString(16);
+            if (read === 8) return (place & 15).toString(16);
+            return null;
+        };
+    };
+    const { original, amico } = huntBoth(find, 2500);
+    // Found, the original counts its sixteen showings between squawks at
+    // $01, from 16 down; the Amico version counts them in a variable of its
+    // own. $01 is 0 before them and after, in both.
+    const unlessCounting = (state) => state.split(' ').map((part, i) => (i === 2 ? part.slice(0, 2) + '..' + part.slice(4) : part)).join(' ');
+    assert.equal(firstDifference(original.map(unlessCounting), amico.map(unlessCounting)), '');
+    const found = original.findIndex((state) => state.startsWith('ff7e') && huntByte(state, 0x01) === 0x10);
+    assert.ok(found > 0, 'the original squawks and shows');
+    assert.equal(firstDifference(original.slice(0, found), amico.slice(0, found)), '');
+
+    // The squawk's periods: each is the note's for the number at $00 as
+    // it sounds, the original's 10 x N + 31 cycles, Amico's 40 x n + 39,
+    // n the number over four rounded up.
+    const squawk = (m, period) => {
+        huntGame(m, find(), 1200);
+        const rises = [];
+        const write = m._writePIA.bind(m);
+        m._writePIA = (address, value) => {
+            if ((address & 3) === 2 && value === 0xff) rises.push([m.cpu.cycles, m.cpu.memory[0x00]]);
+            return write(address, value);
+        };
+        while (rises.length < 600) m.cpu.step();
+        // Within a sweep, a rise to the next: the number as it was.
+        for (let i = 1; i < rises.length; i++) {
+            const [at, n] = rises[i - 1];
+            if (rises[i][1] === ((n + 1) & 0xff) && n !== 0xff) assert.equal(rises[i][0] - at, period(n || 256), `$00 at ${n}`);
+        }
+    };
+    squawk(boardWith('caccia-al-numero-0200.hex'), (n) => 10 * n + 31);
+    squawk(amicoBoard('hunt.amico'), (n) => 40 * Math.ceil(n / 4) + 39);
+});
+
+test('Number hunt flees as the original, from a guess that comes nearer by no less than the last, and while we wait', () => {
+    // Guesses that wander: 00, FF, 80, 12, over and over.
+    const wander = () => (read) => (read === 5 ? 'r' : read > 6 ? ['0', '0', 'f', 'f', '8', '0', '1', '2'][(read - 7) % 8] : null);
+    const wandering = huntBoth(wander, 6000);
+    assert.equal(firstDifference(wandering.original, wandering.amico), '');
+    const places = new Set(wandering.amico.map((state) => huntByte(state, 0x07)));
+    assert.ok(places.size > 2, `it fled: ${[...places]}`);
+
+    // No key at all: it flees when $04 comes to a value with bits 0-3 and
+    // 5 clear.
+    const waiting = huntBoth(() => (read) => (read === 5 ? 'r' : null), 9000);
+    assert.equal(firstDifference(waiting.original, waiting.amico), '');
+    assert.ok(new Set(waiting.amico.map((state) => huntByte(state, 0x07))).size > 2);
+
+    // A digit keyed that is the count at $04 itself: from $04 at $0C, REG
+    // makes it so.
+    // A step as long as the last: hidden at 40, 50 is 10 away, a step of 30
+    // from the place's own 40; 00 is 40 away, a step of 30 again. "Ogni
+    // passo che non sia piu' breve del precedente provoca la fuga".
+    const equal = huntBoth(() => (read) => (read === 0 ? 'r' : [null, '5', '0', '0', '0'][read] || null), 1500, { 0x04: 0x3f });
+    assert.equal(firstDifference(equal.original, equal.amico), '');
+    assert.deepEqual([...new Set(equal.amico.map((state) => huntByte(state, 0x07)))], [0, 0x40, 0x44], 'it fled from the equal step');
+
+    const same = huntBoth(() => (read, mem) => (read === 0 ? 'r' : read === 1 ? mem[0x04].toString(16) : null), 1200, { 0x04: 0x0a });
+    assert.equal(firstDifference(same.original, same.amico), '');
+    const hidden = same.amico.map((state) => huntByte(state, 0x07));
+    assert.deepEqual([...new Set(hidden)], [0, 0x0b, 0x0c], 'hidden at $0B, and at the digit C gone to $0C');
+});
+
+test('Number hunt sounds its note on all eight lines of Port C with the displays dark, at the original\'s pitch within a thirteenth from 48 up and a twenty-fifth from 100 up', () => {
+    // The period of the note for the number at $03, from the program's own
+    // rounds: the cycles from one write of $FF to Port C to the next.
+    const period = (m, note) => {
+        m.cpu.PC = 0x0200;
+        m.keyDown('r');
+        const end = m.cpu.cycles + 2e6;
+        while ((m.cpu.memory[0x07] === 0 || m.cpu.PC !== START) && m.cpu.cycles < end) m.cpu.step();
+        assert.notEqual(m.cpu.memory[0x07], 0, 'REG hides the quarry');
+        m.keyUp('r');
+        m.cpu.memory[0x03] = note;
+        const highs = [];
+        let dark = true;
+        const write = m._writePIA.bind(m);
+        m._writePIA = (address, value) => {
+            if ((address & 3) === 2 && value === 0xff) {
+                highs.push(m.cpu.cycles);
+                // Port B floats: the 74LS145 is given 15, no digit.
+                if (((m._portBLines() >> 1) & 0x0f) !== 15) dark = false;
+            }
+            return write(address, value);
+        };
+        while (highs.length < 3 && m.cpu.cycles < end + 5e6) m.cpu.step();
+        assert.equal(highs.length, 3, 'it sounds');
+        assert.equal(m.speaker.level, 8, 'all eight lines high');
+        return { cycles: highs[2] - highs[1], dark };
+    };
+    for (const note of [0, 1, 7, 16, 24, 48, 49, 51, 64, 100, 101, 128, 200, 255]) {
+        const original = period(boardWith('caccia-al-numero-0200.hex', { 0x04: 0x37 }), note);
+        const amico = period(amicoBoard('hunt.amico'), note);
+        // The original's period is 10 x note + 31 cycles, note 0 as 256.
+        assert.equal(original.cycles, 10 * (note || 256) + 31, `note ${note}`);
+        assert.ok(original.dark && amico.dark, 'the displays are dark while it sounds');
+        const ratio = amico.cycles / original.cycles;
+        // Amico's is 40 x n + 39 cycles, n the note over four, rounded up.
+        assert.equal(amico.cycles, 40 * Math.ceil((note || 256) / 4) + 39, `note ${note}`);
+        if (note === 0 || note >= 100) assert.ok(Math.abs(ratio - 1) < 1 / 25, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        if (note === 0 || note >= 48) assert.ok(Math.abs(ratio - 1) < 1 / 13, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        else if (note >= 16) assert.ok(ratio > 1 && ratio < 1.25, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+        else assert.ok(ratio > 1, `note ${note}: ${amico.cycles} against ${original.cycles}`);
+    }
+});
+
+test('Number hunt keeps the original\'s time, a round within a fiftieth', () => {
+    const rounds = (m) => {
+        const at = [];
+        huntGame(m, (read) => {
+            at.push(m.cpu.cycles);
+            return read === 5 ? 'r' : null;
+        }, 4000, { 0x04: 0x51 });
+        return at;
+    };
+    const original = rounds(boardWith('caccia-al-numero-0200.hex'));
+    const amico = rounds(amicoBoard('hunt.amico'));
+    // From the first round after REG to the tenth, at the same hiding place.
+    const ratio = (amico[16] - amico[7]) / (original[16] - original[7]);
+    assert.ok(Math.abs(ratio - 1) < 0.02, `${ratio}`);
+});
+
+test('Number hunt keeps the original\'s faults: a guess more than 80 away measured the other way round, and the right number refused when its second digit is the count', () => {
+    // Hidden at $10: F0 is E0 away and taken for 20, then FF, EF away, for
+    // 11, a step of 0F, shorter than the first, from the place's own 10.
+    const far = huntBoth(() => (read) => (read === 0 ? 'r' : [null, 'f', '0', 'f', 'f'][read] || null), 1500, { 0x04: 0x0f });
+    assert.equal(firstDifference(far.original, far.amico), '');
+    const notes = far.amico.map((state) => huntByte(state, 0x03));
+    assert.deepEqual([...new Set(notes)], [0x00, 0x10, 0x20, 0x11], 'the note: the place, then 20 and 11 away');
+    assert.equal(huntByte(far.amico[far.amico.length - 1], 0x07), 0x10, 'it stayed');
+    // 7F away is still the near way round: hidden at $40, BF is 7F away,
+    // a step of 3F from the place's own 40, and the note is 7F.
+    const edge = huntBoth(() => (read) => (read === 0 ? 'r' : [null, 'b', 'f'][read] || null), 1000, { 0x04: 0x3f });
+    assert.equal(firstDifference(edge.original, edge.amico), '');
+    assert.ok(edge.amico.some((state) => huntByte(state, 0x03) === 0x7f), 'the note 7F away');
+    // Hidden at $F0, fourteen rounds waited, then F and 0: at the second
+    // digit the count is 0, and the quarry flees to it.
+    const keys = [null, ...Array(14).fill(null), 'f', '0'];
+    const refused = huntBoth(() => (read) => (read === 0 ? 'r' : keys[read] || null), 4800, { 0x04: 0xef });
+    assert.equal(firstDifference(refused.original, refused.amico), '');
+    const places = refused.amico.map((state) => huntByte(state, 0x07));
+    assert.equal(places[places.length - 1], 0x00);
+    assert.ok(places.includes(0xf0));
+});
+
+// ---- Maze ----------------------------------------------------------------
+
+/**
+ * A game of Il labirinto, noted at each look at the keys in a pass of the
+ * displays: where we are ($D2, $D4), the blink's count and the last key
+ * ($D5, $D7), and the six digits from the left. The Amico version also
+ * calls the key routine while RUN is down, to count; those calls come back
+ * to a `CMP #$15` and are not noted. RUN is pressed by AD 0200 RUN, and
+ * again at each read in `runs`, and let go when the count at $D0 has
+ * moved and come to the value given, so that both programs make the same
+ * maze, though the Amico version counts more slowly. A key of `keys`, [read, key], is held
+ * for one read.
+ */
+function mazeGame(m, { first = 0, runs = [], keys = [], reads }) {
+    tick(m);
+    for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+    m.keyDown('Enter');
+    let target = first;
+    let from = m.cpu.memory[0xd0];
+    let held = null;
+    const seen = [];
+    const at = [];
+    // What goes to the 8255 between one read and the next, but while RUN
+    // is down, when the two count in their own ways.
+    const ports = [];
+    let writes = [];
+    let counting = true;
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address >= 0xfd00 && address <= 0xfd03) writes.push(hex([address & 3, value]));
+        write(address, value);
+    };
+    const end = m.cpu.cycles + reads * 40000 + 5e6;
+    while (seen.length < reads && m.cpu.cycles < end) {
+        const mem = m.cpu.memory;
+        if (target !== null && m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0400) {
+            if (mem[0xd0] !== from) from = null;
+            if (from === null && mem[0xd0] === target) {
+                m.keyUp('Enter');
+                target = null;
+            }
+        }
+        if (m.cpu.PC === 0xff57) {
+            const ret = (mem[0x101 + m.cpu.SP] | (mem[0x102 + m.cpu.SP] << 8)) + 1;
+            if (mem[ret] !== 0xc9) {
+                const n = seen.length;
+                if (held) m.keyUp(held);
+                held = null;
+                for (const [read, key] of keys) if (read === n) m.keyDown(held = key);
+                ports.push(counting ? '' : writes.join(' '));
+                writes = [];
+                counting = target !== null;
+                for (const [read, count] of runs) if (read === n) {
+                    m.keyDown('Enter');
+                    target = count;
+                    from = mem[0xd0];
+                    counting = true;
+                }
+                seen.push(hex([mem[0xd2], mem[0xd4], mem[0xd5], mem[0xd7]]) + ' ' + hex([0xe2, 0xe0, 0xde, 0xdc, 0xda, 0xd8].map((a) => mem[a])));
+                at.push(m.cpu.cycles);
+            }
+        }
+        m.cpu.step();
+    }
+    return { seen, at, ports, m };
+}
+
+/**
+ * The Amico version's writes to the 8255 as the original's: they are the
+ * same, write for write, but that `keypad.read()` writes the mode word $99
+ * again before it calls the key routine, after the monitor's INIZIO has.
+ */
+const samePorts = (ports) => ports.map((p) => p.replace(/ 0399$/, ''));
+
+const mazeBoth = (game) => ({
+    original: mazeGame(boardWith('labirinto-0200.hex'), game),
+    amico: mazeGame(amicoBoard('maze.amico'), game)
+});
+
+/** The bytes of the maze: the original's own, at $02DE, or the Amico version's, at $A4. */
+const mazeOf = (m, at) => hex(m.cpu.memory.slice(at, at + 30));
+const PRINTED_MAZE = 'ffff0400f57f150041fe5f04517d5d04c1b61514' + '77d514547d5e0500fdff';
+// The KIM book's, page 90: the page's with the pairs of bits 2 to 5 turned over.
+const BOOK_MAZE = 'ffff0400f57f150041fe5f04517d5d0451b65414' + 'f7d504547f5e0100fdff';
+
+test('the maze plays as the original, read for read, out of the maze as printed and through a second maze made by RUN', () => {
+    // Let go at a count of 0, nothing is turned over: the maze as printed,
+    // the way out of it, and on left to the far end, where the last column
+    // is wall. Then RUN, let go at $3C, turns over the pairs of bits 2 to
+    // 5: Butterfield's maze, and a walk up to the top row and into the
+    // wall above it.
+    const walk = '1144111111144944144944144999999966994444444';
+    const keys = [...walk + '4444'].map((key, i) => [10 + i * 6, key])
+        .concat([...'44499996999'].map((key, i) => [400 + i * 6, key]));
+    const { original, amico } = mazeBoth({ first: 0, runs: [[330, 0x3c]], keys, reads: 480 });
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.equal(firstDifference(original.ports, samePorts(amico.ports)), '');
+    assert.equal(amico.seen[0], 'da080500 090941494000');
+    // Out: nothing shows but us, blinking in the third digit; then one
+    // place on, and the far end, where 4 takes us no further.
+    const out = 10 + walk.length * 6 - 2;
+    assert.match(amico.seen[out], /^fc08.... 0000(00|40)000000$/);
+    assert.match(amico.seen[out + 6], /^fe08.... 0900(00|40)000000$/);
+    assert.match(amico.seen[out + 18], /^fe08.... 0900(00|40)000000$/);
+    // At the top, row 2, with the wall above us lit: the top bar of the
+    // third digit, with or without our blink.
+    assert.match(amico.seen[400 + 11 * 6 + 2], /^..02.... ....(41|01)/);
+    assert.equal(mazeOf(original.m, 0x2de), BOOK_MAZE);
+    assert.equal(mazeOf(amico.m, 0xa4), BOOK_MAZE);
+});
+
+test('the maze plays as the original for other counts, and passes over every other key', () => {
+    const keys = [...'9146025af1469914'].map((key, i) => [8 + i * 5, key])
+        .concat([[100, 'ArrowUp'], [105, '+'], [110, 'r'], [115, '6'], [116, '6'], [117, '4']]);
+    for (const first of [0x01, 0x55, 0xaa, 0xff, 0x80]) {
+        const { original, amico } = mazeBoth({ first, keys, reads: 140 });
+        assert.equal(firstDifference(original.seen, amico.seen), '', `count ${first}`);
+        assert.equal(firstDifference(original.ports, samePorts(amico.ports)), '', `count ${first}`);
+        assert.equal(mazeOf(amico.m, 0xa4), mazeOf(original.m, 0x2de), `count ${first}`);
+    }
+});
+
+test('the maze keeps the original\'s pace within three thousandths, and shows a move 3 ms later', () => {
+    const { original, amico } = mazeBoth({ first: 0, keys: [[20, '1'], [40, '1'], [60, '4']], reads: 100 });
+    const gaps = ({ at }) => at.slice(1).map((t, i) => t - at[i]);
+    const [o, a] = [gaps(original), gaps(amico)];
+    for (let i = 0; i < o.length; i++) {
+        const moved = [20, 40, 60].includes(i);
+        if (moved) assert.ok(a[i] - o[i] > 2500 && a[i] - o[i] < 3500, `a move: ${a[i]} against ${o[i]}`);
+        else assert.ok(Math.abs(a[i] / o[i] - 1) < 0.003, `pass ${i}: ${a[i]} against ${o[i]}`);
+    }
+});
+
+test('the maze counts a third as fast while RUN is down, and AD 0200 RUN starts from the maze on the page, where the original goes on from the last', () => {
+    const rate = (m) => {
+        tick(m);
+        for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+        m.keyDown('Enter');
+        tick(m, 100000);
+        const before = m.cpu.memory[0xd0];
+        tick(m, 20000);
+        m.keyUp('Enter');
+        return (m.cpu.memory[0xd0] - before + 256) % 256;
+    };
+    const ratio = rate(boardWith('labirinto-0200.hex')) / rate(amicoBoard('maze.amico'));
+    assert.ok(ratio > 2.9 && ratio < 3.3, String(ratio));
+    // A maze made with RUN let go at $3C, then RES and AD 0200 RUN let go
+    // at 0, which turns nothing over.
+    const again = (m) => {
+        mazeGame(m, { first: 0x3c, reads: 3 });
+        m.res();
+        return mazeGame(m, { first: 0, reads: 3 }).m;
+    };
+    assert.equal(mazeOf(again(boardWith('labirinto-0200.hex')), 0x2de), BOOK_MAZE);
+    assert.equal(mazeOf(again(amicoBoard('maze.amico')), 0xa4), PRINTED_MAZE);
+});
+
+// ---- Twenty-one ----------------------------------------------------------
+
+// The original as printed runs into the vectors and stops; its tests put
+// `10 F9 60`, the end of the routine it was copied from, where the vectors
+// are, and so do these (the listings' README, Il gioco del 21).
+const ROUTINE_END_21 = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+const PUN = 'f39cd4d3';
+
+/**
+ * A game of the 21 from RUN, noted at each look at the keys: the pack, the
+ * next card, the tokens, the bet and the hidden card, $81-$85 and $90-$9B.
+ * The Amico version keeps what the original has at $40-$7B moved up by $60,
+ * so `low` is $40 or $A0, and `poke` and `choose` name the original's
+ * addresses. `choose(read, mem, here)` may give a key, held for that read,
+ * and bytes to put in memory first, as `{ key, poke }`. The writes to the
+ * 8255 between one look and the next are noted too.
+ */
+function blackjackGame({ m, low }, choose, reads, warm = null) {
+    const here = (address) => (address >= 0x40 && address <= 0x7b ? address - 0x40 + low : address);
+    const start = () => {
+        tick(m);
+        for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+        m.keyDown('Enter');
+        while (m.cpu.PC !== 0x0200) m.cpu.step();
+        m.keyUp('Enter');
+    };
+    // `warm`: a game played for a while and then stopped with RES, so that
+    // the RAM holds what it left when AD 0200 RUN starts the next.
+    if (warm) {
+        start();
+        m.cpu.run(3e6);
+        m.res();
+    }
+    start();
+    const seen = [];
+    const at = [];
+    const ports = [];
+    let writes = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address >= 0xfd00 && address <= 0xfd03) writes.push(hex([address & 3, value]));
+        write(address, value);
+    };
+    let held = null;
+    const mem = m.cpu.memory;
+    const end = m.cpu.cycles + reads * 16000 + 1e6;
+    while (seen.length < reads && m.cpu.cycles < end) {
+        if (m.cpu.PC === 0xff57) {
+            if (held) m.keyUp(held);
+            held = null;
+            const act = choose(seen.length, mem, here) || {};
+            for (const [address, value] of Object.entries(act.poke || {})) mem[here(Number(address))] = value;
+            if (act.key) m.keyDown(held = act.key);
+            seen.push(hex(mem.slice(low, low + 0x34)) + ' ' + hex([0x76, 0x77, 0x79, 0x7a].map((a) => mem[here(a)])) + ' ' +
+                hex(mem.slice(0x81, 0x86)) + ' ' + hex(mem.slice(0x90, 0x9c)));
+            at.push(m.cpu.cycles);
+            ports.push(writes.join(' '));
+            writes = [];
+        }
+        m.cpu.step();
+    }
+    return { seen, at, ports: samePorts(ports), m };
+}
+
+const blackjackBoth = (choose, reads, warm = null) => ({
+    original: blackjackGame({ m: boardWith('gioco-del-21-0200.hex', ROUTINE_END_21), low: 0x40 }, choose(), reads, warm),
+    amico: blackjackGame({ m: amicoBoard('blackjack.amico'), low: 0xa0 }, choose(), reads, warm)
+});
+
+const shownAt = (state) => state.split(' ')[3].slice(0, 12);
+const tokensAt = (state) => state.split(' ')[1].slice(2, 4);
+
+/**
+ * A hand from a pack stacked at the first PUn?: `order` the cards from the
+ * first dealt, as the listing's tests write them, and `bet` the key for it;
+ * then each of `moves`, [reads after the bet, key]. `poke` goes in with the
+ * pack.
+ */
+function stacked(order, bet, moves = [], poke = {}) {
+    return () => {
+        let from = null;
+        return (read, mem, here) => {
+            if (from === null && hex(mem.slice(0x90, 0x94)) === PUN) {
+                from = read;
+                const pack = {};
+                const used = {};
+                [...order].forEach((card, i) => {
+                    const rank = 'A23456789F'.indexOf(card);
+                    used[rank] = (used[rank] ?? 0) + 1;
+                    pack[0x40 + 51 - i] = rank * 4 + ((used[rank] - 1) & 3);
+                });
+                return { key: bet, poke: { ...pack, 0x76: 51, ...poke } };
+            }
+            const move = from !== null && moves.find(([after]) => read === from + after);
+            return move ? { key: move[1] } : null;
+        };
+    };
+}
+
+/**
+ * The pace of the two: a look at the keys within half a hundredth of the
+ * original's, but up to a sixth slower where a step of the game comes
+ * between two (the deal is the worst, with four kings 16.0%), and the whole
+ * within a thousandth.
+ */
+function samePace({ original, amico }, what) {
+    const gaps = ({ at }) => at.slice(1).map((t, i) => t - at[i]);
+    const [o, a] = [gaps(original), gaps(amico)];
+    const off = o.filter((cycles, i) => Math.abs(a[i] / cycles - 1) > 0.005);
+    assert.ok(off.length < 0.02 * o.length, `${what}: ${off.length} looks off in ${o.length}`);
+    for (let i = 0; i < o.length; i++) {
+        assert.ok(a[i] / o[i] > 0.995 && a[i] / o[i] < 1 + 1 / 6, `${what}, look ${i}: ${a[i]} against ${o[i]}`);
+    }
+    const total = (amico.at.at(-1) - amico.at[0]) / (original.at.at(-1) - original.at[0]);
+    assert.ok(Math.abs(total - 1) < 0.001, `${what}: ${total}`);
+}
+
+/** Both games alike, read for read and write for write; the last state. */
+function sameGame({ original, amico }, what) {
+    assert.equal(firstDifference(original.seen, amico.seen), '', what);
+    assert.equal(firstDifference(original.ports.slice(1), amico.ports.slice(1)), '', what + ', the 8255');
+    assert.equal(original.seen.length, amico.seen.length, what);
+    return amico.seen;
+}
+
+test('the 21 plays as the original, read for read, over a dozen hands from the packs it shuffles, through a second shuffle', () => {
+    // Bets of 1 to 3 in turn; then draw while under 17, look at the keys
+    // every thirty reads, and stand.
+    const choose = () => {
+        let hands = 0;
+        return (read, mem) => {
+            if (hex(mem.slice(0x90, 0x94)) === PUN) return { key: String(1 + (hands++ % 3)) };
+            if (read % 30 !== 0) return null;
+            return { key: mem[0x97] < 0x17 ? String(mem[0x96] + 1) : '0' };
+        };
+    };
+    const both = blackjackBoth(choose, 9000);
+    const seen = sameGame(both, 'a dozen hands');
+    samePace(both, 'a dozen hands');
+    // The shuffle's last number, which the game never reads again.
+    assert.equal(both.amico.m.cpu.memory[0x80], both.original.m.cpu.memory[0x80], '$80');
+    const shuffles = seen.filter((state, i) => shownAt(state) === 'b9f7d0f8f9c0' && (i === 0 || shownAt(seen[i - 1]) !== 'b9f7d0f8f9c0'));
+    assert.ok(shuffles.length >= 2, shuffles.length + ' shuffles');
+    assert.ok(new Set(seen.map(tokensAt)).size >= 4, 'the tokens went up and down');
+});
+
+test('the 21 ends a hand as the original: our bust, five cards, the dealer\'s bust, its five cards, a tie, and the higher total', () => {
+    const hands = [
+        // We draw a ten to 18: 28, over.
+        ['F283F', '5', [[140, '3']], '15'],
+        // Five cards to 12 win at once.
+        ['AF2F234', '5', [[140, '3'], [150, '4'], [160, '5']], '25'],
+        // We stand on 19; the dealer has 16, draws a ten and is over.
+        ['FF96F', '5', [[140, '0']], '25'],
+        // We stand on 21 with an ace; the dealer's five cards win.
+        ['A2F2223', '5', [[140, '0']], '15'],
+        // An ace and a six each, 17 each: nothing changes.
+        ['AA66', '5', [[140, '0']], '20'],
+        // A draw to 7 F, 17, the ace counted 1; the dealer's A F is 21.
+        ['AFF7A', '5', [[140, '3'], [150, '0']], '15'],
+        // We stand on 20 against 19.
+        ['F9F9', '5', [[140, '0']], '25'],
+        // We stand on 19; the dealer's 15 draws a six to 21, no ace in it.
+        ['FF956', '5', [[140, '0']], '15'],
+        // The dealer's two aces are 12, not a soft 22, and it draws a ten
+        // and a six to 18, which 19 beats.
+        ['FA9AF6', '5', [[140, '0']], '25'],
+        // Four kings, 20 each: a tie, and the deal that takes longest.
+        ['FFFF', '5', [[140, '0']], '20']
+    ];
+    for (const [order, bet, moves, tokens] of hands) {
+        const both = blackjackBoth(stacked(order, bet, moves), 1500);
+        const seen = sameGame(both, order);
+        samePace(both, order);
+        assert.equal(tokensAt(seen.at(-1)), tokens, order);
+    }
+});
+
+test('after RES and AD 0200 RUN the 21 plays on from the bet as the original does, though the byte at $96 differs until then', () => {
+    // The original's display routine leaves $BF at $96, which the card count
+    // shares with the display's sixth byte; Amico's is 0. Both are cleared
+    // at the bet, before anything reads them (a review by Codex).
+    const both = blackjackBoth(stacked('F283F', '5', [[140, '3']]), 1500, true);
+    const first = both.original.seen.findIndex((state) => shownAt(state).startsWith(PUN));
+    assert.ok(first >= 0, 'PUn? came');
+    assert.notEqual(both.original.seen[first], both.amico.seen[first], 'the two differ before the bet');
+    const rest = (game) => ({ ...game, seen: game.seen.slice(first + 1), ports: game.ports.slice(first + 1) });
+    sameGame({ original: rest(both.original), amico: rest(both.amico) }, 'a hand after RES');
+    assert.equal(tokensAt(both.amico.seen.at(-1)), '15');
+});
+
+test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is PUn?00 for ever', () => {
+    // 0, A, a function key and a bet above the tokens are passed over; the
+    // bet's byte is written by each key below ten all the same.
+    const refused = () => {
+        let from = null;
+        return (read, mem) => {
+            if (from === null && hex(mem.slice(0x90, 0x94)) === PUN) from = read;
+            if (from === null) return null;
+            const keys = { 0: '0', 5: 'a', 10: 'r', 15: '4', 20: '3' };
+            return read - from in keys ? { key: keys[read - from], poke: read === from ? { 0x77: 0x03 } : {} } : null;
+        };
+    };
+    const seen = sameGame(blackjackBoth(refused, 300), 'refused bets');
+    assert.ok(seen.some((state) => state.split(' ')[1].slice(4, 6) === '04'), 'the bet byte took the 4');
+    // A win of 5 on 98 tokens is 99.
+    assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '5', [[140, '0']], { 0x77: 0x98 }), 1500), 'the cap').at(-1)), '99');
+    // A win of 2 on 3 is 5, under ten and no cap.
+    assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '2', [[140, '0']], { 0x77: 0x03 }), 1500), 'no cap').at(-1)), '05');
+    // Five tokens, bet and lost: PUn?00, and every bet is refused.
+    const none = sameGame(blackjackBoth(stacked('F283F', '5', [[140, '3'], [600, '1'], [610, '9']], { 0x77: 0x05 }), 900), 'no tokens');
+    assert.equal(shownAt(none.at(-1)), PUN + 'bfbf');
+    assert.equal(tokensAt(none.at(-1)), '00');
+});
+
+test('the 21 passes over a key for the wrong card and keys in a wait, and takes a bet key still down for the third card, as the original', () => {
+    // 4 and 5 with two cards are nothing; a 3 in the deal's wait is lost;
+    // then 3 draws.
+    const seen = sameGame(blackjackBoth(stacked('A2F2223', '5', [[60, '3'], [140, '4'], [145, '5'], [150, '3']]), 400), 'keys');
+    assert.ok(seen.some((state) => state.split(' ')[3].slice(12, 14) === '03'), 'three cards');
+    // A bet of 3 held through the deal's wait draws the third card.
+    const holding = () => {
+        const inner = stacked('A2F2223', '3')();
+        let from = null;
+        return (read, mem, here) => {
+            const act = inner(read, mem, here);
+            if (act && act.key === '3') from = read;
+            return from !== null && read - from < 140 ? { ...act, key: '3' } : act;
+        };
+    };
+    const held = sameGame(blackjackBoth(holding, 400), 'a held bet');
+    assert.ok(held.some((state) => state.split(' ')[3].slice(12, 14) === '03'), 'the held 3 drew');
+});
+
+test('the 21 shuffles when fewer than ten cards are left, as the original, and keeps its pace', () => {
+    // Nine cards to go at the next deal is no shuffle; eight is one. The
+    // count is put in during the hand's last wait, the dealer's bust, after
+    // its cards are dealt.
+    for (const [next, shuffles] of [[0x09, false], [0x08, true]]) {
+        const { original, amico } = blackjackBoth(() => {
+            const hand = stacked('FF96F', '1', [[140, '0']])();
+            let from = null;
+            return (read, mem, here) => {
+                const act = hand(read, mem, here);
+                if (act && act.poke) from = read;
+                return from !== null && read === from + 600 ? { poke: { 0x76: next } } : act;
+            };
+        }, 1200);
+        const seen = sameGame({ original, amico }, 'next card ' + next);
+        const from = seen.findIndex((state) => shownAt(state).startsWith(PUN));
+        assert.equal(seen.slice(from).some((state) => shownAt(state) === 'b9f7d0f8f9c0'), shuffles, 'next card ' + next);
+        samePace({ original, amico }, 'next card ' + next);
+    }
+});

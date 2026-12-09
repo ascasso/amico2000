@@ -8,6 +8,88 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Il gioco del 21 of the supplement as an example of Amico,
+  `compiler/examples/blackjack.amico`, on the Amico page's menu as
+  "Twenty-one" and "Il gioco del 21". It plays as its original, the same
+  keys to both, read for read: the same pack and numbers, those the
+  original keeps at `$40-$7B` moved up by `$60`, and the same writes to
+  the 8255 but a mode word before each look at the keys, over a dozen
+  hands from its own shuffles, every way a hand ends, bets taken and
+  refused, keys passed over and the shuffle at fewer than ten cards; a
+  look at the keys within half a hundredth of the original's time, but up
+  to a sixth slower where a step of the game comes between two. It leaves out
+  the routine at `$03EC`, whose number the game never reads. 1236 bytes,
+  the first example to go on over the vectors into the second kilobyte.
+  Asked for by the owner.
+- The second kilobyte for Amico: a program longer than the 508 bytes below
+  the interrupt vectors at `$03FC` starts at `$0200` all the same, jumps
+  over them to `$0400` and goes on, to `$07FF` at most, on a board with the
+  RAM expansion. Its listing says so, and the Amico page gives its size out
+  of 1536 "with the RAM expansion", and its Tavola gives the listing's
+  two notes about it in Italian too. Its image holds the vectors, `$FE00`
+  and `$FE30`, the values the emulator starts with. The emulator takes a
+  program handed over from the Amico page anywhere in `$0200-$07FF`. A
+  named location over the program's own bytes is now refused. Decided by
+  the owner earlier, and built for Il gioco del 21, which needs it.
+- Il labirinto of the supplement as an example of Amico,
+  `compiler/examples/maze.amico`, on the Amico page's menu as "The maze"
+  and "Il labirinto". It plays as its original, the same keys to both,
+  read for read: the same numbers in the same bytes, the same writes to
+  the 8255 but a mode word, the maze as printed walked out and on to its
+  far end, a maze made by RUN and walked to its top row, five other
+  counts and keys that do nothing; at the original's pace within three
+  thousandths. Its maze is copied to page zero at the start, so AD 0200
+  RUN starts from the maze on the page, and its count goes up a third as
+  fast. 507 bytes. Asked for by the owner.
+- Il gioco del 21 and Il labirinto, the supplement's games of pages 104
+  and 105, transcribed in `docs/manual-extraction/listings/` and run on
+  the emulated board. Both are Jim Butterfield's, from *The First Book of
+  KIM*. Four readings of the scan, on four models, agree but at one byte,
+  settled by the page and the code. The 21 cannot start as printed: its
+  routine at `$03EC`, the Corsa dei cavalli's of page 74, runs into the
+  board's vectors, printed at `$03FC` where its last bytes were, and the
+  tests put back `10 F9 60` from page 74. Its packs on the emulator are
+  the same at every sitting, and its first shuffle is short of aces.
+  Every one of the maze's 256 mazes can be left; the printed one is the
+  book's after four RUNs' worth of change. `tests/manual-games.test.js`.
+  Asked for by the owner.
+- Caccia al numero of the supplement as an example of Amico,
+  `compiler/examples/hunt.amico`, on the Amico page's menu as "Number
+  hunt" and "Caccia al numero", played through the bench's new Speaker.
+  It plays as its original, the same keys to both, read for read of the
+  keys: a find, flights from a guess, from waiting and from a digit
+  equal to the count, a guess more than 80 away and the right number
+  refused, as the original's faults have it; a round within a fiftieth
+  of its time. Its note's period is within a thirteenth of the
+  original's from 48 up and longer nearer 0, which its header says;
+  `tests/amico-games.test.js`. Asked for by the owner.
+- Duesette of the supplement as an example of Amico,
+  `compiler/examples/sevens.amico`, on the Amico page's menu as "Two
+  sevens" and "Duesette". It plays as its original, the same keys to
+  both, showing for showing of the displays, through REG, rounds of
+  moves, both kinds of win, the blinking and RUN, at its pace within a
+  hundredth while the segments turn and blink, and up to four and a half
+  slower while it waits for a key to be let go; `tests/amico-games.test.js`. It keeps the
+  original's "settematto", which is not the page's, and says so at its
+  top. Asked for by the owner.
+- Duesette and Caccia al numero, the supplement's games of pages 106
+  and 107, transcribed in `docs/manual-extraction/listings/` and run on
+  the emulated board. Four readings of the scan, on four models, agree
+  but at one damaged byte, settled by the code. Duesette's "settematto"
+  is not the page's, and its model is always even, so the page's
+  settematto never comes; Caccia al numero reads its keys once a round
+  and measures a guess more than 80 away the other way round. Its note's
+  period is 10 x N + 31 cycles. `tests/manual-games.test.js`. Asked for
+  by the owner, for the Amico page.
+- A loudspeaker on Port C, the bench's **Speaker**, Off or On, which the
+  board does not have and the supplement's Caccia al numero (page 107)
+  has the reader wire, so that the game, which is played by ear, can be
+  played. Asked for by the owner. `speaker.js` turns the level of Port
+  C's lines into sound through Web Audio, a frame at a time, with the
+  steady part taken off as a loudspeaker's cone does; off by default and
+  remembered. Both guides say what it is. `tests/speaker.test.js`; in
+  headless Chrome the tone was seen to be played, and no person has
+  listened to it yet.
 - Tests of Asteroids that the review found missing: its time row by row
   through the dense part of the field and the moment of a hit, its
   whole field, and its score carried past 9999. Five defects planted by
@@ -746,6 +828,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Open work is tracked as GitHub issues, one to a piece of work, at the
+  owner's request: "individual slices/bugs/features etc should be GitHub
+  items". `docs/open-work.md` is retired. Its items 5, 6, 7, 8, 10, 11,
+  14 to 16 and the cassette's ends became issues #62 to #77, the shelf of
+  programs #85, and what is not built in Amico #78 to #84. Items 2, 3, 4,
+  9 and 12 were closed by the owner and not carried over. The log of
+  2026-12-09 has which became which. `NextSession.md` is cut to what comes
+  next and what waits for the owner, 18 lines, and its North Star moved
+  to `AGENTS.md`. `AGENTS.md` says how open work is tracked, and that an
+  agent opens an issue for open work without being asked.
+  `tests/next-session.test.js` holds the file to 40 lines and fails if
+  anything but the history still points at an item of the retired
+  document. Every such pointer, in code comments, tests, `maze.amico` and
+  the documents, now names its issue.
+- `README.md` brought up to date: nine games of the supplement written
+  again in Amico, not seven; a long program's second kilobyte and the RAM
+  expansion it needs; two more Known Limitations, the displays (#62) and
+  the interrupt vectors at power-on (#63); and where open work is tracked.
+- The owner confirmed on 2026-12-09 that Amico refuses a named location
+  over a program's own bytes (`docs/amico-design.md`, The second
+  kilobyte).
+- **Tighter code for Amico.** The compiler writes what a hand would
+  where it can see it, and no word of the language changes: `INC` and
+  `DEC` for one more or one less than a variable, a display field or a
+  byte named in page zero; no `CMP #$00` where the flags already answer;
+  an `if` that holds only a `break`, a `next` or a `stop` as one branch;
+  what A, X and Port A's direction hold kept where the ways out of an
+  `if` meet; X not loaded with what it holds; and a branch that cannot
+  reach goes by a `JMP` to the same place, where there is one, instead
+  of round one of its own, the layout made from the last branch and
+  from the first and the shorter kept. Inside a `decimal` block `+ 1` stays a sum and
+  a comparison after a sum keeps its `CMP`. Of 6,000 generated programs,
+  compiled beside the compiler before it, none is longer and 4,911 are
+  shorter, 5% fewer bytes; the supplement's seven games are 21 to 110
+  bytes shorter and `matches` six. `tests/compiler-tighter.test.js`;
+  `tests/helpers/amico-sizes.js` makes the comparison. Asked for by the
+  owner.
+- **Four games set to the original's time again**, since they count
+  their own steps and the code is quicker: Asteroidi's pause between
+  digits, the slot machine's after a showing, Duesette's dark spell
+  between blinks, and Caccia al numero's note, whose wait is now in page
+  zero at `$02` and counts by four. Its period is within a thirteenth of
+  the original's from 48 up, where it was a fourteenth, and within a
+  twenty-fifth from 100 up, with four numbers in a row alike where five
+  were. The game tests hold each to its original, as before.
 - **Back to the emulator**, at the top of the page where Amico is
   written, brings the emulator's own window forward as it is, if the page
   can find it, instead of loading the emulator again in the Amico page's
@@ -1302,6 +1429,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- An Amico `if` with an `else if`, whose every arm ends in a `stop`,
+  left a label at the end of the listing with nothing after it, where
+  nothing jumps; it is no longer written. The binary was not affected.
+  Found by `tests/compiler-rows.test.js` on a generated program.
+- A control word with bit 7 clear now sets or clears one line of Port C,
+  as the 8255's data sheet has it (Figure 7, page 3-105); it was stored
+  and did nothing. Neither ROM writes one, and no known program does; a
+  program could click the loudspeaker with it. Found by a review on
+  Claude Fable. `tests/pia-directions.test.js`.
+- The 8255's Port B and Port C now take their directions from a mode word,
+  as Port A did, and a reset leaves all three inputs, as the data sheet
+  has it. Port B set to input lets its lines float, and the board's TTL
+  reads them high: no digit is lit and no key row selected, where the
+  emulator went on driving the digit last selected. PB5 and PB6 go only to
+  REG IN's resistors, which pull them low, so the recorder hears its
+  lowest level and the port reads `$9F`; a review on Claude Opus found
+  that they had been taken high too. Neither ROM makes
+  Port B an input; the supplement's Caccia al numero does, with the mode
+  word `$92`, while it sounds a loudspeaker on Port C, and on the board
+  its displays are dark then. Port C's lines that are outputs and high
+  can be heard by a loudspeaker connected with `connectSpeaker()`.
+  `tests/pia-directions.test.js`; four tests that drove Port B on a board
+  just reset now give it the monitor's mode word first.
 - The home page's date in `sitemap.xml` is 2026-12-08, for the fix that
   day that lights a digit selected with Port B bit 0 low, which changes
   what the board on the page shows. Found by the automated review of

@@ -122,11 +122,11 @@ test('every length a program can have, with bytes of every value, comes back as 
         assert.equal(base64UrlFromBytes(bytes), hash.slice(14), 'and main.js encodes them as Node does');
     };
 
-    for (let length = 1; length <= 508; length++) {
+    for (let length = 1; length <= 1536; length++) {
         // 167 is odd, so a block of 256 bytes or more holds every value.
         const bytes = Uint8Array.from({ length }, (_, i) => (i * 167 + length * 31) & 0xFF);
         // Starting anywhere it still fits.
-        check(bytes, 0x0200 + (length * 7) % (508 - length + 1));
+        check(bytes, 0x0200 + (length * 7) % (1536 - length + 1));
     }
     // Every value as the last byte of a block of each length modulo 3, where
     // the last character carries the fewest bits of data.
@@ -279,9 +279,9 @@ const DAMAGED = [
     '#program=0200.ab/c',
     '#program=0200.',                             // no data: no bytes, which no program is
     '#program=0200.q',                            // one character of data
-    `#program=0200.${'A'.repeat(679)}`,           // 509 bytes' worth
+    `#program=0200.${'A'.repeat(2050)}`,          // 1537 bytes' worth
     '#program=0200.AAAAA',                        // a character left over
-    `#program=0200.${'A'.repeat(677)}`,           // a character left over, at the longest
+    `#program=0200.${'A'.repeat(2045)}`,          // a character left over, at the longest
     '#program=0200._x',                           // stray bits: _w is $FF
     '#program=0200.__9',                          // stray bits: __8 is $FF $FF
     '#program=0200.qg&lang=it',                   // something after the end
@@ -301,17 +301,18 @@ const DAMAGED_AS_TEXT = ['#program=0200.qg ', '#program=0200.qg\n', '#program=02
 const OUTSIDE = [
     // [address, bytes, first, last]
     ['01FF', 2, 0x01FF, 0x0200],
-    ['03FB', 2, 0x03FB, 0x03FC],
-    ['0201', 508, 0x0201, 0x03FC],
-    ['03FC', 1, 0x03FC, 0x03FC],
-    ['03FC', 4, 0x03FC, 0x03FF],
+    ['07FF', 2, 0x07FF, 0x0800],
+    ['0201', 1536, 0x0201, 0x0800],
+    ['0800', 1, 0x0800, 0x0800],
+    ['0800', 4, 0x0800, 0x0803],
     ['0000', 4, 0x0000, 0x0003],
-    ['0400', 16, 0x0400, 0x040F],
     ['FE00', 4, 0xFE00, 0xFE03],
     ['FFFF', 2, 0xFFFF, 0x10000]
 ];
 
-const ACCEPTED = [['0200', 508], ['03FB', 1], ['0200', 1], ['0300', 0xFC]];
+// Over the vectors at $03FC and into the second kilobyte too, where a long
+// program goes.
+const ACCEPTED = [['0200', 1536], ['07FF', 1], ['0200', 1], ['0300', 0xFC], ['03FB', 2], ['03FC', 4], ['0400', 16]];
 
 /**
  * A fragment arriving at startup, and all that follows from it. `result` is
@@ -367,7 +368,7 @@ test('a damaged link is refused, says so in its own words, and touches no RAM', 
     }
 });
 
-test('a block outside $0200-$03FB is refused, and touches no RAM', () => {
+test('a block outside $0200-$07FF is refused, and touches no RAM', () => {
     for (const [address, count, first, last] of OUTSIDE) {
         const hash = link(address, someBytes(count));
         const { page, machine, before, result } = arriveAtStartup(hash);
@@ -380,14 +381,14 @@ test('a block outside $0200-$03FB is refused, and touches no RAM', () => {
         assert.deepEqual(page.alerts, [expected]);
     }
     assert.equal(arriveAtStartup(link('01FF', [1, 2])).page.alerts[0],
-        'The link carries 2 bytes for $01FF-$0200. A program handed over in this way lies between $0200 and $03FB, ' +
+        'The link carries 2 bytes for $01FF-$0200. A program handed over in this way lies between $0200 and $07FF, ' +
         'so nothing was put in memory.');
-    assert.equal(arriveAtStartup(link('03FC', [1])).page.alerts[0],
-        'The link carries 1 byte for $03FC. A program handed over in this way lies between $0200 and $03FB, ' +
+    assert.equal(arriveAtStartup(link('0800', [1])).page.alerts[0],
+        'The link carries 1 byte for $0800. A program handed over in this way lies between $0200 and $07FF, ' +
         'so nothing was put in memory.');
 });
 
-test('a block that reaches either end of $0200-$03FB is taken, and touches nothing else', () => {
+test('a block that reaches either end of $0200-$07FF is taken, and touches nothing else', () => {
     for (const [address, count] of ACCEPTED) {
         const bytes = someBytes(count, count);
         const { page, machine, before, result } = arriveAtStartup(link(address, bytes));
@@ -401,11 +402,11 @@ test('a block that reaches either end of $0200-$03FB is taken, and touches nothi
             ? AmicoLang.t('load.programOne', { start: address }, 'en')
             : AmicoLang.t('load.program', { bytes: count, start: address, end: hex(start + count - 1) }, 'en')]);
     }
-    assert.equal(arriveAtStartup(link('0200', someBytes(508))).page.alerts[0],
-        'A program of 508 bytes is in memory, from $0200 to $03FB. Nothing has been started: ' +
+    assert.equal(arriveAtStartup(link('0200', someBytes(1536))).page.alerts[0],
+        'A program of 1536 bytes is in memory, from $0200 to $07FF. Nothing has been started: ' +
         'to run it, key AD 0200 and then RUN.');
-    assert.equal(arriveAtStartup(link('03FB', [7])).page.alerts[0],
-        'A program of 1 byte is in memory, at $03FB. Nothing has been started: to run it, key AD 03FB and then RUN.');
+    assert.equal(arriveAtStartup(link('07FF', [7])).page.alerts[0],
+        'A program of 1 byte is in memory, at $07FF. Nothing has been started: to run it, key AD 07FF and then RUN.');
 });
 
 // ---------------------------------------------------------------------------
@@ -592,13 +593,13 @@ test('the alert\'s words are in both languages, and say how to run the program',
     // placeholders above are compared as sets.
     assert.equal(AmicoLang.t('load.linkOutside', { bytes: 2, start: '01FF', end: '0200' }, 'it'),
         'Il collegamento contiene 2 byte per le locazioni da $01FF a $0200. Un programma che arriva in questo ' +
-        'modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.');
+        'modo deve stare fra $0200 e $07FF, perciò in memoria non è stato scritto nulla.');
     assert.equal(AmicoLang.t('load.linkOutside', { bytes: 2, start: '01FF', end: '0200' }, 'en'),
         'The link carries 2 bytes for $01FF-$0200. A program handed over in this way lies between $0200 and ' +
-        '$03FB, so nothing was put in memory.');
-    assert.equal(AmicoLang.t('load.linkOutsideOne', { start: '03FC' }, 'it'),
-        'Il collegamento contiene 1 byte per la locazione $03FC. Un programma che arriva in questo modo deve ' +
-        'stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.');
+        '$07FF, so nothing was put in memory.');
+    assert.equal(AmicoLang.t('load.linkOutsideOne', { start: '0800' }, 'it'),
+        'Il collegamento contiene 1 byte per la locazione $0800. Un programma che arriva in questo modo deve ' +
+        'stare fra $0200 e $07FF, perciò in memoria non è stato scritto nulla.');
     assert.equal(AmicoLang.t('load.linkError', { message: 'X' }, 'it'),
         'Non è stato possibile scrivere in memoria il programma del collegamento: X');
 });

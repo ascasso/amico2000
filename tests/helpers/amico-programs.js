@@ -357,6 +357,19 @@ function generate(seed, { scans = false, long = false } = {}) {
             rowUse(indent, assigned);
             return;
         }
+        // One more or one less than a name that holds something: INC or DEC
+        // for a variable, a display field and a named location in page zero,
+        // a sum for one above it. Not in a decimal block, where the name may
+        // not hold two decimal digits, nor for the count of a for, nor for
+        // a name kept for decimal digits, which a step in binary can take
+        // out of them: $09 and one is $0A.
+        if (!inDecimal && chance(0.08)) {
+            const holding = variablesIn(assigned).filter((name) => !counters.has(name) && !DECIMAL_NAMES.includes(name)).concat(fixed);
+            const into = pick(holding);
+            const one = pick(['1', '$01', '$1', '01']);
+            lines.push(`${indent}${into} = ${chance(0.2) ? `${one} + ${into}` : `${into} ${chance(0.5) ? '+' : '-'} ${one}`}`);
+            return;
+        }
         const into = target(false);
         const roll = random.next();
         if (tables.length && roll < 0.15) {

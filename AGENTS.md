@@ -19,23 +19,31 @@ This file provides repository guidance for agents working in this repository.
   stay in English, and so does the browser console.
 - Fully document every change, including its purpose, scope, and verification;
   commit the complete change and push it before handoff.
-- Keep `NextSession.md` short. It says what to work on next and lists what
-  else is open, a line or two to an item, and the owner reads it at the
-  start of a session. It was cut to 102 lines on 2026-11-21 at the owner's
-  request and was 1,000 three days later, so on 2026-11-24 the owner asked
-  again. Everything else has a place of its own:
+- Track open work as GitHub issues, one to a piece of work: a bug, a
+  feature, a check not yet made, a decision waiting for the owner. The
+  owner asked for it on 2026-12-09, "individual slices/bugs/features etc
+  should be GitHub items", and retired `docs/open-work.md`, whose items
+  became issues #62 to #85 (the log of 2026-12-09 has which became
+  which). An issue says what is wrong or wanted, what is known, and where
+  to look, and links to the document that has the plan, if there is one.
+  Documents keep what is not a piece of work:
   - what was done, found or reviewed: `CHANGELOG.md` and the log;
-  - a decision about Amico, and what is still to be built in it:
-    `docs/amico-design.md`;
-  - the plan for the shelf of programs: `docs/program-shelf.md`;
-  - the detail of any other open item: `docs/open-work.md`, under the
-    item's number;
-  - how something works or is checked: this file.
+  - plans and decisions: `docs/amico-design.md` for Amico,
+    `docs/program-shelf.md` for the shelf of programs;
+  - how something works or is checked, and the North Star: this file.
 
-  When a piece of work ends, its item leaves `NextSession.md` or shrinks
-  to what is still open, and Next is set to what the owner said comes next.
-  `tests/next-session.test.js` fails if the file passes 120 lines, names a
-  document that is not there, or lists an item whose detail is nowhere.
+  Open an issue for open work found or left behind, without being asked;
+  that and closing one (next rule but one) are what an agent may do on
+  GitHub unasked. Close it, or say in it what is left, when the work is
+  done. Never write a list of open items into a document again.
+- Keep `NextSession.md` minimal: what to work on next, and what waits for
+  the owner, each a line, citing issues by number. The owner reads it at
+  the start of a session, and asked on 2026-12-09 for it to be minimal.
+  When a piece of work ends, Next is set to what the owner said comes
+  next. `tests/next-session.test.js` fails if the file passes 40 lines or
+  names a document that is not there, or if any file but the history
+  (`CHANGELOG.md`, `docs/logs/`, `archived/`) still points at an item of
+  `docs/open-work.md`.
 - Keep the home page's `build-date` stamp in sync with the committer's calendar
   date of the commit being created: `YYYYMMDD` text and `YYYY-MM-DD` in its
   `datetime` attribute. `git show -s --format=%cs HEAD` shows the existing
@@ -111,7 +119,9 @@ This file provides repository guidance for agents working in this repository.
     rule.
 - Do not otherwise publish or alter external GitHub state unless explicitly
   asked: opening, editing or merging a pull request, commenting, and anything
-  else beyond the push above. The one further exception is closing an issue:
+  else beyond the push above. Opening an issue for open work is an
+  exception (the first rule on open work, above). The one further exception
+  is closing an issue:
   Claude on an Opus or Fable model, and Codex on an Astra or Sol model, may
   close an issue without being asked. Any other agent or model still needs an
   explicit request to close one, and so does every other change to GitHub
@@ -130,6 +140,32 @@ This file provides repository guidance for agents working in this repository.
     carried the link had it removed that day.
 - Report browser/manual-test limitations clearly when a check cannot be
   automated.
+
+## North Star
+
+Moved here from `NextSession.md` on 2026-12-09, when that file was cut to
+what comes next.
+
+Make the emulator behave as closely as practical to the original
+AMICO 2000. Prefer evidence from the monitor ROM, the Sperimentare manual
+and observed hardware over convenience. In order: the board's behaviour;
+the NMOS 6502's; small targeted checks of both; the cassette; large
+conformance projects last. Where the emulator cannot do what the board
+does, say so in Known Limitations; the owner asked on 2026-12-09 for the
+displays and the interrupt vectors to be as authentic as possible, and
+for the quirks that remain to be documented.
+
+It is for two kinds of visitor: people who had one forty and more years
+ago, Italian and often without English, and people who program today and
+have never worked a processor by hand. The test for anything meant to help
+either: it may make the machine easier to approach, and must not make the
+machine easier than it was. Putting a program's bytes in memory for a
+visitor passes. A button that runs the program does not, and neither would
+an assembler. The test is about the emulator, the page a visitor works at;
+Amico is a tool beside the board and is not judged by it. Since 2026-12-07
+it has a page of its own, which the emulator's page links to and takes
+bytes from, and nothing more: the emulator still has no assembler and
+starts no program.
 
 ## Project Overview
 
@@ -175,14 +211,14 @@ python3 -m http.server 8000
 
 ## Code Architecture
 
-The project consists of six modular JavaScript files, and `index.html`, which
+The project consists of seven modular JavaScript files, and `index.html`, which
 besides loading them draws the board; see Board Artwork under Important
 Implementation Notes. The guide is two more pages with no script,
 `guide.html` in English and `guida.html` in Italian. `compiler/` is a tool
 beside the emulator's page and no part of it; see Amico under Important
 Implementation Notes. A fourth page, `amico.html`, is where Amico is
 written: it loads the compiler, the scripts in `editor/`, and three of the
-six files above for the tape and the sound; see The Amico Page.
+files above for the tape and the sound; see The Amico Page.
 
 ### 1. cpu6502.js (~1100 lines)
 Complete 6502 CPU interpreter implementing:
@@ -215,11 +251,17 @@ Machine emulation layer that connects CPU to hardware:
   - $FD01 (Port B): Digit select bits 0-5 / Keyboard row scan bits 0-3.
     Also bit 0, low to clear the cassette latch; bits 5 and 6, the level sent
     to the recorder; and bit 7, which enables the phase LEDs
-  - $FD02 (Port C): Expansion port (unused)
-  - $FD03: Control register. Bit 4 of a mode word is Port A's direction,
-    which only the phase LEDs depend on
+  - $FD02 (Port C): Expansion port. Nothing on the board uses it; a
+    loudspeaker can be wired to it, `connectSpeaker()`
+  - $FD03: Control register. A mode word sets the ports' directions: bit 4
+    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. A word with
+    bit 7 clear sets or clears the line of Port C its bits 3-1 name. Neither ROM
+    makes Port B an input or Port C an output. A reset makes all three
+    inputs. Port B's floating lines read high to the TTL they drive,
+    selecting no digit and no key row, but for PB5 and PB6, which REG IN's
+    resistors pull low: `$9F` (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
-  three places the emulator knowingly differs from the chip, are in
+  four places the emulator knowingly differs from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;
   a retyped copy that turns up first in a search has the sheet wrong
 - The cassette interface circuit (#20) is under Cassette Interface Circuit in
@@ -283,8 +325,9 @@ Application initialization and UI:
   key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
   text that anyone can write, so `programFromHash()` reads it strictly: one
   shape, a decoder of its own that takes only the canonical text for its
-  bytes, and a block that lies inside `$0200-$03FB`, below the vectors in
-  RAM. Arriving while the page is open it presses RES first, which keeps
+  bytes, and a block that lies inside `$0200-$07FF`, from where a program
+  starts to the end of the second kilobyte, the vectors at `$03FC` among
+  it, since a long program goes over them. Arriving while the page is open it presses RES first, which keeps
   RAM. It also names the window `amico2000-emulator`, the target of the
   Amico page's link, unless it has a name already, so that a program comes
   back to the emulator the visitor opened that page from. Covered by
@@ -344,6 +387,15 @@ The home page's two languages, exposed as the single global `AmicoLang`.
   say when they refuse something, and `message()` finds it
 - It knows nothing about the machine, and neither machine file knows about
   it. See Two Languages
+
+### 7. speaker.js (~210 lines)
+A loudspeaker on Port C, which the board does not have, exposed as the single
+global `AmicoSpeaker`. See The Loudspeaker on Port C.
+- `render()` turns the levels the machine reports into samples, a plain
+  function that Node tests
+- `createSpeaker()` makes the speaker `main.js` gives to
+  `amico.connectSpeaker()`; it plays through Web Audio, and only while the
+  bench's **Speaker** is On
 
 ## Important Implementation Notes
 
@@ -885,6 +937,50 @@ in headless Chrome, on the board as drawn and in the handheld layout.
 Not tried on a real board. That the lines are free is read from the
 schematic and from what the PROM does with them, not observed.
 
+### The Loudspeaker on Port C
+
+The supplement's Caccia al numero (page 107) plays its clues by ear: "Un
+semplice altoparlante collegato un capo a massa e uno ai piedini della
+porta C permette di avvertire una nota ritmica, che varia di potenza col
+numero dei piedini collegati in parallelo." The board has no loudspeaker,
+and the owner asked on 2026-12-08 for the emulator to have the one the page
+describes, so that the game can be played. It is the bench's **Speaker**,
+Off or On, remembered in `localStorage` under `amico2000.speaker`.
+
+- **What it hears.** All eight of Port C's lines are wired. The machine
+  layer counts those that are outputs and high, 0 to 8, and tells
+  `speaker.level()` with the board's time whenever the count changes
+  (`_driveSpeaker()`). A line that is an input floats and drives nothing,
+  and both ROMs leave Port C an input, so nothing sounds unless a program
+  writes a mode word that makes it an output. RES makes it an input again.
+- **How it sounds.** `render()` makes each sample the level averaged over
+  the sample's own stretch of board time, over 8, through a high-pass at
+  20 Hz, as a loudspeaker's cone does not hold a steady push, and a gain of
+  0.3. So a port left high is silence, and a tone above half the sample
+  rate folds down into one that can be heard more weakly: a 35 kHz square
+  at 48 kHz comes to 13 kHz at a third of the strength single instants
+  would give it. Caccia's tone for a number `d` is 10 `d` + 31 cycles a
+  period, `d` 256 for `$00`: 386 Hz at `$00`, 387 at `$FF`, 19.6 kHz at
+  2 and 24.4 kHz at 1, beyond most ears.
+- **When it plays.** The processor runs a frame at a time, so `main.js`
+  calls `speaker.flush()` once a frame, from `onStateUpdate`, and the
+  frame's sound is played `LATENCY`, 80 ms, behind the board. When the
+  sound would fall behind the sound card or run 0.4 s ahead of it, as
+  after a tab in the background, it starts again from now; RES, which
+  puts the board's clock back to zero, does the same. Nothing is played
+  while it is silent.
+- **Off by default.** The board has none, and a browser starts sound only
+  after a click or a key: the click that switches it on makes the audio
+  context, and a speaker remembered as on waits for the first key or
+  click. A browser with no Web Audio gets the buttons disabled.
+- **Not the cassette.** REG IN and REG OUT are Port B and Port A, and the
+  recorder (`tape-audio.js`) has no sound.
+
+Covered by `tests/speaker.test.js` and `tests/pia-directions.test.js`. In
+headless Chrome, with a script kept outside the repository: off, nothing
+is played; on, Caccia's tone is, in buffers one after another, in both
+languages. No person has listened to it.
+
 ### Board Artwork
 
 The home page draws the board as it is, not as a diagram: every part in
@@ -936,7 +1032,7 @@ unit A; the page follows unit B.
 `btn-reset`, `btn-load`, `led-run`, `reg-pc`, `reg-a`, `reg-x`, `reg-y`,
 `reg-sp`, `reg-flags`, `rom-file`, `display`, `led-d4` to `led-d7`,
 `tape-status`, `ss-switch` and `handheld-panel`, every `.key` by its
-`data-key`, and every `.look-btn` and `.tape-btn`. For the handheld layout it
+`data-key`, and every `.look-btn`, `.tape-btn` and `.speaker-btn`. For the handheld layout it
 also finds the four parts it moves as direct children of `.pcb`:
 `.part.display-block`, `.part.led-bank`, `.part.keyfield.func` and
 `.part.keyfield.hex`. Keep those when redrawing. A pressed key is styled through the
@@ -1283,7 +1379,8 @@ GitHub Pages publishes `master` as it is. Checked on the live site on
   sitemap's addresses against the pages' canonical ones, and the guides'
   `hreflang` pairs.
 
-What it lacks is under item 12 of `docs/open-work.md`.
+What it lacked on 2026-11-23 is in the log of that day, Checking the Site
+for Search Engines.
 
 ### Amico
 
@@ -1293,8 +1390,8 @@ thought experiment, whether such a language was feasible, and Codex built it
 in one prompt. The owner named it and settled its design the same day.
 `docs/amico-design.md` has all of that: what the owner decided, what stays
 out, the small print the owner has not yet seen, and what is not built.
-Read it before changing the language, and `NextSession.md` for which step
-is next.
+Read it before changing the language. What is still to be built in it is
+on GitHub, one issue to a feature.
 
 **It is no part of the emulator's page.** Nothing in `index.html` loads
 it. It runs under Node on another computer, as `amicoc`, and in the
@@ -1348,9 +1445,11 @@ produces a listing, a binary or an `.amtape` image for the board:
   with a line that only it refuses: without them `x = a + b + 4` is one
   dropped check away from compiling as `x = a + b`, and nothing says so.
 - **The supplement's games.** `lander.amico`, `tictactoe.amico`,
-  `battleship.amico`, `asteroids.amico` and `slot.amico` are the
-  supplement's Atterraggio lunare, Filetto, Battaglia navale, Asteroidi
-  and Slot machine written again, at the owner's requests of 2026-12-08,
+  `battleship.amico`, `asteroids.amico`, `slot.amico`, `sevens.amico`,
+  `hunt.amico`, `maze.amico` and `blackjack.amico` are the supplement's
+  Atterraggio lunare, Filetto, Battaglia navale, Asteroidi, Slot machine,
+  Duesette, Caccia al numero, Il labirinto and Il gioco del 21 written
+  again, at the owner's requests of 2026-12-08,
   "as closely as possible to the original if possible, but make
   modifications if not possible". Each says at its top what is not as in
   the original, and why. The originals are transcribed in
@@ -1359,8 +1458,9 @@ produces a listing, a binary or an `.amtape` image for the board:
   transcriptions to it and pins their bytes by SHA-256.
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
-  asteroids and the slot machine against the original, the same keys to
-  both, and Filetto, which does less than its original, in every position
+  asteroids, the slot machine, the two sevens, the number hunt, the
+  maze and the 21 against the original,
+  the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a
   game's top needs a test there that shows it.
@@ -1375,7 +1475,7 @@ What an agent has to know before touching it:
   software. Wherever it is described, a reader must not be able to take it
   for something that came with the machine. Both READMEs say it.
 - **It stays off the emulator's page.** The rule that help must not make
-  the machine easier than it was (North Star, `NextSession.md`) is about
+  the machine easier than it was (North Star, above) is about
   the emulator, and the owner counts it kept. Amico is a tool beside the
   board. Do not load the compiler into `index.html`, or offer it there
   beyond the one link under its buttons. On 2026-12-07 the owner asked for
@@ -1388,6 +1488,13 @@ What an agent has to know before touching it:
 - **No Italian words in the language.** The owner refused them on
   2026-11-23: "Italians prefer English for programming". `compiler/README.md`
   is a document and stays in English, like the others.
+- **The second kilobyte.** A program that fits in the 508 bytes below the
+  vectors at `$03FC` runs on any board. A longer one, built on 2026-12-08
+  as the owner decided, jumps over them to `$0400` and goes on to `$07FF`
+  at most, which needs the RAM expansion; its image holds the vectors,
+  `$FE00` and `$FE30`. `emit.js` lays it out, never splitting an item;
+  `tests/compiler-second-kilobyte.test.js` runs such programs on the
+  board, and the differential test's are a third of them long.
 - **What it has to keep.** A line of source is a handful of instructions
   that someone could key in, and everything a program runs shows in its
   listing. Generated code starts with `CLD`, sets Port A to input before the
@@ -1508,9 +1615,10 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   drawn alike for every example, by drawing the text once by the
   textarea and once by the layer, each in black, and comparing the
   pictures pixel for pixel; with the marks, the Tavola, the Italian
-  and a phone. Some 120 lines down a long program, Chrome draws a pixel
-  or two of a glyph's edge a shade apart in the two, the same on every
-  run; the check allows four such pixels, 24 levels apart at most. A
+  and a phone. Down a long program, from some 60 lines, Chrome draws a
+  pixel or two of a glyph's edge a shade apart in the two, the same on
+  every run; the check allows eight such pixels, 32 levels apart at
+  most, raised from four and 24 for Caccia al numero's six. A
   layer a quarter of a pixel out makes thousands differ, at full
   contrast. `amico-page-keys.mjs` has the list of words, the keys,
   undo, files with CR LF and a list longer than its room.
@@ -1719,8 +1827,7 @@ reproduced every finding before passing any on.
   ```
 
 - **Afterwards.** Findings go where the next session will look: what is
-  open in a line of `NextSession.md`, with its detail in the document that
-  line names, and how it was found in the log. A harness worth
+  open in a GitHub issue, and how it was found in the log. A harness worth
   having goes into `tests/`. No link to any agent's session is published,
   as everywhere (Agent Operating Contract); saying which agents did the
   work is fine.
@@ -1765,7 +1872,7 @@ reproduced every finding before passing any on.
    the same drawing moved across. The displays do not show the 31 ms blink a
    real board gives when a key is pressed, nor any other dark time under a
    tenth of a second, and a digit a program lights one segment at a time
-   shows only the last; see items 14 and 16 of `docs/open-work.md`. On a phone or tablet held upright the parts
+   shows only the last; see issue #62. On a phone or tablet held upright the parts
    a person works are rearranged into one column (see Handheld Layout); in a
    desktop window narrower than about 800 pixels the board keeps its size and
    pans sideways, as before. The drawing has been looked at in Chrome only,
@@ -1782,6 +1889,10 @@ reproduced every finding before passing any on.
 9. **The Amico page**: its sounds have never been played into a real
    board, and it has been tried in headless Chrome only, on no real phone
    or tablet. See The Amico Page
+10. **The loudspeaker on Port C** has been heard by no person: headless
+   Chrome was seen to play the buffers, which says nothing of how they
+   sound. Nothing compares it with a real board and loudspeaker. See The
+   Loudspeaker on Port C
 
 ## Keyboard Mappings
 

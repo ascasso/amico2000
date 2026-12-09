@@ -1,0 +1,23 @@
+# Title: Caccia al numero
+# Source: Sperimentare supplement, PDF page 107, Appendice 2
+# Status: verified (four independent readings of the scan agree but at 02D2,
+# damaged on the page; three readings and the code have DD, one D0)
+# Load address: 0200
+# Entry point: 0200
+# Notes: plays its clues on Port C, where the page has a loudspeaker wired.
+# See README.md, Duesette and Caccia al numero.
+@0200
+E6 F9 E6 FA E6 FB 20 0C FF E6 04 20 DA FE 20 57
+FF C9 14 F0 02 D0 E9 A9 7F 85 08 A2 05 A9 08 95
+8F CA 10 FB A5 04 85 07 85 03 A9 00 85 06 E6 04
+20 7E FF E6 01 D0 F9 A9 92 8D 03 FD A0 FF A6 03
+8C 02 FD CA D0 FD C8 F0 F5 E6 01 D0 EF 20 DA FE
+20 57 FF C9 10 10 07 AA 45 04 F0 BB D0 0A A5 04
+29 2F 29 2F F0 B1 D0 C6 8A A2 04 06 F9 CA D0 FB
+05 F9 85 F9 29 0F A8 B9 EA FF A6 06 95 93 A9 01
+C5 06 F0 06 E6 06 D0 A6 D0 9E A5 F9 38 E5 07 F0
+1F 10 05 49 FF 18 69 01 AA 38 E5 03 10 05 49 FF
+18 69 01 C5 08 10 05 85 08 8A D0 DC A9 00 F0 B4
+A9 92 8D 03 FD A0 FF A6 00 8C 02 FD CA D0 FD C8
+F0 F5 E6 00 D0 EF A9 10 85 01 20 7E FF C6 01 D0
+F9 F0 DD

@@ -56,6 +56,8 @@ They establish the workflow and are easier to check:
 | `battaglia-navale-0200.hex` | verified | PDF page 110, Appendix 2 | `0200` | Battleship on an 8 x 8 sea; a hit can be counted twice, see below. |
 | `asteroidi-0200.hex` | verified | PDF page 102, Appendix 2 | `0200` | A ship steered through falling asteroids; its field runs into its own code, see below. |
 | `slot-machine-0200.hex` | verified | PDF page 111, Appendix 2 | `0200` | Three reels and 25 tokens; no fault found, see below. |
+| `duesette-0200.hex` | verified | PDF page 106, Appendix 2 | `0200` | Two digits made alike key by key; "settematto" is not as the page says, see below. |
+| `caccia-al-numero-0200.hex` | verified | PDF page 107, Appendix 2 | `0200` | A number found by ear on Port C; the keys are read once a round, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -239,3 +241,253 @@ It drives its five digits with Port B at `$0A`, `$0C`, `$0E`, `$10` and
 lit nothing. On the board that bit is the cassette latch's clear and
 has nothing to do with the displays; the emulator was put right the same
 day (`CHANGELOG.md`, Fixed).
+
+## Duesette and Caccia al numero
+
+The owner asked on 2026-12-08 for the next two games of Appendice 2,
+Duesette (page 106) and Caccia al numero (page 107), to be treated as
+Asteroidi and Slot machine were. This is what reading and running them
+found; `tests/manual-games.test.js` holds it. Caccia plays its clues on a
+loudspeaker wired to Port C, which the board does not have; the emulator
+was given one for it the same day (`CHANGELOG.md`, Added).
+
+**How they were read.** Cut from the scan at 400 dpi and read four times,
+by the session on Claude Sonnet and by subagents on Claude Opus, Claude
+Haiku and Claude Fable, none seeing another's reading. They agreed on 368
+of 369 bytes. The other is the last of Caccia al numero, `$02D2`, whose
+lower stroke is gone on the page: three readings have `DD`, Opus `D0`.
+The glyph is nearer the table's other D's than its 0's, and `F0 DD` is a
+branch back to `$02B0`, the start of the loop the program ends in, where
+`D0` would land in the judging of a guess. Both listings are code from
+the first byte to the last, with no branch into the middle of an
+instruction.
+
+The faults below were found by a subagent on Claude Fable, which read
+the two programs and ran them, with models of both games held to the
+listings on the board, and reproduced by the session before being
+written here.
+
+**Duesette.** At RUN the six digits' patterns turn over together, all
+256 in ten seconds. REG stops them: the two data digits keep two
+patterns, the left one the model, the right one the model with four of
+its bars turned over (`EOR #$55`), and the address digits go blank. Each
+hex key moves the right digit's bits one place up, losing the top one,
+and lays its own bits over them, as the page says: "modifica il byte già
+presente nella locazione 0094 con l'istruzione ASL e vi si sovrappone
+con l'istruzione ORA". When the right digit's seven bars are the
+model's, the address digits say "bene" and blink. A key is taken once
+however long it is held, and the function keys are passed over. Each
+move adds one to an address digit, from the right, four moves to a
+player, so that from the second round the marks count in binary; the
+program knows no players and no loss. No position is lost for good: any
+pattern can be reached from any other in seven keys.
+
+- **Settematto is not as the page has it.** "Tener presente la
+  possibilità di vittoria anche quando si raggiunge una configurazione
+  uguale a quella del primo display a sinistra (settematto)." The
+  program compares the right digit with its bits moved up, as it does
+  for the model, against the leftmost digit's byte as it is. While the
+  leftmost is blank, in the first three moves, that is a blank right
+  digit. From the fourth move the leftmost holds the count of rounds,
+  and a right digit equal to it never wins, while one of half its value
+  does: seven 0s and a 1, from most models, win at the eighth key with
+  the right digit's top bar against the leftmost's upper right one.
+- **The model is always even.** It is the count at `$04` when REG is
+  read, which goes up by ten a pass of the turning and is left at 0 by a
+  win. From a board switched on, in the emulator, and after every win,
+  only the 128 even models come, and none of them can make the page's
+  settematto, a right digit blank in three moves: that needs a model
+  ending in 5. 38 of the 128 need seven keys, the most there is. A real
+  board's memory may start odd, for the first game, and RES while the
+  segments turn, or during "bEnE", may leave the count odd, in the
+  emulator too: then the page's settematto can come.
+- **RUN for half a second** starts a new game, the page says. RUN is
+  looked at once in each blink, every 1.35 s, and half a second catches
+  it about one time in three; held 1.35 s, always.
+- **The pause between blinks counts in the stack pointer**, with `TXS`
+  and `TSX`, and leaves it at `$01`. At `$0200` nothing comes of it. The
+  page calls the program relocatable, and it is, but not to `$0100`:
+  there the next `JSR` after a win writes over the program's first
+  bytes.
+- A key is taken the moment it closes, with no wait for it to settle;
+  how much a real key bounces is not known.
+
+**Caccia al numero.** At RUN the six digits count; REG hides the quarry
+at the count at `$04`, any number from 00 to FF, and lights the six
+bottom bars. Then, round after round, the bars show for a second, Port C
+sounds 256 periods of a note, all eight lines together, and the keys are
+read once. The note's period is exactly 10 x N + 31 cycles, N the byte
+at `$03` and 256 for 00: 386 Hz for 00, 387 for FF, 1,490 for 40 and
+24,390 for 01. N is the hiding place itself at first, so the first note
+says where the quarry is, and after each guess the distance from it. Two
+hex digits make a guess; they show on the data digits. A guess whose
+distance changed by no less than the last guess's did makes the quarry
+flee: "ogni passo che non sia più breve del precedente provoca la
+fuga". Keyed exactly, it is found: the program squawks for ever, through
+every note, and reads no key; only RES ends it. It is always possible to
+win: the first note's period, keyed as (period - 31) / 10, finds it at
+the first guess.
+
+- **The keys are read once a round**, a moment after each note, and not
+  waited for. A round is 1.07 to 1.72 s, so a short press is lost and one
+  held over two reads is two digits. A key held until its digit shows
+  and then let go works.
+- **The distance goes round from FF to 00.** It is the difference taken
+  as a signed number, so a guess more than 80 away is measured the other
+  way round: with the quarry at 10, F0 sounds as near as 30.
+- **The first step after it hides is measured from the hiding place's
+  own number**, the note's byte, as if the last guess had been 00: for
+  a quarry below 80, a first guess at twice the hiding place is a step
+  of nothing, and the next miss makes it flee, however near.
+- **A step is the change of distance**, not of the guess: the same guess
+  twice, or a jump across the quarry to the same distance, is a step of
+  nothing, after which any miss makes it flee.
+- **Where it goes is a count.** The page's "condizioni imprevedibili":
+  every flight puts it at the count at `$04`, which is the old hiding
+  place plus the rounds since. Left alone, or with a function key at a
+  read, it flees when the count has bits 0 to 3 and 5 clear (`AND
+  #$2F`, written twice in a row, the second doing nothing): to 00, 10,
+  40, 50, 80, 90, C0 or D0, within 48 rounds. A digit equal to the count
+  makes it flee to that digit.
+- **The right number can be refused**, when its second digit is the
+  count at that read: six cases of 5,248 from a fresh hunt, for example
+  hidden at F0, fourteen rounds waited, F and 0, and it flees to 00.
+- Near the quarry the note leaves hearing: 01 to 03 away it is above
+  16 kHz and lasts 11 to 16 ms.
+
+The two were written again in Amico as `sevens.amico` and `hunt.amico`
+(`compiler/examples/`). Each keeps the original's rules, the faults above
+included, and says at its top what it does otherwise.
+
+## Il gioco del 21 and Il labirinto
+
+The owner asked on 2026-12-08 for the rest of Appendice 2 to be taken on
+as Duesette and Caccia al numero were. These are its last two games, Il
+gioco del 21 (page 104, which the catalog had called "Carte" before its
+title was read on the scan) and Il labirinto (page 105). This is what
+reading and running them found; `tests/manual-games.test.js` holds it.
+
+**Where they come from.** Both are Jim Butterfield's, from *The First
+Book of KIM* (Hayden, 1978): Blackjack and Multi-Maze, moved to this
+monitor and this 8255 as Atterraggio lunare was, and the pages are
+translations of the book's descriptions: "KIM uses a 'real' deck of cards
+in this game" is "L'AMICO 2000 usa per questo gioco un 'vero' mazzo di
+carte". The book is at `https://archive.org/details/The_First_Book_of_KIM`
+(opened on 2026-12-08); Multi-Maze's listing and hex dump are on its page
+90, the PDF's page 91. Il labirinto differs from the book in the
+monitor's and the 8255's addresses, the mode word, and six bytes of the
+maze (below). Il gioco del 21 differs in the same addresses, its words
+(SHUFFL, BET? and TOT become CArtE-, PUn? and tot-), and one routine
+added; the book's listing was compared by program from archive.org's
+OCR text of it and, where that did not read clean, by eye.
+
+**How they were read.** Cut from the scan at 400 dpi and read four
+times, by the session on Claude Sonnet and by subagents on Claude Opus,
+Claude Haiku and Claude Fable, none seeing another's reading. They agree
+on 801 of 802 bytes. Haiku read `$02FA` of the 21 as `95`; the page has
+`99`, its second 9 a little broken at the top, and the code wants 99, the
+most tokens there are (`LDY #$99`). Fable also compared all 1,808
+characters of the two tables as pictures, each against every other, and
+found every reading's nearest shapes to be the same character. Il
+labirinto is code and tables from first byte to last. Il gioco del 21 is
+too, but for its last six bytes.
+
+The findings below were made by a subagent on Claude Fable, which read
+the two programs and ran them, with models of both games held to the
+listings on the board: 2,400 hands and 291 shuffles of the 21, 12,989
+moves in 365 mazes. The session ran its scripts again, checked the page
+of the supplement and the page of the book that it cites, and wrote its
+own tests.
+
+**Il gioco del 21 cannot start as printed.** The listing runs from
+`$0200` to `$0401`, across the RAM vectors at `$03FC-$03FF`, and its row
+`03F0` ends in `CA 00 FE 6F F5`, then `0400 =00 60`. `00 FE 6F F5` are a
+board's vectors, NMI `$FE00` and IRQ `$F56F`: the same four bytes end
+the `$03F0` row of five listings in the supplement, among them the
+calculator's on page 99, which steps over them on purpose. Here they
+stand where the routine's own bytes were. The routine at `$03EC`, called
+once at `$0212`, is the Corsa dei cavalli's of page 74, `$02C5`, sixteen
+bytes the same to its `DEX`, and there it goes on `10 F9 60`: `BPL` back
+to its loop and `RTS`. As printed, the `DEX` is followed by `BRK`, which
+goes through the IRQ vector the same row sets to `$F56F`, where there is
+nothing, and the game never deals. On the emulator the CPU stops there.
+So `$03FC-$03FD` were surely `10 F9` and `$03FE` very likely `60`.
+`$03FF` cannot be told, and what `00 60` at `$0400` are for, if anything,
+nothing on the page says. The tests use `10 F9 60` as a stand-in. With
+it in place the vectors are gone: HLT, and single step, jump to `$F910`.
+
+**Il gioco del 21**, with the routine's end in place. RUN: `CArtE-`
+while the pack is shuffled, 0.66 to 1.06 s, not the page's "circa 2
+secondi". Then `PUn?20`, the tokens at the right. A key 1 to 9, and not
+more than the tokens, is the bet; 0, the letters and the function keys
+are passed over. The player's two cards show at the left and the
+dealer's first at the right; F is a ten and every figure. For 1.63 s
+the keys are dead. Then 0 stands and the key one more than the cards
+held, 3, then 4, then 5, draws. Over 21, aces counted 1, is `5bALLA`
+and the bet lost; a fifth card that is not over 21 wins the bet at
+once. On 0, `tot-` and the total, an ace counted 11 if that does not
+pass 21; the dealer then shows both cards and draws, each 1.63 s, while
+under 17, standing on 17 with an ace counted 11 if it fits. Over 21 is
+`5bALLA` and the player wins. Five cards for the dealer win at once,
+against any total, 21 included. Otherwise `tot-` and the dealer's total,
+and the higher wins; a tie changes nothing. The tokens are kept in
+decimal and stop at 99. RES, and AD 0200 RUN, start again with 20.
+
+- **The routine's number is never used.** `$0215` stores it in `$80`,
+  which the shuffle writes before it reads it; Butterfield's own seed,
+  the KIM's timer, goes the same way. The packs depend only on
+  `$81-$85` at RUN, and a shuffle mixes the pack where it lies, so how
+  the hands are played changes nothing either. On the emulator, whose
+  RAM starts at zero, every sitting deals the same packs in the same
+  order, and the first hand is F 2 against an F, with a 2 hidden. What a
+  real board's memory holds when it is switched on is not known.
+- **The first shuffle of a game is uneven.** It swaps each place, 51
+  down to 0, with any of the 52, which does not make every order equally
+  likely, and `$0200` puts the pack in order first, aces at the bottom
+  and the sixteen tens at the top. The first cards of a game are aces
+  0.75 as often as by chance and tens 1.22 as often. Later shuffles,
+  from a mixed pack, are even.
+- **No tokens is `PUn?00` for ever:** no bet can be made. RES.
+- **Keys are not waited for.** A bet key still down 1.63 s later is the
+  key for the third card when it is a 3; a press in those 1.63 s is
+  lost.
+- **The pack is shuffled when fewer than ten cards are left** at the
+  start of a hand, so the last one to nine are never dealt, and a player
+  counting aces, as the page advises, counts against a pack that ends
+  early.
+- The page gives the dealer's total and its rule nowhere, nor that the
+  dealer's five cards win too.
+
+**Il labirinto.** RUN at `$0200`: while the key is down the program
+counts, 11,639 a second, and the displays are dark. When it is let go
+each set bit of the count turns over one pair of cells of the maze, which
+is the program's own bytes at `$02DE-$02FB`: each RUN makes a new maze
+from the last, 256 in all. Each digit is a column of the maze, its three
+bars the rows above, at and below the player, who is the middle bar of
+the third digit, blinking 6.6 times a second. 9, 1, 4 and 6 move up,
+down, left and right, unless the bar that way is lit; a key is one move
+however long it is held; other keys do nothing. The maze scrolls past
+the player, who stays where the page says. RUN in a game is a new maze.
+
+- **Every maze can be left**, in 29 to 61 moves; the printed one in 43.
+  Out is a column four steps past the one gap, where nothing but the
+  player shows, as the page says, in rows 3 to 16. One step further the
+  table at `$0308` shows as wall, and there it stops.
+- **The printed maze is Butterfield's after four RUNs' worth of
+  change.** Six bytes differ from the book's, exactly the pairs of bits 2
+  to 5 turned over: the page was printed from a board the game had been
+  played on. A player never sees it, since RUN changes it first; with 13
+  keyed into `$00D7` and AD 0227 RUN it can be had as printed.
+- **The changes are never undone**: only keying the program in again
+  brings the printed maze back.
+- **`$D5`, the count to the next blink, is never set.** On the emulator
+  page zero is 0 and the player shows at once; on a board the player may
+  be dark for up to 1.6 s.
+
+**On the emulator both show their digits a place out.** Both games write
+a digit's pattern to Port A a few cycles before Port B moves on to that
+digit. A board's eye sees nothing of it, but the emulator takes the
+pattern for the digit still selected and shows it there: the 21 reads
+`PPun?2` for `PUn?20`, and the maze is drawn a digit to the left, with
+two steady bars where out should show nothing. It is GitHub issue #62,
+and the tests read the games' own bytes instead.

@@ -33,10 +33,10 @@ creating runnable program assets.
 | `Traduzione da notazione binaria in esadecimale e viceversa` | 101 | `0200` | Binary/hex conversion exercise; OCR is noisy in the listing. |
 | `Asteroidi` | 102 | `0200` | Game using display segments for an asteroid field. |
 | `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. |
-| `Carte` / blackjack-style card game | 104 | `0200` | Describes a true deck model and betting with tokens. Title needs visual confirmation. |
-| `Labirinto` | 105 | `0200` | Maze game using keypad movement. |
-| `Due sette` | 106 | `0200` | Seven-segment display game; likely useful for display behavior testing. |
-| `Caccia al numero` | 107 | relocatable, first instruction | Uses the user port and an external speaker; useful for 8255 Port C behavior. |
+| `Il gioco del 21` | 104 | `0200` | Blackjack against the board, with tokens; Butterfield's Blackjack for the KIM-1. Title confirmed on the scan; transcribed in `listings/`. |
+| `Il labirinto` | 105 | `0200` | A maze seen a column at a time; Butterfield's Multi-Maze for the KIM-1. Transcribed in `listings/`. |
+| `Duesette` | 106 | `0200` | Make the right data digit's segments the left's, key by key. Title confirmed on the scan; transcribed in `listings/`. |
+| `Caccia al numero` | 107 | `0200`, relocatable | A number found by ear, through a loudspeaker on Port C; transcribed in `listings/`. |
 | `Atterraggio lunare` | 108 | `0200` | Lunar landing game with altitude, velocity, fuel, and keypad thrust. |
 | `Filetto` | 109 | `0100` and `0200` sections | Tic-tac-toe style game against the computer. |
 | `Battaglia navale` | 110 | `0200` | Battleship-style game on an 8 x 8 sea. Title confirmed on the scan. |
@@ -70,3 +70,5 @@ rendered page images.
 | `battaglia-navale-0200.hex` | 110 | verified |
 | `asteroidi-0200.hex` | 102 | verified; its field runs into its code |
 | `slot-machine-0200.hex` | 111 | verified |
+| `gioco-del-21-0200.hex` | 104 | verified; stops at its start as printed |
+| `labirinto-0200.hex` | 105 | verified |

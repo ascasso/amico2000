@@ -1,0 +1,144 @@
+# Two sevens, after "Duesette" in the Sperimentare supplement (Appendice
+# 2, page 106), a game for two. At RUN the segments of every digit turn
+# over; REG stops them, and leaves two patterns on the data digits. The
+# left one is the model. Each hex key changes the right one: its bits move
+# one place up, the top one falls away, and the key's bits are laid over
+# them. Make the right digit what the model is, and the address digits
+# say "bEnE" and blink. A move lights a segment on the address digits, and
+# each player has four, one to a digit from the right; then the other
+# plays. "Settematto" also wins, as the original has it; see below. RUN,
+# held until it is seen, starts again: it is looked at once in a blink.
+#
+# The original's numbers, at the original's places, its digits lit by the
+# monitor's routine as there, and its moves and wins as there; Amico's own
+# variables are from $20. The turning and the blinking keep its pace
+# within a hundredth. Two things in the original are kept though the page
+# says otherwise:
+# - The page has settematto when the right digit is what the leftmost
+#   digit shows. The original compares the right digit with its bits
+#   moved up, as for the model, against the leftmost as it is. While the
+#   leftmost is blank, in the first three moves, that is a blank right
+#   digit, as the page says; after it, a right digit equal to the
+#   leftmost never wins, and one with half its value does.
+# - The model is the count at $04 when REG is read, which goes up by ten
+#   a turn and from a board switched on, or after a win, is even. So the
+#   page's settematto, a right digit blank in three moves, does not come
+#   then. RES while the segments turn may leave the count odd, and then,
+#   here as there, it can.
+# Two things are not as there:
+# - The original counts its pause between blinks in the stack pointer,
+#   which runs down page one and breaks the program if it is moved to
+#   $0100. Here a variable counts it.
+# - Waiting for a key to be let go, the original asks the monitor's quick
+#   test, which answers in a register; Amico takes nothing back from a
+#   call, so here the key routine is asked, which looks row by row. A
+#   showing is two hundredths slower with no key down, and up to four
+#   and a half with one held.
+
+# The count down of the turning segments, 10 to 1.
+byte count at $00
+# The right digit, its bits moved up, for the comparisons.
+byte shifted at $01
+# 1 while a key that has been taken is still down.
+byte held at $03
+# Counts all the time; at REG, where the two patterns come from.
+byte random at $04
+# The address digit the next move lights, 3 to 0, from the right.
+byte move at $05
+# The bytes from $8E: the segments of the six digits are 1 to 6, and the
+# turning goes on into four bytes past them, 7 to 10.
+byte turning[11] at $8e
+# The six digits, from the left; the model and the right digit.
+byte segment[6] at $8f
+byte model at $93
+byte right at $94
+
+# "bEnE", for the four address digits.
+const bene = table byte = $7c, $7b, $37, $7b
+
+loop
+    # The segments turn until REG.
+    loop
+        count = 10
+        loop
+            random = random + 1
+            call $ff7e
+            was = turning[count]
+            turning[count] = was + 1
+            count = count - 1
+            if count == 0
+                break
+            end
+        end
+        call $feda
+        if keypad.read() == keypad.reg
+            break
+        end
+    end
+
+    model = random
+    right = random ^ $55
+    for i in 3..0
+        segment[i] = 0
+    end
+
+    # The moves, four to a round, until a win.
+    move = 3
+    loop
+        call $ff7e
+        if keypad.read() == keypad.none
+            held = 0
+            next
+        end
+        if held != 0
+            next
+        end
+        held = 1
+        call $feda
+        key = keypad.read()
+        if key >= $10
+            next
+        end
+        right = right + right
+        right = right | key
+        shifted = right + right
+        if model + model == shifted
+            break
+        end
+        was = segment[move]
+        segment[move] = was + 1
+        if segment[0] == shifted
+            break
+        end
+        move = move - 1
+        if move == $ff
+            move = 3
+        end
+    end
+
+    # The win: "bEnE", blinking, until RUN.
+    loop
+        call $feda
+        if keypad.read() == keypad.run
+            break
+        end
+        loop
+            call $ff7e
+            random = random + 1
+            if random == 0
+                break
+            end
+        end
+        for i in 0..3
+            segment[i] = bene[i]
+        end
+        for i in 87..1
+            loop
+                random = random + 1
+                if random == 0
+                    break
+                end
+            end
+        end
+    end
+end

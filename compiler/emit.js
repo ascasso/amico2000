@@ -11,6 +11,21 @@ const AmicoEmit = (() => {
 // Both the binary and the annotated assembly are made from these same records.
 const ORIGIN = 0x0200;
 const LIMIT = 0x03fc; // The four bytes here are the monitor's interrupt vectors.
+// The second kilobyte (docs/amico-design.md, The second kilobyte). A board
+// with the RAM expansion, IC13 and IC14 of the supplement's Tabella 10, has
+// RAM up to $07FF. A program longer than the 508 bytes below the vectors
+// starts at $0200 all the same, jumps over them to $0400 and goes on there:
+// the owner chose that over a limit of 508 and over starting at $0400. The
+// image holds the vectors, so a tape of it sets them: NMI to $FE00, the
+// monitor's routine that HLT and single step want, and IRQ to $FE30, the
+// emulator's own power-on value, which GitHub issue #63 leaves the owner
+// to confirm. Loaded into the emulator, the program changes
+// neither.
+const SECOND = 0x0400;
+const END = 0x0800;
+const VECTORS = [0x00, 0xfe, 0x30, 0xfe];
+// The last address the jump over the vectors may start at.
+const JUMP_LAST = LIMIT - 3;
 // The cassette PROM loses the last byte of a block that is one byte longer
 // than a whole number of pages: SAVE takes it, and LOAD stores it, one page
 // too low, and the checksum agrees on both sides (AGENTS.md, Cassette Sound
@@ -42,7 +57,61 @@ function hex(n, width = 2) {
     return n.toString(16).toUpperCase().padStart(width, '0');
 }
 
+// Lays the program out with each branch short where it reaches, and
+// returns the address after it. Which branches become long, and which go
+// by another's JMP, depends on the order they are settled in, and neither
+// order is the shorter for every program: the branches of an `or` all
+// going to one place come out best from the last, their JMP standing after
+// the condition as it did before an `if` holding only a jump became one
+// branch; a few programs come out best from the first. So both are tried,
+// and the shorter kept, from the last if they come to the same.
+function shortest(items, symbols) {
+    const fromLast = settle(items, symbols, true);
+    const fromFirst = settle(items, symbols, false);
+    return fromFirst < fromLast ? fromFirst : settle(items, symbols, true);
+}
+
+const width = (item) => item.bytes ? item.bytes.length : item.long ? 5 : WIDTH[item.mode];
+
+// Lays the program out below the vectors if it fits there, and otherwise
+// over them: the jump over the vectors goes in before the first item that
+// would leave it no room, a branch that reaches across it may grow, and if
+// that leaves the jump no room it goes in an item earlier. It never splits
+// an item, so no instruction or table has the vectors inside it.
 function layout(items, symbols) {
+    const was = items.findIndex((item) => item.gap);
+    if (was >= 0) items.splice(was, 1);
+    let end = shortest(items, symbols);
+    if (end <= LIMIT) return end;
+    const gap = { gap: true };
+    // The jump goes in before the labels of the item it goes before, so
+    // that they name the item at $0400 and not the jump: a table's label is
+    // read from, not jumped to.
+    const before = (index) => {
+        while (index > 0 && items[index - 1].label) index--;
+        return index;
+    };
+    let at = before(items.findIndex((item) => !item.label && item.pc + width(item) > JUMP_LAST));
+    for (;;) {
+        items.splice(at, 0, gap);
+        end = shortest(items, symbols);
+        if (gap.pc <= JUMP_LAST) break;
+        items.splice(at, 1);
+        do at--; while (items[at].label);
+        at = before(at);
+    }
+    if (end > END) {
+        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${END - ORIGIN} fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.`);
+    }
+    return end;
+}
+
+function settle(items, symbols, fromLast) {
+    for (const item of items) {
+        if (item.mode !== 'rel') continue;
+        item.long = false;
+        item.via = undefined;
+    }
     // A forward jump can grow when a branch between it and its destination
     // grows. Recompute addresses until all remaining short branches fit.
     let end;
@@ -51,23 +120,32 @@ function layout(items, symbols) {
         end = ORIGIN;
         for (const item of items) {
             item.pc = end;
-            if (item.label) symbols.set(item.label, end);
+            if (item.gap) end = SECOND;
+            else if (item.label) symbols.set(item.label, end);
             else if (item.bytes) end += item.bytes.length;
             else end += item.long ? 5 : WIDTH[item.mode];
         }
         changed = false;
-        for (const item of items) {
+        const reaches = (item, to) => to - (item.pc + 2) >= -128 && to - (item.pc + 2) <= 127;
+        for (const item of fromLast ? [...items].reverse() : items) {
             if (item.mode !== 'rel' || item.long) continue;
-            const offset = symbols.get(item.arg) - (item.pc + 2);
-            if (offset < -128 || offset > 127) {
+            item.via = undefined;
+            // A branch to an address outside the program, the monitor's
+            // $FE22 when an `if` holds only a `stop`, never reaches.
+            if (typeof item.arg === 'string' && reaches(item, symbols.get(item.arg))) continue;
+            // One that does not reach goes to a JMP to the same place that it
+            // does reach, as a hand would: a JMP of the program's, or the one
+            // in a long branch. Only if there is none does it go round a JMP
+            // of its own. Which JMP is chosen again each time round, since
+            // the code between may have grown.
+            item.via = items.find((other) => other !== item && other.arg === item.arg &&
+                (other.op === 'JMP' ? reaches(item, other.pc) : other.long && reaches(item, other.pc + 2)));
+            if (!item.via) {
                 item.long = true;
                 changed = true;
             }
         }
     } while (changed);
-    if (end > LIMIT) {
-        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${LIMIT - ORIGIN} fit below the interrupt vectors at $03FC.`);
-    }
     return end;
 }
 
@@ -97,6 +175,13 @@ function assemble(items) {
         items.push({ bytes: [FILLER], filler: true });
         layout(items, symbols);
     }
+    // Said at the top, after the variables, which come straight after the
+    // origin.
+    if (items.some((item) => item.gap)) {
+        const text = 'needs the RAM expansion: the program goes on at $0400, over the interrupt vectors at $03FC';
+        listing.splice(1 + variables.size, 0, '; ' + text);
+        rows.splice(1 + variables.size, 0, { kind: 'comment', text });
+    }
     const binary = [];
     // `data` is the item of a table or of the filler, whose bytes are not
     // instructions; a row of them says so, and whether it is the filler.
@@ -116,7 +201,19 @@ function assemble(items) {
     }
     for (const item of items) {
         const { op, mode, arg, pc, line } = item;
-        if (item.label) {
+        if (item.gap) {
+            // The jump is the compiler's, as a CLD at the start is, and the
+            // bytes it jumps over are never run: NOPs, as in the manual's
+            // listings, up to the vectors.
+            row(pc, [OPCODES.JMP.abs, SECOND & 255, SECOND >> 8], 'JMP $' + hex(SECOND, 4), 0);
+            // Eight bytes to a row, as a table has.
+            for (let at = pc + 3; at < LIMIT; at += 8) {
+                const filler = new Array(Math.min(8, LIMIT - at)).fill(FILLER);
+                row(at, filler, '.byte ' + filler.map((b) => '$' + hex(b)).join(', '), 0, {});
+            }
+            note('the interrupt vectors: NMI $FE00, IRQ $FE30');
+            row(LIMIT, VECTORS, '.byte ' + VECTORS.map((b) => '$' + hex(b)).join(', '), 0, {});
+        } else if (item.label) {
             listing.push(item.label + ':');
             rows.push({ kind: 'label', name: item.label, address: pc });
         } else if (item.bytes) {
@@ -128,9 +225,12 @@ function assemble(items) {
                 row(pc + i, bytes, '.byte ' + bytes.map(b => '$' + hex(b)).join(', '), line, item);
             }
         } else {
-            const value = typeof arg === 'string' ? symbols.get(arg) : arg;
+            // A branch that goes by another JMP names where that JMP is: in a
+            // long branch, after its own branch of two bytes.
+            const by = item.via && !item.long ? item.via.pc + (item.via.op === 'JMP' ? 0 : 2) : undefined;
+            const value = by ?? (typeof arg === 'string' ? symbols.get(arg) : arg);
             if (mode !== 'implied' && !Number.isInteger(value)) throw new Error('Undefined assembly operand ' + arg);
-            const operand = typeof arg === 'string' ? arg : '$' + hex(value ?? 0, WIDTH[mode] === 3 ? 4 : 2);
+            const operand = typeof arg === 'string' && by === undefined ? arg : '$' + hex(value ?? 0, WIDTH[mode] === 3 || mode === 'rel' ? 4 : 2);
             if (item.long) {
                 row(pc, [OPCODES[INVERSE[op]].rel, 3], INVERSE[op] + ' *+5', line);
                 row(pc + 2, [0x4c, value & 255, value >> 8], 'JMP ' + operand, line);

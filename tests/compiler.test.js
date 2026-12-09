@@ -140,7 +140,11 @@ test('a table with a constant index folds to a byte, a dynamic lookup includes i
 test('diagnostics identify mistakes and the linker protects the interrupt vectors', () => {
     const full = 'display.data = 1\n'.repeat(126); // 504 bytes plus CLD and JMP.
     assert.equal(compile(full).binary.length, 508);
-    assert.throws(() => compile(full + 'display.scan()'), /511 bytes/);
+    assert.ok(!compile(full).assembly.includes('RAM expansion'));
+    // Three bytes more, and the program goes over the vectors to $0400.
+    const over = compile(full + 'display.scan()');
+    assert.ok(over.assembly.includes('needs the RAM expansion'));
+    assert.deepEqual([...over.binary.slice(0x3fc - 0x200, 0x400 - 0x200)], [0x00, 0xfe, 0x30, 0xfe]);
     for (const [source, error] of [
         ['if 0 == 0\nz = 1\nend\ndisplay.data = z', /Line 4.*assigned variable/],
         ['if display.data == 0\nstop', /Line 1.*Missing end/],
@@ -148,14 +152,14 @@ test('diagnostics identify mistakes and the linker protects the interrupt vector
         ['v = 256', /Line 1.*out of range/],
         ['const a = table byte [n in 0..15] = m', /Line 1.*Unknown table formula/],
         ['stop\nv = 2', /Line 2.*Unreachable/],
-        ['display.data = 1\n'.repeat(140), /508.*interrupt vectors/]
+        ['display.data = 1\n'.repeat(400), /Only 1536 fit from \$0200 to the end of the RAM at \$07FF/]
     ]) assert.throws(() => compile(source), error);
 });
 
 test('the matchstick game plays to both endings on the original board memory map', () => {
     const source = fs.readFileSync(path.join(__dirname, '../compiler/examples/matches.amico'), 'utf8');
     const program = compile(source);
-    assert.equal(program.binary.length, 182);
+    assert.equal(program.binary.length, 176);
     for (const [moves, totals, ending] of [
         ['123333', [0x19, 0x16, 0x12, 0x08, 0x04, 0x01], '5afe01'],
         ['33333', [0x17, 0x13, 0x09, 0x05, 0x01], 'dead01']
@@ -1008,12 +1012,14 @@ test('for counts through a range, up or down, and leaves its name one step past 
     assert.equal(bytes('for i in 0..5\ndisplay.data = 1\nend').length, bytes('display.data = 1').length + 12);
     // Fifteen when the branch back has further to go than a branch reaches.
     // With these the README's two numbers are held: 496 bytes of statements
-    // in a for are 511, three too many for the board.
-    const many = (count) => 'display.data = display.data + 1\n'.repeat(count);
+    // in a for are 511, three too many to fit below the vectors.
+    // A sum of five bytes each: one more would be INC, two.
+    const many = (count) => 'display.data = display.data + 2\n'.repeat(count);
     assert.equal(bytes('for i in 0..1\n' + many(10) + 'end').length, bytes(many(10)).length + 12);
     assert.equal(bytes('for i in 0..1\n' + many(40) + 'end').length, bytes(many(40)).length + 15);
     assert.equal(bytes(many(98)).length, 496);
-    assert.throws(() => compile('for i in 0..1\n' + many(98) + 'end'), /^Error: Program needs 511 bytes/);
+    assert.ok(compile('for i in 0..1\n' + many(98) + 'end').assembly.includes('needs the RAM expansion'));
+    assert.equal(compile('for i in 0..1\n' + many(97) + 'end').binary.length, 506);
     // Downwards it is a DEC, and the compare is with one below the last value.
     assert.deepEqual(bytes('for i in 5..1\ndisplay.data = i\nend').slice(7, 13), [0xc6, 0x20, 0xa5, 0x20, 0xc9, 0x00]);
     // A first value that A is known to hold already is not loaded again.
@@ -1106,9 +1112,14 @@ test('break leaves the loop it is in, and next goes round it again', () => {
     assert.deepEqual(fields(zero + 'n = 0\nloop\nn = n + 1\nbreak\nend\ndisplay.data = n'), [0, 0, 1]);
     assert.doesNotMatch(compile('loop\ndisplay.scan()\nbreak\nend').assembly, /JMP flow_1\b/);
     // Each is one jump, three bytes, as the README says.
+    const alone = (word) => bytes(`loop\ndisplay.scan()\nif display.low == 0\ndisplay.data = 1\n${word}\nend\nif display.high == 1\nbreak\nend\nend`).length;
+    assert.equal(alone('break'), alone('') + 3);
+    assert.equal(alone('next'), alone('') + 3);
+    // Alone in an if it is the if's own branch, taken where the jump would
+    // go, and costs nothing over an if that holds nothing.
     const guarded = (word) => bytes(`loop\ndisplay.scan()\nif display.low == 0\n${word}\nend\nif display.low == 1\nbreak\nend\nend`).length;
-    assert.equal(guarded('break'), guarded('') + 3);
-    assert.equal(guarded('next'), guarded('') + 3);
+    assert.equal(guarded('break'), guarded(''));
+    assert.equal(guarded('next'), guarded(''));
 
     // The README's search: where the loop was left says where the code is, and 6 that it is not there.
     const search = (key) => fields('const codes = table byte = 3, 9, 4, 1, 5, 2\n' + zero + `key = ${key}\nfor i in 0..5\n    if codes[i] == key\n        break\n    end\nend\ndisplay.data = i`)[2];
@@ -1207,12 +1218,16 @@ test('all six comparisons, against a number and against a name, to the edges of 
     assert.equal(bytes(against('>', 'y')).length, bytes(against('>=', 'y')).length + 2);
     assert.equal(bytes(against('<=', 'y')).length, bytes(against('<', 'y')).length + 2);
     // That is while the statements under the if are short. Over more than
-    // a branch reaches, each branch that crosses them takes five bytes for
-    // two: `>` has two such, and `<=` one, like the other four.
-    const long = (compare) => bytes(`if display.low ${compare} display.high\n` + 'display.data = display.data + 1\n'.repeat(26) + 'end').length;
-    assert.equal(long('>'), long('>=') + 5);
+    // a branch reaches, a branch that crosses them takes five bytes for two,
+    // a branch round a JMP of its own. `>` has two such, and one goes by
+    // the other's JMP, so both still cost two bytes more: here the
+    // first, forward to the second's.
+    const long = (compare) => bytes(`if display.low ${compare} display.high\n` + 'display.data = display.data + 2\n'.repeat(26) + 'end').length;
+    assert.equal(long('>'), long('>=') + 2);
     assert.equal(long('<='), long('<') + 2);
-    assert.match(compile('if display.low >= display.high\n' + 'display.data = display.data + 1\n'.repeat(26) + 'end').assembly, /BCS \*\+5/);
+    assert.match(compile('if display.low > display.high\n' + 'display.data = display.data + 2\n'.repeat(26) + 'end').assembly,
+        /BCC \$0209 +; \$0205  90 02  line 1\n +BNE \*\+5 +; \$0207  D0 03  line 1\n +JMP flow_1 +; \$0209 .*line 1\n/);
+    assert.match(compile('if display.low >= display.high\n' + 'display.data = display.data + 2\n'.repeat(26) + 'end').assembly, /BCS \*\+5/);
     // Against a number they are the next number's `>=` and `<`, and cost nothing more.
     assert.deepEqual(bytes(against('>', '5')), bytes(against('>=', '6')));
     assert.deepEqual(bytes(against('<=', '5')), bytes(against('<', '6')));
@@ -1493,9 +1508,18 @@ test('inside decimal, + and - count in two decimal digits to a byte', () => {
     const digits = (number) => (Math.floor(number / 10) << 4) | (number % 10);
 
     // The block is SED at its head and CLD at its end, and the sum between is the sum it is anywhere.
+    assert.deepEqual(bytes('decimal\ndisplay.data = display.data + 2\nend'),
+        [0xd8, 0xf8, 0xa5, 0xf9, 0x18, 0x69, 0x02, 0x85, 0xf9, 0xd8, 0x4c, 0x22, 0xfe]);
+    assert.deepEqual(bytes('display.data = display.data + 2'), [0xd8, 0xa5, 0xf9, 0x18, 0x69, 0x02, 0x85, 0xf9, 0x4c, 0x22, 0xfe]);
+    // But for one more: outside a block that is INC, which counts in binary,
+    // and inside it stays a sum, which counts in decimal.
+    assert.deepEqual(bytes('display.data = display.data + 1'), [0xd8, 0xe6, 0xf9, 0x4c, 0x22, 0xfe]);
+    assert.deepEqual(bytes('display.data = display.data - 1'), [0xd8, 0xc6, 0xf9, 0x4c, 0x22, 0xfe]);
     assert.deepEqual(bytes('decimal\ndisplay.data = display.data + 1\nend'),
         [0xd8, 0xf8, 0xa5, 0xf9, 0x18, 0x69, 0x01, 0x85, 0xf9, 0xd8, 0x4c, 0x22, 0xfe]);
-    assert.deepEqual(bytes('display.data = display.data + 1'), [0xd8, 0xa5, 0xf9, 0x18, 0x69, 0x01, 0x85, 0xf9, 0x4c, 0x22, 0xfe]);
+    assert.deepEqual(bytes('decimal\ndisplay.data = display.data - 1\nend'),
+        [0xd8, 0xf8, 0xa5, 0xf9, 0x38, 0xe9, 0x01, 0x85, 0xf9, 0xd8, 0x4c, 0x22, 0xfe]);
+    assert.deepEqual(fields(finished('display.high = $09\ndisplay.low = $09\ndisplay.high = display.high + 1\ndecimal\n    display.low = display.low + 1\nend\ndisplay.data = 0')), [0x0a, 0x10, 0x00]);
     // Neither changes A, so what is in A before the block is in it inside, and after.
     assert.deepEqual(bytes('x = 5\ndecimal\ny = x + 1\nend\ndisplay.data = y'), [0xd8, 0xa9, 0x05, 0xf8, 0x18, 0x69, 0x01, 0xd8, 0x85, 0xf9, 0x4c, 0x22, 0xfe]);
 
@@ -1543,8 +1567,10 @@ test('inside decimal, + and - count in two decimal digits to a byte', () => {
         '    for i in 0..3\n        if i == 1\n            next\n        end\n        t = t + 5\n    end\n    display.data = t\nend';
     assert.deepEqual(fields(finished(inner)).slice(1), [0x12, 0x15]);
     assert.equal(listed(inner, 'CLD'), 2);
-    // The same loop with no block is three bytes shorter: the SED, the CLD at the end, and the one at the break.
-    assert.equal(bytes(leaving).length, bytes('total = 0\nloop\n    total = total + 5\n    if total == $20\n        break\n    end\nend\ndisplay.data = total + $0a').length + 3);
+    // The same loop with no block is six bytes shorter: the SED, the CLD at
+    // the end, and the one at the break; and with no CLD before it, the break
+    // is the if's own branch, three bytes fewer than a branch over a jump.
+    assert.equal(bytes(leaving).length, bytes('total = 0\nloop\n    total = total + 5\n    if total == $20\n        break\n    end\nend\ndisplay.data = total + $0a').length + 6);
 
     // stop needs no CLD: the monitor's entry clears decimal mode itself, and its keys are then what they are.
     assert.deepEqual(bytes('decimal\nstop\nend'), [0xd8, 0xf8, 0x4c, 0x22, 0xfe]);
@@ -1577,7 +1603,8 @@ test('inside decimal, + and - count in two decimal digits to a byte', () => {
     // keypad.press() too: its codes are the same inside a block, and the count of presses beside it is in decimal.
     const presses = 'decimal\n    loop\n        display.low = keypad.press()\n        display.data = display.data + 1\n    end\nend';
     // Three bytes more than the loop alone: SED, and a CLD and a SED at the call. Nothing reaches the block's end, so it has no CLD.
-    assert.equal(bytes(presses).length, bytes('loop\n    display.low = keypad.press()\n    display.data = display.data + 1\nend').length + 3);
+    // Outside the block one more is INC, so the loop alone adds two, a sum the same size as the one inside.
+    assert.equal(bytes(presses).length, bytes('loop\n    display.low = keypad.press()\n    display.data = display.data + 2\nend').length + 3);
     const pressed = rawRun(presses);
     tick(pressed); // The helper first waits to see no key down.
     const codes = [];
@@ -1895,7 +1922,7 @@ test('table segments makes a table from a text, in the manual\'s alphabet for th
     // A step is known by the six bytes changing. The digits are read a little after it, when the copy is
     // done and the emulator has let go of what a digit showed before: it takes no notice of a blank sent
     // to a digit, so a place that turns from a letter to a space goes on showing the letter for a tenth
-    // of a second, where a board would go dark at once (docs/open-work.md, item 14, has this as a fault of the emulator's).
+    // of a second, where a board would go dark at once (GitHub issue #62 has this as a fault of the emulator's).
     const row = () => m.cpu.memory.slice(0x8f, 0x95).join(' ');
     const seen = [];
     const at = [];

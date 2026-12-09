@@ -1,0 +1,209 @@
+# Maze, after "Il labirinto" in the Sperimentare supplement (Appendice 2,
+# page 105), which is Jim Butterfield's Multi-Maze for the KIM-1. We are
+# the blinking middle bar of the third digit, and each digit is a column
+# of the maze: its top bar the cell above us, its middle bar the cell
+# beside us, its bottom bar the cell below. 9 goes up, 1 down, 4 left and
+# 6 right, unless a bar is lit that way; the maze moves past us. Out of
+# the maze, nothing shows but us. RUN, held a moment and let go, makes a
+# new maze from the last one: each RUN turns over some walls, as many as
+# bits were set in a count kept while the key was down.
+#
+# The original's numbers, at the original's places from $D0, with the
+# digits lit by its own scan of the displays, which keeps its pace within
+# three thousandths; Amico's own variables are from $20. Its faults are
+# kept, as part of the game: the count to the first blink at $D5 is not
+# set, so on a board we may not show for a moment; and each digit's
+# pattern goes out before its digit is chosen, which a board's eye does
+# not see and the emulator shows as the digits a place to the left
+# (GitHub issue #62). What is not as there:
+# - The original's maze is its own bytes, changed in place at each RUN,
+#   so that a maze is made from the one before, also after RES. Here the
+#   maze is in page zero, at $A0, put there at the start: each RUN in the
+#   game makes a maze from the last, as there, but AD 0200 RUN starts
+#   again from the maze on the page. The 256 mazes are the same.
+# - While RUN is down the original asks the monitor's quick test whether
+#   a key is down, which answers in a register; Amico takes nothing back
+#   from a call, so here the key routine is asked. The count goes up a
+#   third as fast, so a RUN held as long leaves another count, and
+#   another maze.
+# - The original makes its count go round, with ROL, as it reads the
+#   bits; here the count is left as it was.
+# - The original moves its columns up through the registers; Amico has
+#   no shifts, so here the bytes are added to themselves, and a move
+#   shows 3 ms later.
+
+# The count, kept while RUN is down.
+byte count at $d0
+# Where we are: the column the right-hand digit shows, as the low byte of
+# the original's address of it, $DA to $FE; and the row, 2 at the top to
+# 17 at the bottom.
+byte pointer at $d2
+byte row at $d4
+# Passes of the displays to the next blink, and the scan's wait.
+byte blink at $d5
+byte wait at $d6
+# The last key seen.
+byte last at $d7
+# The six digits, from the right, at every other byte.
+byte digits[12] at $d8
+# The maze, the original's bytes $02DA-$0309: the column the right-hand
+# digit shows at the start, the maze, the six empty columns past its gap,
+# and the first column of the original's table after them, which shows
+# as wall at the very end.
+byte maze[48] at $a0
+# The same, from two bytes on: the next column.
+byte two_on[46] at $a2
+# The 8255.
+byte port_a at $fd00
+byte port_b at $fd01
+byte control at $fd03
+
+const start = table byte = $40, $da, $02, $08, $ff, $ff, $04, $00, $f5, $7f, $15, $00, $41, $fe, $5f, $04, $51, $7d, $5d, $04, $c1, $b6, $15, $14, $77, $d5, $14, $54, $7d, $5e, $05, $00, $fd, $ff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, $05, $0b
+# The walls a RUN turns over, one pair to a bit of the count: the byte of
+# the first, and the bits of it and of the byte two on.
+const places = table byte = $09, $0f, $14, $14, $18, $1c, $1b, $14
+const firsts = table byte = $01, $04, $80, $10, $80, $02, $40, $40
+const seconds = table byte = $02, $02, $40, $01, $10, $04, $80, $10
+# Three cells to bars: above us the top bar, beside us the middle one,
+# below us the bottom one.
+const bars = table byte = $00, $08, $40, $48, $01, $09, $41, $49
+
+for i in 0..47
+    maze[i] = start[i]
+end
+loop
+    # While RUN is down, count.
+    loop
+        count = count + 1
+        if keypad.read() == keypad.none
+            break
+        end
+    end
+    mask = 1
+    for bit in 0..7
+        if count & mask != 0
+            turned = firsts[bit]
+            other = seconds[bit]
+            at = places[bit]
+            cells = maze[at]
+            maze[at] = cells ^ turned
+            cells = two_on[at]
+            two_on[at] = cells ^ other
+        end
+        mask = mask + mask
+    end
+    pointer = $da
+    row = 8
+    # A place in the maze: what shows there, and passes of the displays
+    # until we move or RUN.
+    loop
+        # Each column's two bytes, the first the upper half, are moved up
+        # a place for each row down to ours, a wall coming in at the
+        # bottom, and the three bits that come out at the top, after a wall
+        # above, are the cells above, beside and below us.
+        at = pointer - $da
+        digit = 0
+        loop
+            high = maze[at]
+            at = at + 1
+            low = maze[at]
+            at = at + 1
+            cells = $ff
+            rows = row
+            loop
+                cells = cells + cells
+                if high >= $80
+                    cells = cells | 1
+                end
+                high = high + high
+                if low >= $80
+                    high = high | 1
+                end
+                low = low + low
+                low = low | 1
+                rows = rows - 1
+                if rows == 0
+                    break
+                end
+            end
+            cells = cells & 7
+            digits[digit] = bars[cells]
+            digit = digit + 2
+            if digit == 12
+                break
+            end
+        end
+        loop
+            # Every sixth pass we blink.
+            blink = blink - 1
+            if blink >= $80
+                blink = 5
+                us = digits[6]
+                digits[6] = us ^ $40
+            end
+            # The six digits from the left, each for some 2,000 cycles.
+            control = $89
+            digit = 10
+            loop
+                port_a = digits[digit]
+                port_b = 19 - digit
+                wait = 156
+                loop
+                    wait = wait - 1
+                    if wait == 0
+                        break
+                    end
+                end
+                digit = digit - 2
+                if digit >= $80
+                    break
+                end
+            end
+            call $feda
+            key = keypad.read()
+            if key == last
+                next
+            end
+            last = key
+            if key == keypad.run
+                break
+            end
+            # A lit bar is a wall: above or below us, or beside us to the
+            # right or the left.
+            if key == 9
+                us = digits[6]
+                if us & $01 == 0
+                    row = row - 1
+                    break
+                end
+            end
+            if key == 1
+                us = digits[6]
+                if us & $08 == 0
+                    row = row + 1
+                    break
+                end
+            end
+            if key == 6
+                beside = digits[4]
+                if beside & $40 == 0
+                    pointer = pointer - 2
+                    break
+                end
+            end
+            if key == 4
+                beside = digits[8]
+                if beside & $40 == 0
+                    pointer = pointer + 2
+                    if pointer == 0
+                        pointer = $fe
+                    end
+                    break
+                end
+            end
+        end
+        if last == keypad.run
+            break
+        end
+    end
+end

@@ -3,13 +3,14 @@
 The plan for giving the machine its software, agreed with the owner on
 2026-11-22 as the next piece of work on the site. None of it is built. It
 was the first item of Outstanding in `NextSession.md` until 2026-11-24, and
-the logs up to that day call it "`NextSession.md`, item 1".
+the logs up to that day call it "`NextSession.md`, item 1". Since
+2026-12-09 it is tracked as GitHub issue #85.
 
 The site offers no programs: a visitor meets a board showing `0000 00` and
 has to key in hex, and on a phone, where there is no console, nothing runs
 any other way.
 
-Whatever is built has to pass the North Star's test (`NextSession.md`): it
+Whatever is built has to pass the North Star's test (`AGENTS.md`): it
 may make the machine easier to approach, and must not make the machine
 easier than it was.
 
@@ -90,7 +91,7 @@ easier than it was.
   its own since 2026-11-23, `compiler/examples/slide.amico`, which is
   not this reconstruction: it is compiled, not written by hand, and its
   text is in the manual's alphabet. Writing it showed a fault of the
-  emulator's displays (`docs/open-work.md`, item 14), which spoils any
+  emulator's displays (GitHub issue #62), which spoils any
   sliding text on the emulated displays until it is mended.) The Z in
   the name was shown as a y: of that the owner is certain, without remembering why, since the
   segments of a 2 would have served. The rebuilt program should show a Z

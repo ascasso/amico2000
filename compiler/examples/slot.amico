@@ -104,9 +104,9 @@ loop
         end
         port_b = 0
     end
-    # Half a hundredth of a showing, which the pause above is too coarse
+    # Two hundredths of a showing, which the pause above is too coarse
     # to give: one time round it is five times round every digit's.
-    for idle in 0..2
+    for idle in 0..5
     end
     key = keypad.read()
 

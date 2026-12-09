@@ -56,7 +56,7 @@ to play again.
 
 This adaptation of the manual's game opens with a reply of one, giving the
 human player an opening to discover. Subsequent moves aim to leave one match
-modulo four. It responds as soon as a press is confirmed. Its 182-byte image
+modulo four. It responds as soon as a press is confirmed. Its 176-byte image
 includes debouncing, and it uses five more bytes in zero page. The manual's
 transcribed assembly listing occupies 148 bytes and has different timing and
 opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
@@ -64,12 +64,15 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 ## Games from the supplement
 
 Among the games the supplement's Appendice 2 prints in machine code are a
-lunar lander, Filetto, Battaglia navale, Asteroidi and a slot machine. Each
+lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
+Duesette, Caccia al numero, Il labirinto and Il gioco del 21. Each
 written again here keeps as close to the original as the language allows,
 says at its top where it does not, and starts with `AD 0200 RUN`.
 `tests/amico-games.test.js` plays each on the emulated board: the lander,
-the battleship, the asteroids and the slot machine against the original,
-the same keys to both, and Filetto in every position of the game.
+the battleship, the asteroids, the slot machine, the two sevens, the
+number hunt, the maze and the 21 against the original, the same keys to
+both, and
+Filetto in every position of the game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
 
@@ -85,7 +88,7 @@ What reading and running the originals found, faults included, is in the
   function keys other codes, so that C does not show the fuel, D flies
   again and RUN does not; and a step of the flight takes 7% longer here,
   about 9.7 ms against 9.1, so the same flight is a little slower to
-  watch. It is 447 bytes, where the original is 218: Amico adds a byte at
+  watch. It is 422 bytes, where the original is 218: Amico adds a byte at
   a time, and each carry from one byte of a decimal number to the next is
   a test of its own.
   [Original listing](../docs/manual-extraction/listings/atterraggio-lunare-0200.hex)
@@ -104,7 +107,7 @@ What reading and running the originals found, faults included, is in the
   than 508 bytes of Amico hold. It answers when our key comes up, not after a pause of nearly
   two seconds; its corners and edges come in one order, not one drawn for
   each game; its random numbers are the time we take; and it blinks slowly
-  enough for the emulator to show it. 507 bytes.
+  enough for the emulator to show it. 471 bytes.
   [Original listing](../docs/manual-extraction/listings/filetto-0100.hex)
 - [battleship.amico](examples/battleship.amico) hides a ship of three
   squares in a line in a sea of eight rows by eight columns, and gives
@@ -124,7 +127,7 @@ What reading and running the originals found, faults included, is in the
   that holds decimal digits, and so are the 168 ships it can lay, each as
   likely as there. It keeps only the ship's three squares, since the
   original's sea is in page zero, `$00-$99`, where Amico keeps its
-  variables. 500 bytes, where the original is 334.
+  variables. 468 bytes, where the original is 334.
   [Original listing](../docs/manual-extraction/listings/battaglia-navale-0200.hex)
 - [asteroids.amico](examples/asteroids.amico) is Asteroidi: a ship flies
   into a field of asteroids that comes down the six digits, three rows to
@@ -139,7 +142,7 @@ What reading and running the originals found, faults included, is in the
   49 can be made, 48 on a board just switched on. Here the field comes
   round. And the score is kept apart
   from the display's fields, so that HLT and RUN do not lose it. It drives
-  the digits itself, as the original does. 426 bytes, where the original
+  the digits itself, as the original does. 405 bytes, where the original
   is 278.
   [Original listing](../docs/manual-extraction/listings/asteroidi-0200.hex)
 - [slot.amico](examples/slot.amico) is the slot machine. The two digits on
@@ -155,9 +158,67 @@ What reading and running the originals found, faults included, is in the
   the time between letting go of a key and pressing the next, as there.
   The original's display routine is called from five places; Amico has no
   routines, so this is one loop that shows the displays each time round
-  and does the step of the game the showing is for. 496 bytes, where the
+  and does the step of the game the showing is for. 422 bytes, where the
   original is 209.
   [Original listing](../docs/manual-extraction/listings/slot-machine-0200.hex)
+- [sevens.amico](examples/sevens.amico) is Duesette, a game for two. At
+  RUN the digits' patterns turn over; REG leaves two on the data digits,
+  the left the model. Each hex key moves the right one's bits up a place
+  and lays the key's over them; make it the model and the address digits
+  say "bEnE" and blink. Each player has four moves, each marked on an
+  address digit. It plays as the original, showing for showing, with the
+  same numbers in the same bytes, at its pace within a hundredth while
+  the segments turn and blink, and up to four and a half hundredths
+  slower while it waits for a key to be let go. It keeps the original's "settematto", which is not the page's: a
+  right digit whose bits moved up are the leftmost digit's byte also wins,
+  which in the first three moves is a blank right digit. It counts the
+  pause between blinks in a variable, where the original uses the stack
+  pointer. 272 bytes, where the original is 158.
+  [Original listing](../docs/manual-extraction/listings/duesette-0200.hex)
+- [hunt.amico](examples/hunt.amico) is Caccia al numero, played by ear:
+  on the emulator set the bench's Speaker to On, and on a board wire a
+  loudspeaker from Port C to ground, as the page has it. REG hides a
+  number; in turns the bottom bars show and a note sounds, higher the
+  nearer the number keyed. Each guess has to come nearer by less than the
+  last, or the quarry flees. It plays as the original, read for read of
+  the keys, with the same numbers in the same bytes, a round within a
+  fiftieth of the original's time, and keeps its faults as part of the
+  game: the keys read once a round, and a guess more than 80 away
+  measured the other way round. Amico cannot wait as briefly as the
+  original's `DEX`, so its note counts four at a time, in the time the
+  original takes for four: from 48 up its period is within a thirteenth
+  of the original's, from 100 up within a twenty-fifth, and nearer 0 it is
+  longer. 393 bytes, where the original is 211.
+  [Original listing](../docs/manual-extraction/listings/caccia-al-numero-0200.hex)
+- [maze.amico](examples/maze.amico) is Il labirinto, which is Jim
+  Butterfield's Multi-Maze for the KIM-1. We are the blinking middle bar
+  of the third digit; each digit is a column of the maze, its bars the
+  walls above, beside and below us. 9 goes up, 1 down, 4 left and 6
+  right; out of the maze nothing shows but us. RUN makes a new maze from
+  the last, turning over as many pairs of walls as bits were set in a
+  count kept while it was down. It plays as the original, read for read
+  of the keys, with the same numbers in the same bytes and the same
+  writes to the 8255, at its pace within three thousandths, and keeps its
+  faults. Its maze is in page zero, so AD 0200 RUN starts again from the
+  maze on the page, where the original goes on from the last; and its
+  count goes up a third as fast. 507 bytes, where the original is 288,
+  its maze included.
+  [Original listing](../docs/manual-extraction/listings/labirinto-0200.hex)
+- [blackjack.amico](examples/blackjack.amico) is Il gioco del 21, which
+  is Jim Butterfield's Blackjack for the KIM-1. RUN shuffles the pack,
+  "CArtE-"; then "PUn?" and our tokens. A key 1 to 9 is the bet; 3, 4
+  and 5 draw a card, 0 stands, and the dealer draws to 17. It plays as
+  the original, read for read of the keys, with the same numbers in the
+  same bytes, but for those the original keeps at `$40-$7B`, which are
+  moved up by `$60`, and the same writes to the 8255 but a mode word before
+  each look at the keys; a look at the keys within half a hundredth of
+  the original's time, but up to a sixth slower where a step of the game
+  comes between two. It keeps the
+  original's faults, and leaves out the routine at `$03EC` whose number
+  the game never reads. 1236 bytes, where the original is 514: it needs
+  the RAM expansion, as the original does, and goes on over the vectors
+  at `$03FC`.
+  [Original listing](../docs/manual-extraction/listings/gioco-del-21-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 
@@ -353,7 +414,12 @@ end
 ```
 
 Each `break` and each `next` is one jump, three bytes; one that leaves a
-`decimal` block has a `CLD` before it, and is four.
+`decimal` block has a `CLD` before it, and is four. Alone in an `if` with no
+`else`, as above, one that does not leave a `decimal` block costs nothing
+while the `if`'s branch reaches where the jump would have gone: the branch
+goes there, and the `if` is no longer than one that holds nothing. So does
+a `stop`'s, by a `JMP $FE22` of the program's within its reach, or round
+one of its own.
 
 ## Decimal
 
@@ -597,6 +663,9 @@ An address is `$0000` to `$FFFF`, in hex or in decimal. `$20-$7F` is refused:
 the compiler keeps the program's own variables there. A named location needs
 no assignment before it is read, and is never warned of as unread. Two names
 may be given to one byte, and a row may lie over a named byte or another row.
+A named location over the program's own bytes is refused, since the program
+would change itself as it ran; the interrupt vectors at `$03FC` are not the
+program's, and may be named and set.
 A store into a PROM is lost, as on the board. After a store anywhere in
 `$FD00-$FDFF`, where the 8255 answers, the compiler no longer takes Port A to
 be an input, and the next key read sets it so again. A store by a variable
@@ -614,11 +683,30 @@ when needed. A preceding display scan has already done that work. Normal exit
 goes through `$FE22`, which initializes the monitor before it scans again.
 
 A 6502 branch reaches 127 bytes forward and 128 back. Where one has further
-to go, the compiler writes the opposite branch round a `JMP`, five bytes
-where a branch is two, and the listing shows it as `*+5`. So an `if`, an
-`else if` or a `for` whose statements come to more than that costs three
-bytes more for each branch that has to cross them: one for most conditions,
-and two for a `>` against anything but a literal or a constant.
+to go, it goes to a `JMP` to the same place that it does reach, if there is
+one, and otherwise the compiler writes the opposite branch round a `JMP` of
+its own, five bytes where a branch is two; the listing shows that as `*+5`.
+So an `if`, an `else if` or a `for` whose statements come to more than that
+costs three bytes more: there is one branch to cross them for most
+conditions, and a `>` against anything but a literal or a constant has two,
+one of which goes by the other's `JMP`.
+
+The compiler writes what a hand would where it can see it. `x = x + 1`
+and `x = x - 1` are `INC` and `DEC`, two bytes, for a variable, a display
+field or a byte named in page zero that A does not hold already; a byte
+named above page zero may be a port, and `INC` writes its byte twice. A comparison with zero has no `CMP`
+when whatever put its left side in A set the flags from it, as a load, an
+`AND` or a sum outside `decimal` does, and `x > 0` is `x != 0`. An `if`
+that holds only a `break`, a `next` or a `stop` is one branch (see Loops). A
+and X are not loaded again with a name or a number the compiler knows they
+hold, also where the ways out of an `if` meet; A is known by one name at a
+time, so after `x = 0` a `0` is loaded again. Inside a `decimal` block `+ 1` stays a sum,
+since `INC` counts in binary, and a comparison after a sum keeps its `CMP`,
+since on this 6502 a sum in decimal does not set the flags from its result.
+A program that keeps time by counting its own steps, as the clock and
+Caccia al numero do, keeps the time of the code the compiler writes for
+it: a compiler that writes less may make it quicker, and its count has
+then to be set again.
 
 The compiler resolves branch addresses itself. Using the monitor's branch
 calculator manually while a program is halted can still overwrite saved A,
@@ -627,8 +715,22 @@ belongs to the running program. The original PROM behavior is documented in
 the [monitor review](../docs/monitor-rom-review.md).
 
 Code, used tables, and any input helper share the 508 bytes from `$0200`
-through `$03FB`. A larger image produces a compile error. An image that would
-come to 257 bytes is given one byte of filler at its end: the cassette PROM's
+through `$03FB`, which every board has. A longer program needs the RAM
+expansion, IC13 and IC14 of the supplement's page 44, which the board on the
+emulator's page has. It starts at `$0200` all the same: before the first
+instruction or table that would leave no room below the vectors at `$03FC`,
+the compiler writes `JMP $0400`, NOPs up to the vectors, and the vectors
+themselves, and goes on at `$0400`, to `$07FF` at most: 1536 bytes, the jump
+and the vectors among them. No instruction or table is split; a table that
+does not fit below the vectors goes whole above them. The listing says at
+its top that the program needs the RAM expansion, and the Amico page says so
+beside its size. The vectors are part of the image, so a tape of the program
+sets them: NMI to `$FE00`, the monitor's routine, so that HLT and single step
+work as the manual has them, and IRQ to `$FE30`. Those are the values the
+emulator starts with, so there loading a long program changes neither. A
+larger image produces a compile error. An image that would
+come to 257 bytes, or 513, 769, 1025 or 1281, is given one byte of filler at
+its end: the cassette PROM's
 routines lose the last byte of a block one byte longer than a whole number of
 pages, and their checksum does not notice. The emulator's Instant cassette
 hides that; its Real time cassette and a board do not. Program variables

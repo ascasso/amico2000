@@ -32,11 +32,12 @@ const AmicoProgram = (() => {
     }
 
     // How much there is room for: the code from $0200 up to the vectors at
-    // $03FC, and the variables at $20-$7F. The compiler keeps both limits to
-    // itself and only says them when a program passes one, so they are
-    // written again here, and tests/editor-program.test.js holds them to
-    // what the compiler refuses.
-    const ROOM = Object.freeze({ code: 508, variables: 96 });
+    // $03FC on any board, and up to $07FF, over the vectors, on a board with
+    // the RAM expansion; and the variables at $20-$7F. The compiler keeps
+    // these limits to itself and only says them when a program passes one,
+    // so they are written again here, and tests/editor-program.test.js
+    // holds them to what the compiler does.
+    const ROOM = Object.freeze({ code: 508, expanded: 1536, variables: 96 });
 
     // The number a program is given on a tape. One program to a tape, so 1,
     // which is also what `amicoc --tape` gives it.
@@ -65,6 +66,12 @@ const AmicoProgram = (() => {
             en: '{code} of {codeRoom} bytes, {variables} of {variableRoom} in page zero',
             it: '{code} byte su {codeRoom}, {variables} su {variableRoom} in pagina zero'
         },
+        // "Espansione RAM" is the supplement's, page 44: "Montaggio
+        // dell'espansione RAM".
+        'sizes.expanded': {
+            en: '{code} of {codeRoom} bytes with the RAM expansion, {variables} of {variableRoom} in page zero',
+            it: '{code} byte su {codeRoom} con l’espansione RAM, {variables} su {variableRoom} in pagina zero'
+        },
         'problem.warning': { en: 'Warning. {text}', it: 'Avvertenza. {text}' },
         'problem.go': { en: 'Go to line {line}', it: 'Vai alla riga {line}' },
         'status.refused': {
@@ -84,6 +91,16 @@ const AmicoProgram = (() => {
             it: 'Non è stato possibile leggere {name}.'
         },
         'tavola.own': { en: 'added by the compiler', it: 'aggiunto dal compilatore' },
+        // The two notes of a program that goes on into the second kilobyte;
+        // the supplement calls the four bytes at $03FC "vettori di restart".
+        'tavola.expansion': {
+            en: 'needs the RAM expansion: the program goes on at $0400, over the interrupt vectors at $03FC',
+            it: 'richiede l’espansione RAM: il programma prosegue a $0400, oltre i vettori di restart a $03FC'
+        },
+        'tavola.vectors': {
+            en: 'the interrupt vectors: NMI $FE00, IRQ $FE30',
+            it: 'i vettori di restart: NMI $FE00, IRQ $FE30'
+        },
         'tavola.filler': {
             en: 'one byte more: without it the cassette routines would lose the last byte',
             it: 'un byte in più: senza di esso i programmi di lettura e di registrazione perderebbero l’ultimo byte'
@@ -156,10 +173,17 @@ const AmicoProgram = (() => {
         return found.kind === 'warning' ? say('problem.warning', { text }, language) : text;
     }
 
-    /** The sizes of a compiled program beside the room there is, in words. */
+    /**
+     * The sizes of a compiled program beside the room there is, in words:
+     * below the vectors, or, for a program longer than that, with the RAM
+     * expansion, which it needs.
+     */
     function sizesWorded(sizes, language) {
-        return say('sizes', { code: sizes.code, variables: sizes.variables, codeRoom: ROOM.code, variableRoom: ROOM.variables },
-            language);
+        const expanded = sizes.code > ROOM.code;
+        return say(expanded ? 'sizes.expanded' : 'sizes', {
+            code: sizes.code, variables: sizes.variables,
+            codeRoom: expanded ? ROOM.expanded : ROOM.code, variableRoom: ROOM.variables
+        }, language);
     }
 
     /**
@@ -358,13 +382,18 @@ const AmicoProgram = (() => {
     /**
      * A note of the compiler's in the listing, in the page's language. The
      * compiler writes its listing in English, as `amicoc --asm` does, and the
-     * Tavola shows the same notes; the one it gives, beside a table made from
-     * a text, is worded here. A note this does not know stays as it is, and
+     * Tavola shows the same notes; those it gives, beside a table made from
+     * a text and where a long program jumps over the vectors, are worded
+     * here. A note this does not know stays as it is, and
      * `tests/editor-program.test.js` fails if an example makes one.
      */
     function noteWorded(note, language = 'en') {
         const segments = /^(".*") on the displays$/s.exec(note);
-        return segments ? say('tavola.segments', { text: segments[1] }, language) : note;
+        if (segments) return say('tavola.segments', { text: segments[1] }, language);
+        for (const key of ['tavola.expansion', 'tavola.vectors']) {
+            if (note === STRINGS[key].en) return say(key, {}, language);
+        }
+        return note;
     }
 
     return {
