@@ -3,12 +3,13 @@
 # whose use pages 47 and 48 describe and whose bytes page 51 prints. That
 # one is machine code; this one was written anew in Amico in 2026. The
 # board is the bag the 90 numbers come out of. AD 0200 RUN shows VIA, its
-# V a U. F draws a number not yet out, and shows it on the data digits;
-# after the 90th, F shows FINE. Key a number, two digits on the left, and
-# D says whether it is out: "24 i" for si, "24 o" for no; D with nothing
-# keyed shows 00. E shows how many are out, "09-E". B shows P, and then
-# each C the next number in the order they came out, and "U---" when there
-# are no more. RUN starts a new game; A, AD, DA, + and REG do nothing.
+# V a U, unless RUN goes up at the wrong moment (below). F draws a number
+# not yet out, and shows it on the data digits; after the 90th, F shows
+# FINE. Key a number, two digits on the left, and D says whether it is
+# out: "24 i" for si, "24 o" for no; D with nothing keyed shows 00. E
+# shows how many are out, "09-E". B shows P, and then each C the next
+# number in the order they came out, and "U---" when there are no more.
+# RUN starts a new game; A, AD, DA, + and REG do nothing.
 #
 # The number drawn is where a count stands when F is seen: it goes round
 # all 90, eight on at each showing of the displays, in 0.43 s, and the
@@ -22,8 +23,14 @@
 # E shows 56-E before the first number; near the end every key, not only
 # F, has to be held until the count comes round to a number not out, as
 # long as 0.43 s with one left; a key let go between the look at the keys
-# and the read that follows it is taken for F, and draws; and the RUN that
-# takes a game up again after HLT starts a new one. What is not as there:
+# and the read that follows it is taken for F, and draws, RUN as well,
+# which while it is held starts a new game at every showing and so is
+# looked at and read at every one: let go between the two, it opens the
+# game with 09 drawn in place of VIA; and the RUN that takes a game up
+# again after HLT starts a new one, unless it goes up before the next look
+# at the keys, a few milliseconds after it, as HLT mostly stops the
+# program in the monitor's routine that lights the digits, or near the
+# end, where the looks are rare, a good while later. What is not as there:
 # - It starts at 0200, where the original starts at 0230.
 # - The original keeps the order the numbers came out in at $10 + n, in
 #   page zero, where Amico keeps its variables. Here it is a page up, at
@@ -37,15 +44,23 @@
 #   showing is up to 88 cycles longer, so that 1 to 8 each come up as
 #   often, where in the original 1 comes up the least often of all. A
 #   round of the count is within three thousandths of the original's.
-#   With a key held down, a showing is up to 181 cycles slower or 71
-#   quicker, by the key; and a key let go is taken for F if it goes up in
-#   the 107 to 277 cycles after the look, by the key, where the
-#   original's gap is 103 to 167.
+#   With a key held down and not acted on, a showing is up to 186 cycles
+#   slower or 77 quicker, by the key and the number the count is on. The
+#   showing that acts on a key does the key's work in its own way, and is
+#   from 2108 cycles quicker, E with none out, where the original counts
+#   256 times, to 1062 slower, C with none out; RUN held acts at every
+#   showing, each 696 cycles slower. A key let go is taken for F if it
+#   goes up in the 107 to 277 cycles after the look, by the key, where the
+#   original's gap is 103 to 167: for RUN held, 268 cycles in each showing
+#   of 7085, one moment in 26, where the original's are 167 in 6389, one
+#   in 38.
 # - On a number already out the original asks whether a key is down with
 #   Port A still driving the digits. The emulator reads the keys all the
 #   same, and there the two play alike; on a board whose 8255 gave back
 #   its own pattern, an F held from a number ending in 8 would draw a
-#   second number there and not here.
+#   second number there and not here. With all 90 out this one too calls
+#   the original's routine there, with Port A an output, for its time,
+#   and takes nothing from it.
 # - The original stays in decimal mode, and after HLT the monitor hands
 #   it on to whatever is RUN next (the monitor review, bug 1). Here only
 #   the count's step is in decimal.

@@ -511,7 +511,7 @@ size: 68 of its bytes are NOPs, seven are never reached and four are the
 vectors, and its instructions come to 433 bytes, so the Amico version is
 a sixth longer. Like Filetto it is shorter than its original, but it
 keeps the whole game. The original calls five of its routines from two
-to five places each. The Amico version has none, and does what they do
+to four places each. The Amico version has none, and does what they do
 once, where its loop gathers: each key leaves a number to show and the
 digit to show it from, and one place turns it into two digits. It keeps
 the count in binary beside the original's in decimal, so that it needs

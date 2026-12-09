@@ -8,10 +8,11 @@
 # Entry point: 0230
 # Notes: program 02 on side 2 of the kit's cassette. The page has it loaded
 # at 0200 and started with AD 0230 RUN; 0200 is a routine, and run from there
-# it returns into page zero, where a BRK goes through the IRQ vector below to
-# F56F and nothing. 03FC-03FF are the board's vectors, NMI 00 FE and IRQ
-# 6F F5, which the game does not use; 03F5-03FB are never reached. See
-# README.md, La tombola elettronica.
+# its RTS takes where to go from 0100-0101, which nothing writes. With RAM
+# cleared, as the emulator starts, it returns into page zero, where a BRK
+# goes through the IRQ vector below to F56F and nothing. 03FC-03FF are the
+# board's vectors, NMI 00 FE and IRQ 6F F5, which the game does not use;
+# 03F5-03FB are never reached. See README.md, La tombola elettronica.
 @0200
 A2 00 F8 18 E8 69 99 C9 00 D0 F8 8A 60 AA A9 00
 F8 18 69 01 CA D0 FA 60 EA EA EA EA EA A9 00 AA

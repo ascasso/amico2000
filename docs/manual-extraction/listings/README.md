@@ -502,11 +502,13 @@ games' own bytes.
 The owner asked on 2026-12-09 for Tombola to be taken on as the games of
 Appendice 2 were (#87). It is not one of them. La tombola elettronica is
 the second program on side 2 of the kit's cassette, and the supplement
-ends its chapter on the recorder, Capitolo V, with it: how to load it and
-play it on pages 47 and 48 ("Utilizzo della cassetta registrata"), and its
-512 bytes, `$0200-$03FF`, in a box on page 51, "Codice oggetto ovvero
-lista delle istruzioni che compongono il programma della 'Tombola
-elettronica'". The box has no number; Fig. 35, above it, is a NAND gate.
+has it in its chapter on the recorder, Capitolo V: how to load it and
+play it on pages 47 and 48 ("Utilizzo della cassetta registrata"), before
+the chapter's "Software" and "Esercitazione", and its 512 bytes,
+`$0200-$03FF`, in a box on page 51, the chapter's last printed page,
+"Codice oggetto ovvero lista delle istruzioni che compongono il
+programma della 'Tombola elettronica'". The box has no number; Fig. 35,
+above it, is a NAND gate.
 This is what reading and running it found; `tests/manual-games.test.js`
 holds it.
 
@@ -540,13 +542,18 @@ the wrong byte. The transcription's own correction at `$02BE`, `D5` to
 
 **It starts at `0230`**, as the page says: "La prima istruzione del
 programma è stata caricata nella locazione 0200, mentre l'istruzione di
-inizio è posizionata nella locazione 0230." `$0200` is a routine: AD 0200
-RUN returns into page zero, and the `BRK` there goes through the IRQ
-vector the page prints, `$F56F`, where there is nothing; the emulator's
-CPU stops there. The page's row `03F0` ends in `00 FE 6F F5`, the board's
-vectors, as other listings' rows `03F0` do (Il gioco del 21, above); here
-the code ends at `$03F4` and nothing runs into them. HLT goes through
-`$FE00`, as it should.
+inizio è posizionata nella locazione 0230." `$0200` is a routine, and AD
+0200 RUN ends in its `RTS`, which takes where to go from `$0100-$0101`,
+the foot of the stack, where nothing has been written. The emulator
+clears RAM at power on, so there it returns into page zero, and the
+`BRK` there goes through the IRQ vector the page prints, `$F56F`, where
+there is nothing; the emulator's CPU stops there. On a board those two
+bytes are whatever the RAM holds; with side 2's first program loaded,
+the numbers 00 to 32 at `$0100-$0132`, it goes to `$0101`. The page's
+row `03F0` ends in `00 FE 6F F5`, the board's vectors, as other
+listings' rows `03F0` do (Il gioco del 21, above); here the code ends at
+`$03F4` and nothing runs into them. HLT goes through `$FE00`, as it
+should.
 
 **The game.** AD 0230 RUN: `VIA`, the V a U. F draws a number, which
 shows on the data digits. A number keyed shows on the first two digits,
@@ -563,7 +570,7 @@ round: eight on each pass of the program's loop, in decimal, and past 90
 only the units, with 1 and 2 changed round, so that 83 goes on to 2 and
 84 to 1 and the odd numbers and the even make one round of 90. A pass is
 the monitor's showing of the six digits and the number turned into binary
-by counting, 4.27 to 5.25 ms, and the round takes 0.43 s. The program
+by counting, 4.27 to 5.26 ms, and the round takes 0.43 s. The program
 reads the keys only when that byte stands on a number not yet out, and F
 draws that number. So the number drawn is the first not out that the
 round reaches after the press, and the only chance in it is the moment of
@@ -590,16 +597,30 @@ F 15, which it compares with, E 14, D 13, C 12, B 11, A 10, and RUN 19.
   one; a key up by then reads as no key, 15 in decimal mode, which is F,
   and a number is drawn. A press is rarely so short, but a key that
   bounces open in that tenth of a millisecond would do it; how the board's
-  keys bounce is not known.
-- **HLT and RUN start a new game.** The RUN that resumes it is still down
-  when the program next reads the keys, and RUN is the key for a new game.
-  Only a RUN let go within about a millisecond goes on with the game.
+  keys bounce is not known. RUN needs no short press. While it is held
+  the program starts a new game at every pass, which clears the flag that
+  makes a press count once, and so looks at the keys and reads them at
+  every pass: whenever RUN is let go, it may go up between the two, 167
+  cycles of each pass of 6,389, one moment in 38. The game then opens
+  with `    09` and 9 out, the first number a new game comes to, in place
+  of `VIA`.
+- **HLT and RUN start a new game.** The RUN that resumes it is usually
+  still down when the program next looks at the keys, and RUN is the key
+  for a new game. A RUN let go before that look goes on with the game.
+  HLT mostly stops the program in the monitor's routine that lights the
+  digits, START, which keeps the digit it is on at `$FC`; the monitor's
+  own showing writes there too, and START, taken up again, lights more
+  digits before it returns. At 60 moments of HLT tried with five numbers
+  out, the look came 3.2 to 4.9 ms after the RUN at 52 and under 0.7 ms
+  at the other 8. Near the end, where the keys are looked at rarely, a
+  RUN can be held a good while: with one number left, a RUN of a tenth of
+  a second after HLT went on with the game 35 times in 40.
 - **The draw is not even.** A number's chance is the time from the
   reading before it in the round to its own. For the first number that is
   0.90 of an even chance for 1 and 1.10 for 90, since the counting takes
   longer for higher numbers; with two left, the one after the longer
   stretch of numbers out has on average three chances in four.
-- The rightmost digit is lit about twice as long as the others, 26% of
+- The rightmost digit is lit nearly twice as long as the others, 26% of
   the time against 14%, because the monitor's routine leaves it lit and
   the counting comes next.
 
