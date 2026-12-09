@@ -616,3 +616,7 @@ number ending in 8 drew a second number, 6 times in 102 presses.
 Nothing was tried on a board. The bytes at `$03F5-$03FB`, `99 09 69 A2
 19 69 98`, are never reached, and 57 of the program's 68 NOPs are never
 run; what the seven bytes were is not known.
+
+It was written again in Amico as `tombola.amico` (`compiler/examples/`).
+It keeps the original's rules, the faults above included, and says at
+its top what it does otherwise.

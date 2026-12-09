@@ -1,0 +1,251 @@
+# The electronic tombola, after "La tombola elettronica" in the
+# Sperimentare supplement, program 02 on side 2 of the kit's cassette,
+# whose use pages 47 and 48 describe and whose bytes page 51 prints. That
+# one is machine code; this one was written anew in Amico in 2026. The
+# board is the bag the 90 numbers come out of. AD 0200 RUN shows VIA, its
+# V a U. F draws a number not yet out, and shows it on the data digits;
+# after the 90th, F shows FINE. Key a number, two digits on the left, and
+# D says whether it is out: "24 i" for si, "24 o" for no; D with nothing
+# keyed shows 00. E shows how many are out, "09-E". B shows P, and then
+# each C the next number in the order they came out, and "U---" when there
+# are no more. RUN starts a new game; A, AD, DA, + and REG do nothing.
+#
+# The number drawn is where a count stands when F is seen: it goes round
+# all 90, eight on at each showing of the displays, in 0.43 s, and the
+# keys are looked at only when it stands on a number not yet out, as in
+# the original. The original's numbers, at the original's places, $08 to
+# $0F, worked out in the same order, and the six digits lit by the
+# monitor's routine, as there; Amico's own variables are from $20, and
+# the number keyed in binary at $07, beside the original's in decimal at
+# $09. 505 bytes, below the vectors, so that like the original it needs
+# no RAM expansion. It keeps the original's faults, as part of the game:
+# E shows 56-E before the first number; near the end every key, not only
+# F, has to be held until the count comes round to a number not out, as
+# long as 0.43 s with one left; a key let go between the look at the keys
+# and the read that follows it is taken for F, and draws; and the RUN that
+# takes a game up again after HLT starts a new one. What is not as there:
+# - It starts at 0200, where the original starts at 0230.
+# - The original keeps the order the numbers came out in at $10 + n, in
+#   page zero, where Amico keeps its variables. Here it is a page up, at
+#   $0110 + n, below the stack, which never comes down so far.
+# - To ask whether a key is down the original calls the monitor's quick
+#   test, which answers in a register; Amico takes nothing back from a
+#   call, so here the key routine is asked, which looks row by row and
+#   takes longer. A showing waits that much less after the displays, and
+#   with no key down takes the original's time within ten cycles, but
+#   for the eight numbers after 90: there the wait is left out, and a
+#   showing is up to 88 cycles longer, so that 1 to 8 each come up as
+#   often, where in the original 1 comes up the least often of all. A
+#   round of the count is within three thousandths of the original's.
+#   With a key held down, a showing is up to 181 cycles slower or 71
+#   quicker, by the key; and a key let go is taken for F if it goes up in
+#   the 107 to 277 cycles after the look, by the key, where the
+#   original's gap is 103 to 167.
+# - On a number already out the original asks whether a key is down with
+#   Port A still driving the digits. The emulator reads the keys all the
+#   same, and there the two play alike; on a board whose 8255 gave back
+#   its own pattern, an F held from a number ending in 8 would draw a
+#   second number there and not here.
+# - The original stays in decimal mode, and after HLT the monitor hands
+#   it on to whatever is RUN next (the monitor review, bug 1). Here only
+#   the count's step is in decimal.
+
+# The original's numbers.
+# C: the order of the next number to show, 1 to 91.
+byte next_order at $08
+# The number keyed for D, two decimal digits; 00 is none.
+byte keyed at $09
+# The segments of the two digits of the last number shown.
+byte tens_pattern at $0a
+byte units_pattern at $0b
+# How many numbers are out, 0 to 90.
+byte count at $0c
+# 1 while the key acted on is still down, so that a press counts once.
+byte held at $0d
+# The number F would draw: the count at the last look at the keys.
+byte pending at $0e
+# The count, 1 to 90 in decimal.
+byte walk at $0f
+# The number keyed, in binary.
+byte keyed_bin at $07
+# The order each number came out in, 1 to 90, or 0 if it is not out;
+# 91 to 99, which can be keyed, are never out.
+byte order[100] at $0110
+# The six digits, from the left, and the same from the second, so that
+# right_of[at] is the digit to the right of segment[at].
+byte segment[6] at $8f
+byte right_of[5] at $90
+# The monitor's segments for the sixteen hex digits.
+byte hexdigits[16] at $ffea
+
+const tens_of = table byte [d in 0..9] = d * 10
+const sixteen = table byte [d in 0..9] = d * 16
+
+loop
+    # A new game: none out, and VIA.
+    for i in 0..99
+        order[i] = 0
+    end
+    segment[0] = $3e
+    segment[1] = $30
+    segment[2] = $77
+    segment[3] = 0
+    segment[4] = 0
+    segment[5] = 0
+    keyed = 0
+    tens_pattern = 0
+    units_pattern = 0
+    count = 0
+    held = 0
+    pending = 0
+    next_order = 1
+    walk = 1
+    number = 1
+    loop
+        display.show()
+        # The count eight on, in decimal and in binary; past 90 the units,
+        # but 1 and 2 change places, which makes the odd numbers and the
+        # even one round. The original then turns it into binary by
+        # counting, 11 cycles a unit; here a wait of 11 cycles a unit
+        # keeps that time, less what the key routine takes longer.
+        decimal
+            walk = walk + 8
+        end
+        number = number + 8
+        if number >= 91
+            number = number - 90
+            if number < 3
+                number = number ^ 3
+            end
+            walk = number
+        else
+            wait = number - 8
+            loop
+                wait = wait - 1
+                if wait != 0
+                    next
+                end
+                break
+            end
+        end
+        # On a number out, only a look for a key let go; and when all are
+        # out, the time of the original's look there, and on.
+        if order[number] != 0
+            if count != 90
+                if keypad.read() == keypad.none
+                    held = 0
+                end
+                next
+            end
+            call $feeb
+        end
+        pending = walk
+        if keypad.read() == keypad.none
+            held = 0
+            next
+        end
+        if held != 0
+            next
+        end
+        held = held + 1
+        # The key, read again: let go since the look, it is no key, which
+        # the original, reading in decimal mode, takes for F.
+        key = keypad.read()
+        if key == keypad.run
+            break
+        end
+        if key == $0a
+            next
+        end
+        if key >= $10 and key < keypad.none
+            next
+        end
+        if key == $0d
+            key = keyed
+            if key != 0
+                segment[3] = $5c
+                if order[keyed_bin] != 0
+                    segment[3] = $10
+                end
+                segment[2] = 0
+                keyed = 0
+                next
+            end
+        end
+        # D with nothing keyed is the digit 0 keyed. Every key left starts
+        # with the four address digits dark, and leaves a number to show,
+        # in binary, on the two digits from `at`.
+        segment[0] = 0
+        segment[1] = 0
+        segment[2] = 0
+        segment[3] = 0
+        at = 0
+        tens = 0
+        if key < 10
+            low = keyed & $0f
+            shown = tens_of[low]
+            shown = shown + key
+            keyed_bin = shown
+            high = sixteen[low]
+            keyed = high | key
+        else
+            keyed = 0
+            if key == $0b
+                next_order = 1
+                segment[0] = $73
+                next
+            end
+            if key == $0e
+                # The original makes the count decimal by adding 1 as many
+                # times as it says, which for none is 256 times.
+                shown = count
+                if shown == 0
+                    shown = 56
+                end
+                segment[2] = $40
+                segment[3] = $79
+            else if key == $0c
+                for drawn in 1..90
+                    if order[drawn] == next_order
+                        break
+                    end
+                end
+                if drawn == 91
+                    segment[0] = $3e
+                    segment[1] = $40
+                    segment[2] = $40
+                    segment[3] = $40
+                    next
+                end
+                next_order = next_order + 1
+                shown = drawn
+            else
+                # F, or no key.
+                if count == 90
+                    segment[0] = $71
+                    segment[1] = $30
+                    segment[2] = $37
+                    segment[3] = $79
+                    segment[4] = 0
+                    segment[5] = 0
+                    next
+                end
+                count = count + 1
+                order[number] = count
+                shown = number
+                at = 4
+            end
+        end
+        loop
+            if shown < 10
+                break
+            end
+            shown = shown - 10
+            tens = tens + 1
+        end
+        tens_pattern = hexdigits[tens]
+        units_pattern = hexdigits[shown]
+        segment[at] = tens_pattern
+        right_of[at] = units_pattern
+    end
+end

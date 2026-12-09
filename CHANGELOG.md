@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- La tombola elettronica of the supplement as an example of Amico,
+  `compiler/examples/tombola.amico`, on the Amico page's menu as "The
+  electronic tombola" and "La tombola elettronica" (#87). It plays as its
+  original, the same keys to both, pass for pass of its loop: the same
+  numbers in the same bytes, `$08-$0F`, the order the numbers came out in
+  a page up, at `$0110 + n`, and the same six digits, through a whole
+  game and every key after it, keys pressed at random over several games,
+  the keys near the end, a key let go between the look and the read, and
+  HLT; with no key down a round of its count within three thousandths of
+  the original's 0.43 s. It keeps the original's faults, starts at `0200`
+  where the original starts at `0230`, and makes Port A an input before
+  each look at the keys, which the original does not (#88). 505 bytes,
+  below the vectors, against the original's 512. Asked for by the owner.
 - La tombola elettronica, the second program on side 2 of the kit's
   cassette, whose use the supplement describes on pages 47 and 48 and
   whose 512 bytes it prints on page 51, transcribed in

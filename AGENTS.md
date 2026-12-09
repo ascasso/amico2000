@@ -1505,7 +1505,11 @@ produces a listing, a binary or an `.amtape` image for the board:
   Duesette, Caccia al numero, Il labirinto and Il gioco del 21 written
   again, at the owner's requests of 2026-12-08,
   "as closely as possible to the original if possible, but make
-  modifications if not possible". Each says at its top what is not as in
+  modifications if not possible"; `tombola.amico` is La tombola
+  elettronica, the program on side 2 of the kit's cassette, which the
+  supplement prints at the end of Capitolo V and not in Appendice 2,
+  written again the same way at the owner's request of 2026-12-09 (#87).
+  Each says at its top what is not as in
   the original, and why. The originals are transcribed in
   `docs/manual-extraction/listings/`, whose README says what running them
   found, faults included; `tests/manual-games.test.js` holds the
@@ -1513,7 +1517,7 @@ produces a listing, a binary or an `.amtape` image for the board:
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
   asteroids, the slot machine, the two sevens, the number hunt, the
-  maze and the 21 against the original,
+  maze, the 21 and the tombola against the original,
   the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a
