@@ -58,6 +58,8 @@ They establish the workflow and are easier to check:
 | `slot-machine-0200.hex` | verified | PDF page 111, Appendix 2 | `0200` | Three reels and 25 tokens; no fault found, see below. |
 | `duesette-0200.hex` | verified | PDF page 106, Appendix 2 | `0200` | Two digits made alike key by key; "settematto" is not as the page says, see below. |
 | `caccia-al-numero-0200.hex` | verified | PDF page 107, Appendix 2 | `0200` | A number found by ear on Port C; the keys are read once a round, see below. |
+| `gioco-del-21-0200.hex` | verified | PDF page 104, Appendix 2 | `0200` | Butterfield's Blackjack against the board, with tokens; stops at its start as printed, see below. |
+| `labirinto-0200.hex` | verified | PDF page 105, Appendix 2 | `0200` | Butterfield's Multi-Maze, seen a column at a time; every maze can be left, see below. |
 | `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
 
 Appendix 2 programs should be split into one file per program after visual

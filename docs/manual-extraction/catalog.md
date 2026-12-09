@@ -70,6 +70,8 @@ rendered page images.
 | `battaglia-navale-0200.hex` | 110 | verified |
 | `asteroidi-0200.hex` | 102 | verified; its field runs into its code |
 | `slot-machine-0200.hex` | 111 | verified |
+| `duesette-0200.hex` | 106 | verified |
+| `caccia-al-numero-0200.hex` | 107 | verified |
 | `gioco-del-21-0200.hex` | 104 | verified; stops at its start as printed |
 | `labirinto-0200.hex` | 105 | verified |
 | `tombola-0200.hex` | 51 | verified; starts at 0230, not at its first byte |

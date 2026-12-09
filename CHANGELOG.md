@@ -1469,6 +1469,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The two tables of the transcribed listings name every listing: the
+  listings' README lacked Il gioco del 21 and Il labirinto, and the
+  catalog's Duesette and Caccia al numero, each added with its section
+  but not its row.
 - The displays show what a board's eye would see (#62). Each segment shows
   if it was lit for at least a hundredth of the last sixtieth of a second,
   one frame of the page, where before a digit kept the last pattern it was
