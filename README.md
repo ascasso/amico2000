@@ -361,9 +361,13 @@ The original AMICO 2000 ROM is included for preservation purposes.
    one frame of the page ([#62](https://github.com/ascasso/amico2000/issues/62)).
    Four quirks remain:
    - brightness is not shown;
-   - a dark spell shorter than about two frames, such as the monitor's
-     blink at a key press, is not always seen;
-   - a scan slower than sixty times a second flickers unevenly;
+   - a dark spell shorter than about two frames is not always seen. The
+     monitor's blink at a key press is drawn at every press, for one
+     frame, but a page that draws fewer than sixty frames a second can
+     miss even a dark spell of two;
+   - a segment dark for longer than about a frame between two lightings
+     flickers at the page's frame rate, unevenly; one dark for less is
+     drawn steady, however slow the scan;
    - a digit that changes faster than a frame shows its patterns laid
      over one another, as the eye sees them on a board.
 

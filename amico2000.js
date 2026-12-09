@@ -692,25 +692,46 @@ class Amico2000 {
      * last DISPLAY_WINDOW_CYCLES: a hundredth of the sixtieth of a second
      * before now, which is one frame of the page. So:
      *
-     * - The monitor lights each digit for some 680 cycles every 4,255, and
-     *   Butterfield's scans in Il gioco del 21 and Il labirinto for 2,060
-     *   every 12,400. Both are steady, as on the board. A scan slower than
-     *   sixty times a second flickers, here as there.
+     * - The monitor lights each digit for 657 to 687 cycles every 4,255,
+     *   and Butterfield's scans in Il gioco del 21 and Il labirinto for
+     *   some 2,060 every 12,640 or so. Both are steady, as on the board.
+     * - A segment is drawn dark when less than DISPLAY_VISIBLE_CYCLES of
+     *   the window were lit, not only when the window was wholly dark: a
+     *   steady bar turned off for 16,501 cycles, a frame less 166, is drawn
+     *   dark at the moment it comes on again. So what makes a segment
+     *   flicker is how long it stays dark between two lightings, against a
+     *   frame less 167 cycles, and not the pace of the scan: a bar lit for
+     *   10,254 cycles and dark for 10,257, 48.75 times a second, is never
+     *   drawn dark, and Asteroidi's ship, lit for 5,666 cycles every 34,600,
+     *   flickers.
      * - A pattern put on a digit for a few cycles before the program moves
      *   Port B on, or after it does, is not seen. Those scans write the next
-     *   digit's pattern four cycles before they select it, and the Slot
-     *   machine selects a digit before its pattern; the board's eye sees
-     *   neither, and the emulator once showed the digits a place out.
+     *   digit's pattern a few cycles before they select it, four in the
+     *   originals, and the Slot machine selects a digit before its pattern;
+     *   the board's eye sees neither, and the emulator once showed the
+     *   digits a place out.
      * - A digit turned blank goes dark within a frame, where it used to keep
      *   its letter for a tenth of a second.
      * - A digit lit a segment at a time, as Filetto draws its marks, shows
      *   all of them; a digit whose pattern changes faster than the window
      *   shows all it was given, as a board's does to the eye.
-     * - A dark spell of two frames or more is always drawn, as Filetto's
-     *   58 ms blink is. A shorter one is drawn only when a whole frame falls
-     *   inside it: the monitor's 31 ms while a key bounces darkens all six
-     *   digits at some frame in two presses of three, and at least three of
-     *   them in nine of ten. One well short of a frame is never drawn.
+     * - Looked at sixty times a second, as the page does, a dark spell of
+     *   two frames or more is always drawn, as Filetto's 58 ms blink is. A
+     *   shorter one is drawn when a look falls where less than a hundredth
+     *   of the frame before it was lit, and one of a frame less 167 cycles
+     *   or shorter, in a bar steady around it, never is.
+     * - The monitor's pause while a key bounces, all six digits dark
+     *   together for some 27,300 cycles, is drawn on the page at every
+     *   press, for one frame. The page runs a frame's worth of the
+     *   processor in one go after the key event, so the monitor meets the
+     *   press at the start of a frame, and its pause, which begins 8,500 to
+     *   12,700 cycles later, takes in the whole of the second frame. Looked
+     *   at from an arbitrary moment, as a test may, all six are dark at some
+     *   look in two presses of three, and three or more in nine of ten.
+     * - A page that looks less often runs more than a frame's worth between
+     *   looks, and each look sees the last frame only: at 30 looks a second
+     *   a dark spell of two frames can fall between two looks. The window
+     *   is the eye's sixtieth of a second, not the page's frame.
      *
      * Brightness is not shown: a segment lit for a hundredth of the time is
      * drawn as bright as one lit all of it. Time is counted in CPU cycles,

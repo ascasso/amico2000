@@ -871,7 +871,7 @@ test('Il gioco del 21 with the routine\'s end: CArtE-, Pun?20, and a first hand 
     until(m, [0x025c]);
     assert.equal(words21(m), 'Pun?20');
     const pack = [...m.cpu.memory.slice(0x40, 0x74)];
-    // Waiting for the bet it scans the displays every 12.4 ms, slower than
+    // Waiting for the bet it scans the displays every 12.6 ms, slower than
     // the monitor's 4.3 ms, and is seen steady at every frame for a second.
     for (let frame = 0; frame < 60; frame++) assert.equal(onDisplays(m), 'Pun?20', `frame ${frame}`);
     // On a board switched on, page zero 00, the first hand is F 2 against

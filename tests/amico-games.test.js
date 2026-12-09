@@ -1696,7 +1696,7 @@ const shownAt = (state) => state.split(' ')[3].slice(0, 12);
 const tokensAt = (state) => state.split(' ')[1].slice(2, 4);
 
 /**
- * A hand from a pack stacked at the first PUn?: `order` the cards from the
+ * A hand from a pack stacked at the first Pun?: `order` the cards from the
  * first dealt, as the listing's tests write them, and `bet` the key for it;
  * then each of `moves`, [reads after the bet, key]. `poke` goes in with the
  * pack.
@@ -1807,14 +1807,14 @@ test('after RES and AD 0200 RUN the 21 plays on from the bet as the original doe
     // at the bet, before anything reads them (a review by Codex).
     const both = blackjackBoth(stacked('F283F', '5', [[140, '3']]), 1500, true);
     const first = both.original.seen.findIndex((state) => shownAt(state).startsWith(PUN));
-    assert.ok(first >= 0, 'PUn? came');
+    assert.ok(first >= 0, 'Pun? came');
     assert.notEqual(both.original.seen[first], both.amico.seen[first], 'the two differ before the bet');
     const rest = (game) => ({ ...game, seen: game.seen.slice(first + 1), ports: game.ports.slice(first + 1) });
     sameGame({ original: rest(both.original), amico: rest(both.amico) }, 'a hand after RES');
     assert.equal(tokensAt(both.amico.seen.at(-1)), '15');
 });
 
-test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is PUn?00 for ever', () => {
+test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is Pun?00 for ever', () => {
     // 0, A, a function key and a bet above the tokens are passed over; the
     // bet's byte is written by each key below ten all the same.
     const refused = () => {
@@ -1832,7 +1832,7 @@ test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, a
     assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '5', [[140, '0']], { 0x77: 0x98 }), 1500), 'the cap').at(-1)), '99');
     // A win of 2 on 3 is 5, under ten and no cap.
     assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '2', [[140, '0']], { 0x77: 0x03 }), 1500), 'no cap').at(-1)), '05');
-    // Five tokens, bet and lost: PUn?00, and every bet is refused.
+    // Five tokens, bet and lost: Pun?00, and every bet is refused.
     const none = sameGame(blackjackBoth(stacked('F283F', '5', [[140, '3'], [600, '1'], [610, '9']], { 0x77: 0x05 }), 900), 'no tokens');
     assert.equal(shownAt(none.at(-1)), PUN + 'bfbf');
     assert.equal(tokensAt(none.at(-1)), '00');

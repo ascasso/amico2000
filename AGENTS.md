@@ -308,11 +308,18 @@ Machine emulation layer that connects CPU to hardware:
   digit was lit, after every write to Port A, Port B or the control
   register. While Port A is an input its lines read high, as for the LEDs.
   - **What follows.** The monitor scans each digit every 4.3 ms, and
-    Butterfield's scans every 12.4 ms; both are steady. A pattern on a
-    digit for a few cycles, before or after the program moves Port B on,
-    is not seen. A blanked digit goes dark within a frame. A digit lit a
-    bar at a time shows every bar. The monitor's 31 ms pause while a key
-    bounces shows as the blink a board gives.
+    Butterfield's scans every 12.6 ms or so; both are steady. A pattern on
+    a digit for a few cycles, before or after the program moves Port B
+    on, is not seen. A blanked digit goes dark within a frame. A digit lit
+    a bar at a time shows every bar. The monitor's pause while a key
+    bounces, all six digits dark together for some 27 ms, is drawn on the
+    page at every press, for one frame: the page runs a frame's worth of
+    the processor after the key event, so the pause always takes in the
+    second frame after the press.
+  - **Dark is less than a hundredth lit.** A segment is drawn dark when
+    less than 167 of the window's cycles were lit, so a segment flickers
+    when it stays dark for longer than a frame less 167 cycles between
+    two lightings, whatever the pace of the scan.
   - **Shorter windows.** `getDisplay(window)` looks back over fewer
     cycles, with the same share. That is how a test compares two programs
     a scan at a time.
@@ -1923,10 +1930,18 @@ reproduced every finding before passing any on.
    - brightness is not shown, so a segment lit for a hundredth of the
      time is drawn as bright as one lit all of it;
    - a dark spell shorter than about two frames may fall between frames.
-     The monitor's blink at a key press shows all six digits dark in two
-     presses of three, and at least half of them in nine of ten;
-   - a scan slower than 60 Hz flickers at the page's frame rate,
-     irregularly where a board's flicker is even, as Asteroidi's ship does;
+     On the page the monitor's blink at a key press is drawn at every
+     press, for one frame, because the page runs a frame's worth of the
+     processor after the key event; looked at from an arbitrary moment,
+     all six digits are dark at some frame in two presses of three, and
+     at least half of them in nine of ten. The window is the eye's
+     sixtieth of a second, not the page's frame, so a page drawing fewer
+     than sixty frames a second can miss a dark spell of two frames too;
+   - a segment that stays dark for longer than about a frame between two
+     lightings flickers at the page's frame rate, irregularly where a
+     board's flicker is even, as Asteroidi's ship does. One dark for less
+     is drawn steady, however slow the scan: a bar lit and dark for some
+     10,250 cycles each, 48.75 times a second, never shows dark;
    - a digit changing faster than a frame shows its patterns laid over
      one another, as the eye sees them on a board.
 

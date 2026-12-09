@@ -106,8 +106,9 @@ What reading and running the originals found, faults included, is in the
   line we have begun: the original has room for more in its 614 bytes
   than 508 bytes of Amico hold. It answers when our key comes up, not after a pause of nearly
   two seconds; its corners and edges come in one order, not one drawn for
-  each game; its random numbers are the time we take; and it blinks slowly
-  enough for the emulator to show it. 471 bytes.
+  each game; its random numbers are the time we take; and it blinks more
+  slowly, written when the emulator hid the original's blinking, which
+  the page now shows (#62). 471 bytes.
   [Original listing](../docs/manual-extraction/listings/filetto-0100.hex)
 - [battleship.amico](examples/battleship.amico) hides a ship of three
   squares in a line in a sea of eight rows by eight columns, and gives
@@ -206,7 +207,7 @@ What reading and running the originals found, faults included, is in the
   [Original listing](../docs/manual-extraction/listings/labirinto-0200.hex)
 - [blackjack.amico](examples/blackjack.amico) is Il gioco del 21, which
   is Jim Butterfield's Blackjack for the KIM-1. RUN shuffles the pack,
-  "CArtE-"; then "PUn?" and our tokens. A key 1 to 9 is the bet; 3, 4
+  "CArtE-"; then "Pun?" and our tokens. A key 1 to 9 is the bet; 3, 4
   and 5 draw a card, 0 stands, and the dealer draws to 17. It plays as
   the original, read for read of the keys, with the same numbers in the
   same bytes, but for those the original keeps at `$40-$7B`, which are

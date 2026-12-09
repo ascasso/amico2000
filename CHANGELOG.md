@@ -834,6 +834,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the 21 and the maze in `docs/manual-extraction/listings/README.md`;
   `docs/program-shelf.md`; and the headers of `maze.amico` and
   `tictactoe.amico`, with `editor/examples.js` made again from them.
+  Three reviews then found claims and figures in them that were not so,
+  and they are corrected: the blink at a key press is drawn on the page
+  at every press, not in two presses of three, which is what a look from
+  an arbitrary moment sees; "a dark spell of two frames is always drawn"
+  holds at sixty frames a second; a segment is drawn dark when less than
+  a hundredth of the frame was lit, not only when all of it was dark, and
+  so it is how long a segment stays dark, not the pace of the scan, that
+  makes it flicker; Butterfield's scans repeat every 12.6 ms or so, not
+  12.4; `maze.amico` writes a pattern 11 cycles before its digit, not 4;
+  the 21's word is `Pun?`, with a small u, in the documents, the
+  listings' README and `blackjack.amico`; `compiler/README.md` gives
+  Filetto's slow blink the header's reason; and a test's comment named a
+  method that is gone.
 - `AGENTS.md`, Agent Operating Contract: most of the work is done through
   subagents, at the owner's request. The session that talks with the owner
   plans, briefs, checks and commits; subagents investigate, write, run the
@@ -1445,11 +1458,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one frame of the page, where before a digit kept the last pattern it was
   given for a tenth of a second. Four faults go with it:
   - the 21 and the maze of the supplement no longer show their digits a
-    place out (`PPun?2` for `PUn?20`);
+    place out (`PPun?2` for `Pun?20`);
   - the Slot machine's blank reel no longer shows the tokens' 5;
   - a place of a sliding text turned to a space goes dark within a frame;
-  - Filetto's blink, some 58 ms dark, and the monitor's 31 ms while a key
-    bounces are seen, and a digit lit a bar at a time shows all its bars.
+  - Filetto's blink, some 58 ms dark, and the monitor's blink while a key
+    bounces, all six digits dark together for some 27 ms, are seen; the
+    page draws that one at every press, for one frame. A digit lit a bar
+    at a time shows all its bars.
 
   A digit selected while Port A is an input now shows all seven segments.
   The key columns' pull-ups hold the lines high, as the LEDs already had
