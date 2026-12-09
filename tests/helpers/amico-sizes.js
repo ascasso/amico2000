@@ -39,30 +39,42 @@ for (const file of ['compile.js', 'emit.js']) {
 const before = require(path.join(old, 'compile.js'));
 const after = require(path.join(ROOT, 'compiler/compile.js'));
 
-// How long a program is, as one number to compare: a byte of page zero
-// counts for more than any program's code, and a program too long for the
-// board for more than any that fits. A refusal for another reason is its
-// message, which has to be the same from both.
+// How long a program is: its code and its bytes of page zero, or, for a
+// program too long for the board, the code it needed and `zero` null. A
+// refusal for another reason is its message, which has to be the same from
+// both.
 function size(compiler, source) {
     try {
         const { binary, rows } = compiler.compile(source);
-        return { code: binary.length, zero: rows.filter((row) => row.kind === 'variable').length, rank: binary.length + 1000 * rows.filter((row) => row.kind === 'variable').length };
+        return { code: binary.length, zero: rows.filter((row) => row.kind === 'variable').length };
     } catch (error) {
         const needs = /^Program needs (\d+) bytes/.exec(error.message);
-        return needs ? { code: Number(needs[1]), zero: null, rank: 1e6 + Number(needs[1]) } : { refused: error.message };
+        return needs ? { code: Number(needs[1]), zero: null } : { refused: error.message };
     }
+}
+
+// 'longer', 'shorter' or 'same'. Code and page zero are each held on their
+// own: a program with a byte more of code is longer, whatever it saved in
+// page zero, and the other way round. One that fits now and did not is
+// shorter; one that fitted and does not is longer.
+function compared(a, b) {
+    if ((a.zero === null) !== (b.zero === null)) return a.zero === null ? 'shorter' : 'longer';
+    if (b.code > a.code || (b.zero ?? 0) > (a.zero ?? 0)) return 'longer';
+    return b.code < a.code || (b.zero ?? 0) < (a.zero ?? 0) ? 'shorter' : 'same';
 }
 
 const examples = path.join(ROOT, 'compiler/examples');
 console.log('example'.padEnd(18), 'before'.padStart(12), 'after'.padStart(12));
 const shown = ({ code, zero, refused }) => (refused ? 'refused' : code + (zero === null ? ' (too long)' : ' + ' + zero));
+const longer = [];
 for (const file of fs.readdirSync(examples).filter((name) => name.endsWith('.amico')).sort()) {
     const source = fs.readFileSync(path.join(examples, file), 'utf8');
-    console.log(file.padEnd(18), shown(size(before, source)).padStart(12), shown(size(after, source)).padStart(12));
+    const [a, b] = [size(before, source), size(after, source)];
+    console.log(file.padEnd(18), shown(a).padStart(12), shown(b).padStart(12));
+    if (a.refused || b.refused ? a.refused !== b.refused : compared(a, b) === 'longer') longer.push(`${file}: ${shown(a)} before, ${shown(b)} after`);
 }
 
 const tally = { shorter: 0, same: 0, longer: 0, refused: 0, bytesBefore: 0, bytesAfter: 0 };
-const longer = [];
 for (let seed = 1; seed <= Number(count); seed++) {
     for (const scans of [false, true]) {
         const { source } = generate(seed, { long: seed % 3 === 0, scans });
@@ -72,8 +84,9 @@ for (let seed = 1; seed <= Number(count); seed++) {
             tally.refused++;
             continue;
         }
-        if (b.rank > a.rank) longer.push(`seed ${seed}${scans ? ' with scans' : ''}: ${shown(a)} before, ${shown(b)} after`);
-        tally[b.rank < a.rank ? 'shorter' : b.rank > a.rank ? 'longer' : 'same']++;
+        const outcome = compared(a, b);
+        if (outcome === 'longer') longer.push(`seed ${seed}${scans ? ' with scans' : ''}: ${shown(a)} before, ${shown(b)} after`);
+        tally[outcome]++;
         if (a.zero !== null && b.zero !== null) {
             tally.bytesBefore += a.code;
             tally.bytesAfter += b.code;
