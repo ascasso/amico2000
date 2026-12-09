@@ -842,6 +842,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   anything but the history still points at an item of the retired
   document. Every such pointer, in code comments, tests, `maze.amico` and
   the documents, now names its issue.
+- `README.md` brought up to date: nine games of the supplement written
+  again in Amico, not seven; a long program's second kilobyte and the RAM
+  expansion it needs; two more Known Limitations, the displays (#62) and
+  the interrupt vectors at power-on (#63); and where open work is tracked.
 - The owner confirmed on 2026-12-09 that Amico refuses a named location
   over a program's own bytes (`docs/amico-design.md`, The second
   kilobyte).

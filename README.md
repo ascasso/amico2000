@@ -28,10 +28,13 @@ browser, shows each line beside the instructions it became, and puts it in the
 emulator's memory, or gives the bytes to key in on a real board and a sound for
 its cassette interface. The same compiler runs under Node.js on the command
 line. Amico is new: it was written for this project in 2026 and is not ASEL's
-software. Among its examples are seven games of the 1980 Sperimentare
+software. Among its examples are nine games of the 1980 Sperimentare
 supplement written again in it: the lunar lander, Filetto (tic-tac-toe),
-Battaglia navale, Asteroidi, a slot machine, Duesette and Caccia al numero. Each says at its top what it does differently from the
-original.
+Battaglia navale, Asteroidi, a slot machine, Duesette, Caccia al numero,
+Il labirinto (a maze) and Il gioco del 21 (twenty-one). Each says at its top
+what it does differently from the original. A program longer than 508 bytes
+goes on past the interrupt vectors at `$03FC` into the second kilobyte, as
+Il gioco del 21 does, and needs the RAM expansion on a real board.
 
 **In italiano.** Il sito è anche in italiano: un browser impostato sull'italiano
 apre la pagina in italiano, e in alto a destra c'è il collegamento per cambiare
@@ -219,7 +222,7 @@ Chapter V, "L'uso del registratore a cassette":
 | Address | Content |
 |---------|---------|
 | $0000-$03FF | RAM (1KB standard) |
-| $0400-$07FF | RAM (1KB expansion) |
+| $0400-$07FF | RAM (1KB expansion; the board drawn on the page has it) |
 | $FB00-$FCFF | Cassette ROM (fitted at startup, read-only) |
 | $FD00-$FDFF | 8255 PIA (I/O, partially decoded) |
 | $FE00-$FFFF | Monitor ROM (read-only) |
@@ -352,3 +355,21 @@ The original AMICO 2000 ROM is included for preservation purposes.
 3. **Timing Accuracy**: The emulator runs at approximately 1MHz but is not cycle-accurate: each instruction is charged its documented total, with no model of what happens within it. Those per-instruction totals are checked for all 151 documented opcodes, including page-crossing and branch penalties. This is sufficient for the monitor ROM and simple programs. The functional test suite the core passes never looks at cycles, so it says nothing about timing either way.
 
 4. **Untested CPU Areas**: External interrupt *delivery* under load, decimal arithmetic with invalid BCD operands, and undocumented opcodes remain uncovered. Decimal flag semantics and per-instruction timing are covered by targeted checks even though the conformance suite does not reach them. See [`docs/6502-conformance.md`](docs/6502-conformance.md).
+
+5. **Displays**: The displays do not yet show everything a board shows. A
+   digit a program blanks keeps its last letter for a tenth of a second; a
+   blink shorter than that looks steady; a digit lit one segment at a time
+   shows only the last; and a program that writes a digit's pattern just
+   before it selects the digit, as Il gioco del 21 and Il labirinto do,
+   has its digits shown a place out. The aim is to show what a board
+   shows ([#62](https://github.com/ascasso/amico2000/issues/62)).
+
+6. **Interrupt Vectors at Power-On**: The emulator starts the vectors at
+   `$03FC-$03FF` with values of its own, `$FE00` for HLT and `$FE30` for
+   `BRK`, so HLT works without keying anything. A real board's RAM powers
+   up with arbitrary contents, and the manual has the user key the vectors
+   first ([#63](https://github.com/ascasso/amico2000/issues/63)).
+
+What is still open, these included, is tracked as
+[GitHub issues](https://github.com/ascasso/amico2000/issues), one to a
+piece of work.
