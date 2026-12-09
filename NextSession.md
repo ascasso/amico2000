@@ -5,8 +5,7 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-#87, Tombola (La tombola elettronica): its listing is read and run; the
-Amico version and its tests are being written.
+#87, Tombola: built on develop, under review.
 
 ## Waiting for the Owner
 
