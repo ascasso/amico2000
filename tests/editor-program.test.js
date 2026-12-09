@@ -610,9 +610,13 @@ test('loaded by a page after the files it needs, it is one global and makes the 
 test('every note the examples give the listing is worded in Italian on the page', () => {
     let notes = 0;
     // The examples, and the program the review on Codex found the English
-    // in: a table read through a variable is laid out, with its note.
+    // in: a table read through a variable is laid out, with its note. And
+    // a program long enough to go on over the vectors, with the two notes
+    // of the second kilobyte.
     const sign = 'const sign = table segments "A"\ni = 0\ndisplay.data = sign[i]\n';
-    for (const source of [...EXAMPLES.map(example), sign]) {
+    const long = 'x = 0\nloop\n' + '    x = x + 1\n    display.data = x\n'.repeat(120) + 'end\n';
+    assert.ok(AmicoProgram.build(long).binary.length > 508, 'the long program is long');
+    for (const source of [...EXAMPLES.map(example), sign, long]) {
         const built = AmicoProgram.build(source);
         for (const group of AmicoProgram.tavola(source, built.rows)) {
             for (const entry of group.entries) {
@@ -624,7 +628,8 @@ test('every note the examples give the listing is worded in Italian on the page'
             }
         }
     }
-    assert.ok(notes >= 2, notes + ' notes: the sliding text\'s and the sign\'s');
+    assert.ok(notes >= 4, notes + ' notes: the sliding text\'s, the sign\'s and the long program\'s two');
+    assert.equal(AmicoProgram.noteWorded('the interrupt vectors: NMI $FE00, IRQ $FE30', 'it'), 'i vettori di restart: NMI $FE00, IRQ $FE30');
     assert.equal(AmicoProgram.noteWorded('"CIAO" on the displays', 'it'), '"CIAO" sui display');
     // A text with a quote mark, or a line end, inside it is still one text.
     assert.equal(AmicoProgram.noteWorded('"A-B" on the displays', 'it'), '"A-B" sui display');

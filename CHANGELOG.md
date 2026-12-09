@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the interrupt vectors at `$03FC` starts at `$0200` all the same, jumps
   over them to `$0400` and goes on, to `$07FF` at most, on a board with the
   RAM expansion. Its listing says so, and the Amico page gives its size out
-  of 1536 "with the RAM expansion". Its image holds the vectors, `$FE00`
+  of 1536 "with the RAM expansion", and its Tavola gives the listing's
+  two notes about it in Italian too. Its image holds the vectors, `$FE00`
   and `$FE30`, the values the emulator starts with. The emulator takes a
   program handed over from the Amico page anywhere in `$0200-$07FF`. A
   named location over the program's own bytes is now refused. Decided by

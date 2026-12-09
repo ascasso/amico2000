@@ -91,6 +91,16 @@ const AmicoProgram = (() => {
             it: 'Non è stato possibile leggere {name}.'
         },
         'tavola.own': { en: 'added by the compiler', it: 'aggiunto dal compilatore' },
+        // The two notes of a program that goes on into the second kilobyte;
+        // the supplement calls the four bytes at $03FC "vettori di restart".
+        'tavola.expansion': {
+            en: 'needs the RAM expansion: the program goes on at $0400, over the interrupt vectors at $03FC',
+            it: 'richiede l’espansione RAM: il programma prosegue a $0400, oltre i vettori di restart a $03FC'
+        },
+        'tavola.vectors': {
+            en: 'the interrupt vectors: NMI $FE00, IRQ $FE30',
+            it: 'i vettori di restart: NMI $FE00, IRQ $FE30'
+        },
         'tavola.filler': {
             en: 'one byte more: without it the cassette routines would lose the last byte',
             it: 'un byte in più: senza di esso i programmi di lettura e di registrazione perderebbero l’ultimo byte'
@@ -372,13 +382,18 @@ const AmicoProgram = (() => {
     /**
      * A note of the compiler's in the listing, in the page's language. The
      * compiler writes its listing in English, as `amicoc --asm` does, and the
-     * Tavola shows the same notes; the one it gives, beside a table made from
-     * a text, is worded here. A note this does not know stays as it is, and
+     * Tavola shows the same notes; those it gives, beside a table made from
+     * a text and where a long program jumps over the vectors, are worded
+     * here. A note this does not know stays as it is, and
      * `tests/editor-program.test.js` fails if an example makes one.
      */
     function noteWorded(note, language = 'en') {
         const segments = /^(".*") on the displays$/s.exec(note);
-        return segments ? say('tavola.segments', { text: segments[1] }, language) : note;
+        if (segments) return say('tavola.segments', { text: segments[1] }, language);
+        for (const key of ['tavola.expansion', 'tavola.vectors']) {
+            if (note === STRINGS[key].en) return say(key, {}, language);
+        }
+        return note;
     }
 
     return {
