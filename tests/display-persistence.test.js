@@ -111,11 +111,14 @@ test('the key rows and the monitor\'s resting Port B light no digit', () => {
 });
 
 test('a key pressed blinks the displays once, as the monitor waits out its bounce', () => {
-    // While it waits out a key's bounce the monitor stops scanning for some
-    // 31 ms, its longest pause, and on the board the displays blink. The page
-    // shows what was lit in the last sixtieth of a second (#62), so they are
-    // dark for that pause less a frame, once at each press and never while
-    // the key is held or let go. They used to be shown lit throughout.
+    // While it waits out a key's bounce the monitor stops scanning, its
+    // longest pause, and on the board the displays blink: each digit is dark
+    // for some 30,750 cycles, and all six together for some 27,300. The page
+    // shows what was lit in the last sixtieth of a second (#62), so looked at
+    // every millisecond they are all dark for that pause less a frame, 10 or
+    // 11 ms, once at each press and never while the key is held or let go.
+    // They used to be shown lit throughout. The bounds hold the window to a
+    // frame: one of 0.8 of a frame gives 14 ms, and one of 1.2 gives 8.
     const amico = bootedMachine();
     ms(amico, 50);
     for (const key of ['5', 'ArrowUp', '+', 'r']) {
@@ -127,7 +130,7 @@ test('a key pressed blinks the displays once, as the monitor waits out its bounc
         }
         const darkRuns = strip.match(/0+/g) || [];
         assert.equal(darkRuns.length, 1, `one blink holding ${key}: ${strip}`);
-        assert.ok(darkRuns[0].length >= 5 && darkRuns[0].length <= 20, `dark for ${darkRuns[0].length} ms`);
+        assert.ok(darkRuns[0].length >= 9 && darkRuns[0].length <= 13, `dark for ${darkRuns[0].length} ms`);
         // The digits go out and come back one at a time, in the order the
         // monitor drove them, a few milliseconds each way.
         assert.ok(strip.replace(/[06]/g, '').length <= 10, `between: ${strip}`);
@@ -138,6 +141,65 @@ test('a key pressed blinks the displays once, as the monitor waits out its bounc
             assert.equal(lit(amico), 6, `all six lit ${t} ms after letting go of ${key}`);
         }
     }
+});
+
+test('on the page, at sixty frames a second, every key pressed blinks all six displays for one frame', () => {
+    // The page runs a frame's worth of the processor in one go and then
+    // draws it, and a key event comes between two frames, so the monitor
+    // always meets a press at the start of a frame. It stops lighting the
+    // digits 8,500 to 12,700 cycles later, at whatever point of its scan
+    // the press fell, and all six stay dark for some 27,300 cycles: the
+    // whole of the second frame after the press, and no other. The page's
+    // frame is `cyclesPerFrame`, what _runFrame() runs at sixty a second.
+    for (const key of ['5', 'ArrowUp', '+', 'r']) {
+        for (let phase = 0; phase < 4255; phase += 185) {
+            const amico = bootedMachine();
+            assert.equal(amico.cyclesPerFrame, 16667);
+            amico.cpu.run(50000 + phase);
+            let strip = '';
+            const draw = () => {
+                amico.cpu.run(amico.cyclesPerFrame);
+                strip += lit(amico);
+            };
+            for (let n = 0; n < 3; n++) draw();
+            amico.keyDown(key);
+            strip += '|';
+            for (let n = 0; n < 8; n++) draw();
+            amico.keyUp(key);
+            strip += '|';
+            for (let n = 0; n < 8; n++) draw();
+            assert.equal(strip, '666|60666666|66666666', `${key} pressed ${phase} cycles into the monitor's scan`);
+        }
+    }
+});
+
+test('looked at from any moment, the blink at a key press darkens all six at some frame in two presses of three, and three or more in nine of ten', () => {
+    // As a test may look, or a page whose frames fall where they will
+    // against the press: the first look comes at a moment spread evenly
+    // over a frame after the press, the press at moments spread over the
+    // monitor's scan. All six are dark at a look only when the frame before
+    // it falls almost whole inside the 27,300 cycles they are dark together.
+    // 39 and 53 of these 60.
+    const frame = 16667;
+    const presses = 60;
+    let six = 0;
+    let three = 0;
+    for (let k = 0; k < presses; k++) {
+        const amico = bootedMachine();
+        amico.cpu.run(50000 + (k * 7919) % 4255);
+        amico.keyDown('5');
+        amico.cpu.run(Math.floor(k * frame / presses));
+        let least = lit(amico);
+        for (let n = 0; n < 5; n++) {
+            amico.cpu.run(frame);
+            least = Math.min(least, lit(amico));
+        }
+        amico.keyUp('5');
+        if (least === 0) six++;
+        if (least <= 3) three++;
+    }
+    assert.ok(six >= 36 && six <= 44, `all six dark at a frame in ${six} presses of ${presses}`);
+    assert.ok(three >= 50 && three <= 57, `three or more dark at a frame in ${three} presses of ${presses}`);
 });
 
 const PORT_A = 0xFD00;
@@ -192,16 +254,20 @@ test('a segment shows if it was lit for a hundredth of the last frame, and not f
     assert.deepEqual(amico.getDisplay(), [0x06, 0, 0, 0, 0, 0], 'seen until the frame lets it go');
     amico.cpu.cycles += 2 * visible;
     assert.deepEqual(amico.getDisplay(), [0, 0, 0, 0, 0, 0], 'a frame later, dark');
-    // A spell partly before the frame counts for its part in it: lit for
-    // 5,000 cycles, of which the last 100 are in the frame, is not seen.
+    // A spell partly before the frame counts for its part in it, also after
+    // a write has let go of the spells that ended before the frame: lit for
+    // 5,000 cycles, of which the last 334 are in the frame, it is seen, and
+    // with the last 100, not. Spells are let go only at a write that changes
+    // what is lit, so each look here comes after one.
     amico.cpu.write(PORT_A, 0x06);
     amico.cpu.cycles += 5000;
     amico.cpu.write(PORT_A, 0x00);
-    amico.cpu.cycles += Amico2000.DISPLAY_WINDOW_CYCLES - 100;
+    amico.cpu.cycles += Amico2000.DISPLAY_WINDOW_CYCLES - 2 * visible;
+    amico.cpu.write(PORT_B, 0x07);           // no digit
+    assert.deepEqual(amico.getDisplay(), [0x06, 0, 0, 0, 0, 0], '334 cycles of it in the frame');
+    amico.cpu.cycles += 2 * visible - 100;
+    amico.cpu.write(PORT_B, 0x09);           // the leftmost again, with nothing on it
     assert.deepEqual(amico.getDisplay(), [0, 0, 0, 0, 0, 0], 'a hundred cycles of it in the frame');
-    amico.cpu.cycles -= 2 * visible;
-    assert.deepEqual(amico.getDisplay(), [0x06, 0, 0, 0, 0, 0], 'a little earlier, enough of it');
-    amico.cpu.cycles += 2 * visible;
     // Bit 7 of Port A lights no segment: the board does not wire the
     // decimal points.
     amico.cpu.write(PORT_A, 0x86);
@@ -227,6 +293,61 @@ test('a segment shows if it was lit for a hundredth of the last frame, and not f
     assert.equal(amico.display[0], 0x4f, 'the pattern given, at once');
     amico.cpu.cycles += 1000;
     assert.deepEqual(amico.getDisplay(10 * Amico2000.DISPLAY_WINDOW_CYCLES), [0x4f, 0, 0, 0, 0, 0]);
+});
+
+test('the threshold to the cycle: 167 cycles of a frame show and 166 do not, and of the last 2,000 cycles, 21 and 20', () => {
+    // 167 is a hundredth of 16,667, rounded up. Of a shorter window the
+    // share is the same: a hundredth of 2,000 cycles is 20.04, which takes
+    // 21 whole ones. Each is looked at while the spell is still open, and
+    // again when it is closed.
+    for (const [window, seen, unseen] of [[undefined, 167, 166], [2000, 21, 20]]) {
+        for (const [cycles, expected] of [[seen, 0x06], [unseen, 0x00]]) {
+            const amico = quietBoard();
+            amico.cpu.write(PORT_A, 0x06);
+            amico.cpu.write(PORT_B, 0x09);
+            amico.cpu.cycles += cycles;
+            assert.equal(amico.getDisplay(window)[0], expected, `${cycles} cycles lit, open, window ${window}`);
+            amico.cpu.write(PORT_A, 0x00);
+            amico.cpu.cycles += 100;
+            assert.equal(amico.getDisplay(window)[0], expected, `${cycles} cycles lit, closed, window ${window}`);
+        }
+    }
+});
+
+test('a frame begins exactly 16,667 cycles back: a bar lit for more than a frame is seen while 167 of its cycles are in the frame, and not 166', () => {
+    // Lit for longer than a frame, so its spell began before the frame by the
+    // time it closes; then dark. The look comes after a write that lets go of
+    // the spells that ended before the frame, which must keep this one.
+    const amico = quietBoard();
+    const frame = Amico2000.DISPLAY_WINDOW_CYCLES;
+    amico.cpu.write(PORT_A, 0x40);
+    amico.cpu.write(PORT_B, 0x09);
+    amico.cpu.cycles += frame + 1;
+    amico.cpu.write(PORT_A, 0x00);
+    assert.deepEqual(amico.getDisplay(), [0x40, 0, 0, 0, 0, 0], 'just turned off, lit the whole of the frame');
+    amico.cpu.cycles += frame - Amico2000.DISPLAY_VISIBLE_CYCLES;
+    amico.cpu.write(PORT_B, 0x07);           // no digit
+    assert.deepEqual(amico.getDisplay(), [0x40, 0, 0, 0, 0, 0], 'its last 167 cycles in the frame');
+    amico.cpu.cycles += 1;
+    assert.deepEqual(amico.getDisplay(), [0, 0, 0, 0, 0, 0], 'its last 166 cycles in the frame');
+});
+
+test('asking for a shorter window changes nothing the next frame sees', () => {
+    // getDisplay() only reads: spells are let go at a write, never at a look,
+    // however short the stretch it was asked about.
+    const amico = quietBoard();
+    amico.cpu.write(PORT_A, 0x5b);
+    amico.cpu.write(PORT_B, 0x0B);           // the second digit
+    amico.cpu.cycles += 1000;
+    amico.cpu.write(PORT_A, 0x00);
+    amico.cpu.cycles += 5000;
+    const kept = JSON.stringify(amico.segments);
+    assert.deepEqual(amico.getDisplay(), [0, 0x5b, 0, 0, 0, 0]);
+    for (const window of [0, 1, 100, 2000, 5000, 6000]) amico.getDisplay(window);
+    assert.equal(JSON.stringify(amico.segments), kept);
+    assert.deepEqual(amico.getDisplay(), [0, 0x5b, 0, 0, 0, 0]);
+    amico.cpu.write(PORT_B, 0x07);
+    assert.deepEqual(amico.getDisplay(), [0, 0x5b, 0, 0, 0, 0], 'and after a write');
 });
 
 test('a digit lit a segment at a time shows every segment it was given', () => {
@@ -266,15 +387,21 @@ test('a digit whose pattern changes faster than a frame shows all it was given',
 
 test('a digit selected while Port A is an input is lit with every segment, the key columns\' pull-ups holding them high', () => {
     // As _phaseLEDsNow() has Port A's lines for the LEDs. No digit selects a
-    // key row, so no key held pulls a line low.
-    const amico = quietBoard();
-    amico.cpu.write(PORT_A, 0x00);
-    amico.cpu.write(CONTROL, 0x99);          // Port A in, Port B out
-    amico.cpu.write(PORT_B, 0x0D);           // the third digit
-    amico.keyDown('5');
-    amico.cpu.cycles += 1000;
-    assert.deepEqual(amico.getDisplay(), [0, 0, 0x7F, 0, 0, 0]);
-    amico.keyUp('5');
+    // key row, so no key held pulls a line low: a key of each of the three
+    // rows is held in turn, then all three, then none. The lines are read
+    // when the 8255 is written, so the keys go down first.
+    const selected = (keys) => {
+        const board = quietBoard();
+        for (const key of keys) board.keyDown(key);
+        board.cpu.write(PORT_A, 0x00);
+        board.cpu.write(CONTROL, 0x99);      // Port A in, Port B out
+        board.cpu.write(PORT_B, 0x0D);       // the third digit
+        board.cpu.cycles += 1000;
+        assert.deepEqual(board.getDisplay(), [0, 0, 0x7F, 0, 0, 0], `holding ${keys.join(' ') || 'no key'}`);
+        return board;
+    };
+    for (const keys of [['5'], ['c'], ['+'], ['5', 'c', '+']]) selected(keys);
+    const amico = selected([]);
     // Port A an output again, with nothing on it: dark within a frame.
     amico.cpu.write(CONTROL, 0x89);
     amico.cpu.cycles += Amico2000.DISPLAY_WINDOW_CYCLES;
@@ -305,6 +432,7 @@ test('RES forgets what was lit before it, and the clock starting again from zero
     const before = amico.cpu.cycles;
     amico.res();
     assert.deepEqual(amico.getDisplay(), [0, 0, 0, 0, 0, 0], 'RES blanks the displays');
+    assert.deepEqual(amico.display, [0, 0, 0, 0, 0, 0], 'and the last patterns given, for the console');
     while (amico.cpu.cycles < before + 50000) {
         amico.cpu.run(2000);
         if (amico.cpu.cycles > 50000) assert.deepEqual(amico.getDisplay(), [0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f], `at ${amico.cpu.cycles}`);
@@ -313,13 +441,19 @@ test('RES forgets what was lit before it, and the clock starting again from zero
 
 test('what is kept of the past stays as short as the frame it serves', () => {
     // Spells that ended before the window are let go, or a long session
-    // would keep every one of them.
+    // would keep every one of them. The monitor lights 24 spells or so a
+    // frame, and no more are in use at any moment; kept for two frames,
+    // there would be 48.
     const amico = bootedMachine();
     for (let second = 0; second < 5; second++) {
-        ms(amico, 1000);
+        let most = 0;
+        for (let k = 0; k < 1000; k++) {
+            amico.cpu.run(997);
+            most = Math.max(most, amico.segments.spells.length - amico.segments.first);
+        }
         const kept = amico.segments.spells.length;
         assert.ok(kept < 300 + 64, `${kept} spells kept after ${second + 1} s`);
-        assert.ok(amico.segments.spells.length - amico.segments.first < 64, 'and fewer than a frame\'s worth in use');
+        assert.ok(most <= 30, `and no more than a frame's worth in use: ${most} at most`);
     }
     assert.deepEqual(amico.getDisplay(), [0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f]);
 });
