@@ -6,11 +6,11 @@ where the rest goes.
 
 ## Next
 
-**The rest of Appendice 2**, one or two programs at a time, as the owner
-asks, the way Duesette and Caccia al numero went on 2026-12-08 (the log
-of that day). Tighter code was done the same day; what it left for
-later, and Caccia's note now counted by four, the owner's to undo, are
-in `docs/amico-design.md`, Tighter Code.
+Nothing is set. Appendice 2 is done: all eight of the supplement's games
+are written again in Amico, the last, Il gioco del 21, in the second
+kilobyte (the log of 2026-12-08). What tighter code left for later, and
+Caccia's note now counted by four, the owner's to undo, are in
+`docs/amico-design.md`, Tighter Code.
 
 ## Waiting for the Owner
 
@@ -21,7 +21,10 @@ in `docs/amico-design.md`, Tighter Code.
 - **The Italian** has been read through by no person. The labels are the
   words most worth a look (item 3).
 - **The IRQ vector's value at power-on**, `$FE30` as now or `$FE00`
-  (item 6).
+  (item 6); a long Amico program's image carries the same value.
+- **Digits shown a place out** by the emulator when a program writes a
+  digit's pattern before it selects the digit, as the maze and the 21 do
+  (item 14): whether the display should follow the board.
 - **Smaller calls:** how visitors could write back (item 4); a picture for
   link previews and the repository's About box on GitHub (item 12); where
   the catalog's button goes (item 1).

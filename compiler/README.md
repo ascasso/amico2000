@@ -210,9 +210,10 @@ What reading and running the originals found, faults included, is in the
   and 5 draw a card, 0 stands, and the dealer draws to 17. It plays as
   the original, read for read of the keys, with the same numbers in the
   same bytes, but for those the original keeps at `$40-$7B`, which are
-  moved up by `$60`, and the same writes to the 8255; a look at the keys
-  within half a hundredth of the original's time, but up to a seventh
-  slower where a step of the game comes between two. It keeps the
+  moved up by `$60`, and the same writes to the 8255 but a mode word before
+  each look at the keys; a look at the keys within half a hundredth of
+  the original's time, but up to a sixth slower where a step of the game
+  comes between two. It keeps the
   original's faults, and leaves out the routine at `$03EC` whose number
   the game never reads. 1236 bytes, where the original is 514: it needs
   the RAM expansion, as the original does, and goes on over the vectors
@@ -728,7 +729,8 @@ sets them: NMI to `$FE00`, the monitor's routine, so that HLT and single step
 work as the manual has them, and IRQ to `$FE30`. Those are the values the
 emulator starts with, so there loading a long program changes neither. A
 larger image produces a compile error. An image that would
-come to 257 bytes is given one byte of filler at its end: the cassette PROM's
+come to 257 bytes, or 513, 769, 1025 or 1281, is given one byte of filler at
+its end: the cassette PROM's
 routines lose the last byte of a block one byte longer than a whole number of
 pages, and their checksum does not notice. The emulator's Instant cassette
 hides that; its Real time cassette and a board do not. Program variables

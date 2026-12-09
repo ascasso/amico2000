@@ -176,9 +176,74 @@ test('a long program goes onto a tape and back, over the vectors, and runs', () 
 });
 
 test('a long program is never one byte over whole pages, which the cassette PROM would cut short', () => {
-    for (let lines = 127; lines <= 381; lines++) {
-        const { binary, rows } = compile(pad(lines));
-        assert.notEqual(binary.length % 256, 1, lines + ' lines');
-        if (rows.some((row) => row.filler)) assert.equal(binary.length % 256, 2, lines + ' lines');
+    // Lines of four bytes reach the sizes 769, 1025 and 1281 only with the
+    // few bytes of a table to put them off by one, so a table of none to
+    // four bytes goes with each count of lines; without it a filler left
+    // out above 508 bytes went unseen (a review by Codex).
+    const table = (bytes) => bytes ? 'const t = table byte = ' + Array.from({ length: bytes }, (_, i) => i + 1).join(', ') + '\n' : '';
+    const read = (bytes) => bytes ? 'x = keypad.read()\ndisplay.low = t[x]\n' : '';
+    let fillers = 0;
+    for (let bytes = 0; bytes <= 4; bytes++) {
+        for (let lines = 100; lines <= 381; lines++) {
+            let made;
+            try {
+                made = compile(table(bytes) + pad(lines) + read(bytes));
+            } catch (error) {
+                assert.match(error.message, /Only 1536 fit/, lines + ' lines');
+                continue;
+            }
+            const { binary, rows } = made;
+            assert.notEqual(binary.length % 256, 1, `${lines} lines, table of ${bytes}`);
+            if (rows.some((row) => row.filler)) {
+                assert.equal(binary.length % 256, 2, `${lines} lines, table of ${bytes}`);
+                if (binary.length > 508) fillers++;
+            }
+        }
+    }
+    assert.ok(fillers >= 3, fillers + ' long images were given a filler: 769, 1025 and 1281 at least');
+});
+
+test('the program fills the room to $07FF exactly, and one byte more is refused', () => {
+    // A table of 11 bytes, 375 lines of four, a key read and a table read
+    // come to 1536 bytes, the last at $07FF; a table of 12 is 1537. The
+    // lines of four alone reach 1535 and 1539, never the edge itself.
+    const edge = (bytes) => 'const t = table byte = ' + Array.from({ length: bytes }, (_, i) => i + 1).join(', ') + '\n' +
+        pad(375).replaceAll('high', 'data') + 'x = keypad.read()\ndisplay.low = t[x]\n';
+    const fits = compile(edge(11));
+    assert.equal(fits.binary.length, 1536);
+    assert.equal(0x200 + fits.binary.length - 1, 0x07ff);
+    assert.throws(() => compile(edge(12)), /Program needs 1537 bytes\. Only 1536 fit/);
+});
+
+test('a named location is refused over the program\'s own bytes and nowhere else, at both ends of both ranges', () => {
+    const at = (where) => '$' + where.toString(16).padStart(4, '0');
+    const source = (where, lines) => `byte c at ${at(where)}\nc = 1\n` + pad(lines);
+    const outcome = (where, lines) => {
+        try {
+            compile(source(where, lines));
+            return 'accepted';
+        } catch (error) {
+            return error.message;
+        }
+    };
+    // The program's own length, measured with the name out of the way.
+    const lastOf = (lines) => 0x200 + compile(source(0x0900, lines)).binary.length - 1;
+    for (const lines of [3, 160]) {
+        const last = lastOf(lines);
+        assert.equal(lines === 3 ? last < 0x03fc : last > 0x0400, true, 'the program is short or long');
+        const refused = (where) => assert.match(outcome(where, lines), /is inside it/, `${at(where)}, ${lines} lines`);
+        const accepted = (where) => assert.equal(outcome(where, lines), 'accepted', `${at(where)}, ${lines} lines`);
+        accepted(0x01ff);
+        refused(0x0200);
+        refused(last);
+        accepted(last + 1);
+        if (lines === 160) {
+            // The filler below the vectors is the program's, the vectors
+            // are not, and the second kilobyte is the program's again.
+            refused(0x03fb);
+            accepted(0x03fc);
+            accepted(0x03ff);
+            refused(0x0400);
+        }
     }
 });

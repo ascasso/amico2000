@@ -636,6 +636,30 @@ test('every note the examples give the listing is worded in Italian on the page'
     assert.equal(AmicoProgram.noteWorded('something else', 'it'), 'something else');
 });
 
+test('a long program\'s two notes are on the Tavola where they belong, and in the Italian the supplement\'s words give', () => {
+    const long = 'x = 0\nloop\n' + '    x = x + 1\n    display.data = x\n'.repeat(120) + 'end\n';
+    const entries = AmicoProgram.tavola(long, AmicoProgram.build(long).rows).flatMap((group) => group.entries);
+    const expansion = 'needs the RAM expansion: the program goes on at $0400, over the interrupt vectors at $03FC';
+    const vectors = 'the interrupt vectors: NMI $FE00, IRQ $FE30';
+    // The first instruction, CLD, says the program needs the expansion.
+    assert.deepEqual([entries[0].address, entries[0].text, entries[0].notes], [0x0200, 'CLD', [expansion]]);
+    // The four bytes at $03FC are data, NMI and IRQ, and say what they are.
+    const at = entries.find((entry) => entry.address === 0x03fc);
+    assert.deepEqual([at.bytes, at.data, at.notes], [[0x00, 0xfe, 0x30, 0xfe], true, [vectors]]);
+    assert.equal(entries.filter((entry) => entry.notes.length).length, 2, 'no other entry has a note');
+    // The Italian, word for word.
+    assert.equal(AmicoProgram.noteWorded(expansion, 'it'),
+        'richiede l\u2019espansione RAM: il programma prosegue a $0400, oltre i vettori di restart a $03FC');
+    assert.equal(AmicoProgram.noteWorded(vectors, 'it'), 'i vettori di restart: NMI $FE00, IRQ $FE30');
+    // And the two sentences beside a row the compiler added.
+    assert.equal(AmicoProgram.say('tavola.filler', {}, 'en'),
+        'one byte more: without it the cassette routines would lose the last byte');
+    assert.equal(AmicoProgram.say('tavola.filler', {}, 'it'),
+        'un byte in pi\u00f9: senza di esso i programmi di lettura e di registrazione perderebbero l\u2019ultimo byte');
+    assert.equal(AmicoProgram.say('tavola.own', {}, 'en'), 'added by the compiler');
+    assert.equal(AmicoProgram.say('tavola.own', {}, 'it'), 'aggiunto dal compilatore');
+});
+
 test('the Tavola gives each group its line as the compiler numbered it, whatever ends the lines', () => {
     // The oracle of the test above splits at line feeds, as the examples
     // and the generated programs have them; the compiler also ends a line

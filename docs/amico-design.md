@@ -497,7 +497,7 @@ the bytes are those steps, each a comparison of the step's number and a
 branch round it, and the assignments to the two variables; the shifts
 that find a card's rank and a number's tens are counts. Nothing was done
 to make it smaller: there was room. The steps cost time where they come
-between two looks at the keys, up to a seventh more than the original's.
+between two looks at the keys, up to a sixth more than the original's.
 Subroutines (item 13 of `docs/open-work.md`) would bring it near its
 original.
 

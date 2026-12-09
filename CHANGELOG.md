@@ -13,10 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Twenty-one" and "Il gioco del 21". It plays as its original, the same
   keys to both, read for read: the same pack and numbers, those the
   original keeps at `$40-$7B` moved up by `$60`, and the same writes to
-  the 8255, over a dozen hands from its own shuffles, every way a hand
-  ends, bets taken and refused, keys passed over and the shuffle at
-  fewer than ten cards; a look at the keys within half a hundredth of
-  the original's time but where a step comes between two. It leaves out
+  the 8255 but a mode word before each look at the keys, over a dozen
+  hands from its own shuffles, every way a hand ends, bets taken and
+  refused, keys passed over and the shuffle at fewer than ten cards; a
+  look at the keys within half a hundredth of the original's time, but up
+  to a sixth slower where a step of the game comes between two. It leaves out
   the routine at `$03EC`, whose number the game never reads. 1236 bytes,
   the first example to go on over the vectors into the second kilobyte.
   Asked for by the owner.

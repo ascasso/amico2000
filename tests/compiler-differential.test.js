@@ -216,6 +216,10 @@ test('random programs compute on the board what the reference interpreter comput
     // would go on passing. Measured over 20,000 programs, 57% of those
     // generated fitted the board, and of those that ran:
     //   27% had a long branch          61% a constant or a key's name
+    // (The first two, and only they, were measured again on 2026-12-09, over
+    // 20,000 programs, once programs could go on into the second kilobyte:
+    // 85% fitted, and 56% of those had a long branch. The others are from
+    // before and have not been measured again.)
     //   62% a loop                     33% a table written out
     //                                  27% a table from a text
     //   17% a text with a space in it, 12% one with a dash, 18% texts in
