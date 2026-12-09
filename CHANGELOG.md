@@ -1434,6 +1434,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The displays show what a board's eye would see (#62). Each segment shows
+  if it was lit for at least a hundredth of the last sixtieth of a second,
+  one frame of the page, where before a digit kept the last pattern it was
+  given for a tenth of a second. Four faults go with it:
+  - the 21 and the maze of the supplement no longer show their digits a
+    place out (`PPun?2` for `PUn?20`);
+  - the Slot machine's blank reel no longer shows the tokens' 5;
+  - a place of a sliding text turned to a space goes dark within a frame;
+  - Filetto's blink, some 58 ms dark, and the monitor's 31 ms while a key
+    bounces are seen, and a digit lit a bar at a time shows all its bars.
+
+  A digit selected while Port A is an input now shows all seven segments.
+  The key columns' pull-ups hold the lines high, as the LEDs already had
+  it. `getDisplay()` takes an optional shorter window, which the Slot
+  machine's comparison with its original now uses a showing at a time.
+  `tests/display-persistence.test.js` has a test for each claim, and the
+  games' tests check the displays beside the bytes they read. Twenty
+  defects planted one at a time were all caught.
 - An Amico `if` with an `else if`, whose every arm ends in a `stop`,
   left a label at the end of the listing with nothing after it, where
   nothing jumps; it is no longer written. The binary was not affected.

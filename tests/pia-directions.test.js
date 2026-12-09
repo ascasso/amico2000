@@ -15,7 +15,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { bootedMachine } = require('./helpers/machine');
+const { Amico2000, bootedMachine } = require('./helpers/machine');
 
 const PORT_A = 0xFD00;
 const PORT_B = 0xFD01;
@@ -129,6 +129,9 @@ test('a program that makes Port B an input after driving it: no digit, REG IN at
     ], 0x0200);
     amico.cpu.PC = 0x0200;
     while (amico.cpu.PC !== 0x020F) amico.cpu.step();
+    // Lit for a few cycles yet, which the eye does not see: the loop after
+    // the NOP keeps it lit for a frame of the page (#62).
+    amico.cpu.run(Amico2000.DISPLAY_WINDOW_CYCLES);
     assert.equal(amico.getDisplay()[0], 0x7F, 'driven, the leftmost digit is lit');
     assert.deepEqual(levels, [2], 'REG IN at its top level');
 

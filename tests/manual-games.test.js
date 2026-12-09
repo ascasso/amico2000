@@ -129,6 +129,31 @@ test('Filetto as printed runs off its end before the board\'s first move', () =>
     for (let n = 1; n <= 9; n++) assert.equal(cell(m, n), 0);
 });
 
+test('Filetto lights a display a bar at a time, and the page shows every bar of a column, the board\'s blinking', () => {
+    // Each column of the board is a display and each row a bar: the top row
+    // the bottom bar, $08, the middle the middle, $40, the bottom the top,
+    // $01. The program lights them in turn, ours steady and the board's
+    // dark for some 58 ms at a time. The emulator once kept a display's last
+    // pattern and showed one bar or another, never all (#62).
+    const m = boardWith('filetto-0100.hex', FILETTO_END);
+    runFrom(m, '0100');
+    tick(m, 4e6);
+    for (let n = 1; n <= 9; n++) m.cpu.memory[0xbf + n] = 0;
+    m.cpu.memory[0xbf + 1] = PLAYER;
+    m.cpu.memory[0xbf + 4] = BOARD;
+    m.cpu.memory[0xbf + 7] = PLAYER;
+    const seen = new Map();
+    for (let frame = 0; frame < 60; frame++) {
+        tick(m, 16667);
+        const lit = m.getDisplay();
+        assert.deepEqual([lit[0], ...lit.slice(2)], [0, 0, 0, 0, 0], `frame ${frame}`);
+        seen.set(lit[1], (seen.get(lit[1]) || 0) + 1);
+    }
+    // All three bars, and the two of ours while the board's is dark.
+    assert.deepEqual([...seen.keys()].sort((a, b) => a - b), [0x09, 0x49]);
+    assert.ok(seen.get(0x09) >= 10 && seen.get(0x49) >= 10, JSON.stringify([...seen]));
+});
+
 test('Filetto with the end of its routine put back: the RUN that starts it opens a game, the board first', () => {
     const m = boardWith('filetto-0100.hex', FILETTO_END);
     runFrom(m, '0100');
@@ -430,6 +455,14 @@ test('Slot machine starts with 25 tokens on the two right-hand digits', () => {
     // Its five digits are driven with Port B at $0A to $12, bit 0 low.
     assert.equal(shown(m).slice(4), '25');
     assert.equal(m.cpu.memory[0x05], 0x25);
+    // The reels are blank until the first play. The program selects each
+    // digit before it writes its pattern, so for a few cycles the left
+    // reel has the 5 of the tokens; a board's eye sees nothing of it, and
+    // since #62 neither does the page, at any frame.
+    for (let frame = 0; frame < 30; frame++) {
+        tick(m, 16667);
+        assert.equal(shown(m), '    25', `frame ${frame}`);
+    }
 });
 
 test('Slot machine pays as its code says, and the page\'s table leaves out three', () => {
@@ -725,15 +758,23 @@ test('Caccia al numero flees also while we wait, and at a digit keyed that is it
 
 // ---- Il gioco del 21 -----------------------------------------------------
 
-// The game is read in its own bytes, $90-$95, and not with shown(): it
-// writes a digit's pattern a few cycles before it moves Port B on, and the
-// emulator's displays then show each digit's pattern a place out
-// (GitHub issue #62). A board's eye sees nothing of it.
+// The game is read in its own bytes, $90-$95, which say what each step put
+// there at the moment it did; and its words have letters that shown() does
+// not know. It writes a digit's pattern four cycles before it moves Port B
+// on, and the emulator's displays once showed each digit's pattern a place
+// out: PPun?2 for Pun?20. A board's eye sees nothing of it, and since #62
+// neither does the page: `onDisplays()` reads them, and a test below holds
+// them to the bytes.
 const LETTERS = new Map([[0x00, ' '], [0x06, '1'], [0x5b, '2'], [0x4f, '3'], [0x66, '4'], [0x6d, '5'], [0x7d, '6'],
     [0x07, '7'], [0x7f, '8'], [0x6f, '9'], [0x77, 'A'], [0x7c, 'b'], [0x39, 'C'], [0x79, 'E'], [0x71, 'F'],
     [0x50, 'r'], [0x5c, 'o'], [0x78, 't'], [0x73, 'P'], [0x1c, 'u'], [0x54, 'n'], [0x53, '?'], [0x40, '-'], [0x38, 'L'], [0x3f, '0']]);
 const letters = (bytes) => [...bytes].map((b) => LETTERS.get(b & 0x7f) ?? '<' + b.toString(16) + '>').join('');
 const words21 = (m) => letters(m.cpu.memory.slice(0x90, 0x96));
+/** The 21's words as the six displays show them, a frame on. */
+const onDisplays = (m) => {
+    tick(m, 16667);
+    return letters(m.getDisplay());
+};
 
 // What the page lost under the vectors, as the Corsa dei cavalli on page 74
 // has the same routine end: BPL $03F7, RTS. The fourth byte is not known.
@@ -826,9 +867,13 @@ test('Il gioco del 21 with the routine\'s end: CArtE-, Pun?20, and a first hand 
     runFrom(m, '0200');
     assert.notEqual(until(m, [0x0328, 0x0330]), -1);
     assert.equal(words21(m), 'CArtE-');
+    assert.equal(onDisplays(m), 'CArtE-', 'on the displays, each in its place');
     until(m, [0x025c]);
     assert.equal(words21(m), 'Pun?20');
     const pack = [...m.cpu.memory.slice(0x40, 0x74)];
+    // Waiting for the bet it scans the displays every 12.4 ms, slower than
+    // the monitor's 4.3 ms, and is seen steady at every frame for a second.
+    for (let frame = 0; frame < 60; frame++) assert.equal(onDisplays(m), 'Pun?20', `frame ${frame}`);
     // On a board switched on, page zero 00, the first hand is F 2 against
     // an F, with a 2 hidden ($7A, the rank, 1).
     const g = game21();
@@ -978,6 +1023,23 @@ const mazeDigits = (m) => [0xe2, 0xe0, 0xde, 0xdc, 0xda, 0xd8]
 const mazePlace = (m) => [m.cpu.memory[0xd2], m.cpu.memory[0xd4]];
 
 /**
+ * What the maze's six displays show over 400 ms, frame by frame: for each,
+ * the patterns seen, in hex, joined by '/'. The player blinks, its bar on
+ * for some 76 ms and off as long. The scan writes each digit's pattern four
+ * cycles before it selects the digit, and the emulator once drew the maze
+ * a digit to the left, with two steady bars out where nothing but the
+ * player should show (#62).
+ */
+function mazeSeen(m) {
+    const seen = [0, 1, 2, 3, 4, 5].map(() => new Set());
+    for (let frame = 0; frame < 24; frame++) {
+        tick(m, 16667);
+        m.getDisplay().forEach((pattern, digit) => seen[digit].add(pattern.toString(16).padStart(2, '0')));
+    }
+    return seen.map((patterns) => [...patterns].sort().join('/')).join(' ');
+}
+
+/**
  * The maze as the page prints it. RUN at $0200 changes it first, so the
  * program is entered at $0227, past the changes, with RUN's code, 13, in
  * $D7, the last key seen, so that the RUN still down is not taken for a
@@ -994,16 +1056,20 @@ test('Il labirinto as printed is left in 43 moves, and out nothing shows but the
     const m = printedMaze();
     assert.deepEqual(mazePlace(m), [0xda, 8]);
     assert.equal(mazeDigits(m), '09 09 01 49 40 00');
+    assert.equal(mazeSeen(m), '09 09 01/41 49 40 00', 'the player blinking on the third');
     const walk = '1144111111144944144944144999999966994444444';
     for (const k of walk.slice(0, 2)) press(m, k, 30000);
     assert.equal(mazeDigits(m), '01 09 00 49 00 48');
+    assert.equal(mazeSeen(m), '01 09 00/40 49 00 48');
     for (const k of walk.slice(2)) press(m, k, 30000);
     assert.deepEqual(mazePlace(m), [0xfc, 8]);
     assert.equal(mazeDigits(m), '00 00 00 00 00 00');
+    assert.equal(mazeSeen(m), '00 00 00/40 00 00 00', 'out, the player alone');
     // One step further the table at $0308 shows as wall, and that is as
     // far as it goes.
     press(m, '4', 30000);
     assert.equal(mazeDigits(m), '09 00 00 00 00 00');
+    assert.equal(mazeSeen(m), '09 00 00/40 00 00 00');
     for (let i = 0; i < 3; i++) press(m, '4', 30000);
     assert.deepEqual(mazePlace(m), [0xfe, 8]);
 });

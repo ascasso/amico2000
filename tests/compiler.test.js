@@ -1919,10 +1919,10 @@ test('table segments makes a table from a text, in the manual\'s alphabet for th
     const m = bootedMachine();
     m.loadProgram(slide.binary, slide.origin);
     monitorRun(m, '0200');
-    // A step is known by the six bytes changing. The digits are read a little after it, when the copy is
-    // done and the emulator has let go of what a digit showed before: it takes no notice of a blank sent
-    // to a digit, so a place that turns from a letter to a space goes on showing the letter for a tenth
-    // of a second, where a board would go dark at once (GitHub issue #62 has this as a fault of the emulator's).
+    // A step is known by the six bytes changing. The digits are read a frame of the page after it, and a
+    // little more for the copy: the page shows what was lit in the last sixtieth of a second, so a place
+    // that turns from a letter to a space is dark by then, as on a board. The emulator once showed it
+    // with its letter for a tenth of a second, and this waited 120,000 cycles (#62).
     const row = () => m.cpu.memory.slice(0x8f, 0x95).join(' ');
     const seen = [];
     const at = [];
@@ -1931,7 +1931,7 @@ test('table segments makes a table from a text, in the manual\'s alphabet for th
         m.cpu.run(5000);
         if (row() !== last) {
             at.push(m.cpu.cycles);
-            m.cpu.run(120000);
+            m.cpu.run(20000);
             last = row();
             seen.push(m.getDisplay().join(' '));
         }

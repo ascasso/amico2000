@@ -62,13 +62,13 @@ class Amico2000 {
         // takePhaseLEDs() last asked.
         this.phaseLEDs = { on: 0, since: 0, counted: 0, lit: [0, 0, 0, 0] };
 
-        // Display state (6 digits, each 8 segments including DP): the pattern
-        // each digit was last driven with, and the CPU cycle it was driven at.
-        // A digit is only alight while something keeps driving it; see
-        // getDisplay().
+        // The displays (#62). `display` is the last pattern each digit was
+        // given, for the console. What the page shows is worked out from
+        // `segments`: which digit the 8255 lights now and with which segment
+        // lines, since which cycle, and the spells each digit was lit before
+        // that, as far back as getDisplay() looks; see _driveDisplay().
         this.display = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-        this.displayDriven = new Array(6).fill(-Infinity);
-        this.currentDigit = 0;
+        this.segments = { digit: -1, lines: 0, since: 0, spells: [], first: 0 };
         
         // Keyboard state: the monitor scans 3 rows x 7 columns, selecting a
         // row with Port B = 1, 3, 5 and reading the columns as Port A bits 0-6.
@@ -348,11 +348,11 @@ class Amico2000 {
         switch (port) {
             case 0:  // Port A - Display segments
                 this.pia.portA = value;
-                this._updateDisplay();
+                this._driveDisplay();
                 break;
             case 1:  // Port B - Digit select and control
                 this.pia.portB = value;
-                this._updateDisplay();
+                this._driveDisplay();
                 this._driveTapeOut();
                 break;
             case 2:  // Port C - Expansion, and the loudspeaker on it
@@ -378,7 +378,7 @@ class Amico2000 {
                     this.pia.portAInput = (value & 0x10) !== 0;
                     this.pia.portBInput = (value & 0x02) !== 0;
                     this.pia.portCInputs = (value & 0x01 ? 0x0F : 0) | (value & 0x08 ? 0xF0 : 0);
-                    this._updateDisplay();
+                    this._driveDisplay();
                     this._driveTapeOut();
                     this._driveSpeaker();
                 } else {
@@ -620,32 +620,63 @@ class Amico2000 {
     // Display Emulation
     // =========================================================================
     
-    _updateDisplay() {
-        // The Amico 2000 multiplexes the display
-        // Port B contains both mode selection and digit index
-        // Port A contains the segment pattern
+    /**
+     * The digit the 8255 lights at this moment, and the segment lines it
+     * lights it with: { digit, lines }, digit -1 for none.
+     *
+     * PB1-PB4 drive the 74LS145, whose outputs 4 to 9 switch the six digits
+     * and 0 to 2 the key rows (supplement, schematic on page 28). Bit 0
+     * plays no part in it: it is the cassette latch's clear line. The
+     * monitor drives its digits with bit 0 high, $09 to $13, but the
+     * supplement's Slot machine drives them with $0A to $12, and on the
+     * board they light all the same. The key rows, the monitor's resting
+     * $07 and every value the cassette routines write decode to no digit.
+     *
+     * The segments hang on Port A's lines, which are also the key columns.
+     * While Port A is an input the columns' pull-ups hold them high, as
+     * _phaseLEDsNow() has them for the LEDs, so a digit selected then is
+     * lit with every segment. No digit selects a key row, so no key pulls
+     * one low. Programs pass through that for a few cycles at most, between
+     * the mode word $99 and the monitor's key routine moving Port B on.
+     */
+    _segmentsNow() {
+        const digit = ((this._portBLines() >> 1) & 0x0F) - 4;
+        if (digit < 0 || digit > 5) return { digit: -1, lines: 0 };
+        const lines = (this.pia.portAInput ? this._scanKeyboard() : this.pia.portA) & 0x7F;
+        return { digit, lines };
+    }
 
-        const portB = this._portBLines();
-        const segmentPattern = this.pia.portA & 0x7F;
-
-        // PB1-PB4 drive the 74LS145, whose outputs 4 to 9 switch the six
-        // digits and 0 to 2 the key rows (supplement, schematic on page 28).
-        // Bit 0 plays no part in it: it is the cassette latch's clear line.
-        // The monitor happens to drive its digits with bit 0 high, $09 to
-        // $13, but the supplement's Slot machine drives them with $0A to
-        // $12, and on the board they light all the same. The key rows (PB
-        // $01, $03, $05), the monitor's resting $07 and every value the
-        // cassette routines write decode to no digit, so the range check
-        // below is the whole of the test.
-        const digitIndex = ((portB >> 1) & 0x0F) - 4;
-
-        // Update the display if digit index is valid (0-5)
-        // Ignore blank patterns (0x00) - the ROM blanks digits between updates to prevent
-        // ghosting, but we want persistence of vision in the emulator
-        if (digitIndex >= 0 && digitIndex < 6 && segmentPattern !== 0) {
-            this.display[digitIndex] = segmentPattern;
-            this.displayDriven[digitIndex] = this.cpu.cycles;
-            this.currentDigit = digitIndex;
+    /**
+     * Note a change in what the 8255 lights, after a write to Port A, Port B
+     * or the control register.
+     *
+     * The board has no display latch: a segment is alight only while Port B
+     * selects its digit and Port A holds its line high, and the monitor keeps
+     * all six visible by lighting each in turn. So what the eye sees is the
+     * share of time each segment was lit, and this keeps the spells, each a
+     * digit, its lines and when, back as far as getDisplay() looks. A write
+     * that changes nothing that is lit starts no spell.
+     */
+    _driveDisplay() {
+        const now = this.cpu.cycles;
+        const seg = this.segments;
+        const next = this._segmentsNow();
+        if (next.digit === seg.digit && next.lines === seg.lines) return;
+        if (seg.digit >= 0 && seg.lines && now > seg.since) {
+            seg.spells.push({ digit: seg.digit, lines: seg.lines, from: seg.since, to: now });
+            this.display[seg.digit] = seg.lines;
+        }
+        seg.digit = next.digit;
+        seg.lines = next.lines;
+        seg.since = now;
+        if (seg.digit >= 0 && seg.lines) this.display[seg.digit] = seg.lines;
+        // Forget spells that ended before the window: whole ones from the
+        // front, and the array itself now and then.
+        const old = now - Amico2000.DISPLAY_WINDOW_CYCLES;
+        while (seg.first < seg.spells.length && seg.spells[seg.first].to <= old) seg.first++;
+        if (seg.first > 256) {
+            seg.spells.splice(0, seg.first);
+            seg.first = 0;
         }
 
         // NOTE: Do NOT call onDisplayUpdate here!
@@ -653,38 +684,66 @@ class Amico2000 {
         // The UI callback is invoked once per frame in _runFrame() instead.
         // This is a critical performance optimization.
     }
-    
+
     /**
-     * What the six displays show at this moment.
+     * What the six displays show at this moment, as the eye sees them (#62).
      *
-     * The board has no display latch. A digit is alight only while its
-     * transistor is on, and the monitor keeps all six visible by driving each
-     * in turn every 4 ms or so. Anything that stops scanning lets them go
-     * dark: a user program that does not call the monitor's display routine,
-     * and the cassette routines, of which the manual says "il display
-     * indirizzi e dati del calcolatore si spegne" (#20). This used to return
-     * the last pattern each digit was ever given, so a display that would be
-     * dark on the board stayed frozen on the page.
+     * A segment shows if it was lit for at least DISPLAY_VISIBLE_CYCLES of the
+     * last DISPLAY_WINDOW_CYCLES: a hundredth of the sixtieth of a second
+     * before now, which is one frame of the page. So:
      *
-     * A digit counts as lit if it was driven within the last tenth of a
-     * second of CPU time, or is the one being driven now, which covers a
-     * program that selects a digit and leaves it on. The monitor's longest
-     * pause between scans, while it waits out a key's bounce, is 31 ms, so
-     * the tenth of a second never blanks a display the eye would still see;
-     * it also hides that 31 ms blink, which the page has never drawn.
+     * - The monitor lights each digit for some 680 cycles every 4,255, and
+     *   Butterfield's scans in Il gioco del 21 and Il labirinto for 2,060
+     *   every 12,400. Both are steady, as on the board. A scan slower than
+     *   sixty times a second flickers, here as there.
+     * - A pattern put on a digit for a few cycles before the program moves
+     *   Port B on, or after it does, is not seen. Those scans write the next
+     *   digit's pattern four cycles before they select it, and the Slot
+     *   machine selects a digit before its pattern; the board's eye sees
+     *   neither, and the emulator once showed the digits a place out.
+     * - A digit turned blank goes dark within a frame, where it used to keep
+     *   its letter for a tenth of a second.
+     * - A digit lit a segment at a time, as Filetto draws its marks, shows
+     *   all of them; a digit whose pattern changes faster than the window
+     *   shows all it was given, as a board's does to the eye.
+     * - A dark spell of two frames or more is always drawn, as Filetto's
+     *   58 ms blink is. A shorter one is drawn only when a whole frame falls
+     *   inside it: the monitor's 31 ms while a key bounces darkens all six
+     *   digits at some frame in two presses of three, and at least three of
+     *   them in nine of ten. One well short of a frame is never drawn.
      *
+     * Brightness is not shown: a segment lit for a hundredth of the time is
+     * drawn as bright as one lit all of it. Time is counted in CPU cycles,
+     * so a paused emulator keeps its picture.
+     *
+     * A shorter window asks what a stretch of time lit, with the share
+     * kept: a test that compares two programs a scan of the displays at a
+     * time asks for the cycles since the last scan, where a frame would
+     * take in several, at moments that differ with each program's pace.
+     *
+     * @param {number} [window] the cycles to look back, at most and by
+     *     default DISPLAY_WINDOW_CYCLES
      * @returns {Array} Array of 6 segment patterns, 0 for a dark digit
      */
-    getDisplay() {
+    getDisplay(window = Amico2000.DISPLAY_WINDOW_CYCLES) {
+        window = Math.min(window, Amico2000.DISPLAY_WINDOW_CYCLES);
+        const visible = Amico2000.DISPLAY_VISIBLE_CYCLES * window / Amico2000.DISPLAY_WINDOW_CYCLES;
         const now = this.cpu.cycles;
-        const portB = this._portBLines();
-        // The digit selected at this moment, by the test _updateDisplay() uses.
-        const driven = this.pia.portA & 0x7F ? ((portB >> 1) & 0x0F) - 4 : -1;
-        return this.display.map((pattern, digit) => (
-            digit === driven || now - this.displayDriven[digit] <= Amico2000.DISPLAY_PERSISTENCE_CYCLES
-                ? pattern
-                : 0x00
-        ));
+        const from = now - window;
+        const seg = this.segments;
+        const lit = Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0, 0]);
+        const add = (digit, lines, start, end) => {
+            const time = Math.min(end, now) - Math.max(start, from);
+            if (time <= 0) return;
+            for (let n = 0; n < 7; n++) if ((lines >> n) & 1) lit[digit][n] += time;
+        };
+        for (let k = seg.first; k < seg.spells.length; k++) {
+            const spell = seg.spells[k];
+            add(spell.digit, spell.lines, spell.from, spell.to);
+        }
+        if (seg.digit >= 0 && seg.lines) add(seg.digit, seg.lines, seg.since, now);
+        return lit.map((times) => times.reduce(
+            (pattern, time, n) => (time > 0 && time >= visible ? pattern | (1 << n) : pattern), 0));
     }
     
     /**
@@ -1363,8 +1422,10 @@ class Amico2000 {
             if (this.speaker.device) this.speaker.device.level(0, this._boardTime());
         }
         this.cpu.reset();
+        // The 8255's reset puts every port out, and the clock starts again
+        // from zero: forget what was lit under the old one.
         this.display = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-        this.displayDriven.fill(-Infinity);
+        this.segments = { digit: -1, lines: 0, since: 0, spells: [], first: 0 };
         this.pia = {
             portA: 0, portB: 0, portC: 0, control: 0,
             portAInput: true, portBInput: true, portCInputs: 0xFF
@@ -1561,9 +1622,12 @@ Amico2000.TAPE_MAGIC = new Uint8Array([0x41, 0x4D, 0x49, 0x43, 0x4F, 0x54, 0x41,
 // keeps time by the cycle counter and tells a recorder the time in seconds.
 Amico2000.CLOCK_HZ = 1000000;
 
-// How long a digit stays visible after it was last driven, in CPU cycles: a
-// tenth of a second at 1 MHz. See getDisplay().
-Amico2000.DISPLAY_PERSISTENCE_CYCLES = 100000;
+// What the eye takes in, in CPU cycles: the last sixtieth of a second, a
+// frame of the page; and how long of it a segment has to be lit to show, a
+// hundredth of it. Chosen from the scans of the monitor and of the
+// supplement's programs (#62); see getDisplay().
+Amico2000.DISPLAY_WINDOW_CYCLES = 16667;
+Amico2000.DISPLAY_VISIBLE_CYCLES = 167;
 
 // Port B's lines while it is an input: PB5 and PB6 low through REG IN's
 // resistors to ground, the six others high to the TTL they drive. See
