@@ -17,11 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   game and every key after it, keys pressed at random over several games,
   the keys near the end, a key let go between the look and the read, and
   HLT; with no key down a round of its count within three thousandths of
-  the original's 0.43 s. It keeps the original's faults, starts at `0200`
-  where the original starts at `0230`, and makes Port A an input before
-  each look at the keys whose answer it uses, which the original does not
-  (#88). 505 bytes, below the vectors, against the original's 512. Asked
-  for by the owner.
+  the original's 0.43 s while a number is left. It keeps the original's
+  faults, starts at `0200` where the original starts at `0230`, and makes
+  Port A an input before each look at the keys, which the original does
+  not on a number already out (#88). 498 bytes, below the vectors, against
+  the original's 512. Asked for by the owner.
 
   Three reviews on other models found its tests short in places, and
   they are made stronger. A program that halts on an opcode the emulator
@@ -44,23 +44,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   they are corrected in the header of `tombola.amico`, in
   `compiler/README.md`, in the listings' README and the listing's own
   header, in `docs/manual-extraction/catalog.md` and in
-  `docs/amico-design.md`. RUN held and let go can draw a number, 09 at
-  the start of a game, however long it was held, and so AD 0200 RUN does
-  not always show VIA; the RUN after HLT goes on with the game if it is
-  up before the next look at the keys, mostly 3.2 to 4.9 ms after the
-  monitor returns and near the end a good while, not "within about a
-  millisecond"; a key held and not acted on makes a showing up to 186
-  cycles slower or 77 quicker, not 181 and 71, and the showing that acts
-  on a key, which the header did not set apart, from 2108 cycles quicker
-  to 1062 slower; with all 90 out `tombola.amico` also calls the
-  original's routine with Port A an output, and takes nothing from it;
-  pages 47 and 48, which describe the game, are not the end of Capitolo
-  V, whose last page is the listing's, 51; run from 0200 the original
-  returns into page zero only with RAM cleared, as the emulator starts,
-  since its `RTS` takes the address from `$0100-$0101`; a pass of the
-  original is 4.27 to 5.26 ms, not 5.25; its rightmost digit is lit
-  nearly twice as long as the others, 1.83 times; and the original calls
-  its routines from two to four places each, not five.
+  `docs/amico-design.md`. RUN held and let go can draw a number, 09 at the
+  start of a game, however long it was held, and so AD 0200 RUN does not
+  always show VIA; the RUN after HLT goes on with the game if it is up
+  before the next look at the keys, mostly 3.2 to 4.9 ms after the monitor
+  returns and near the end a good while, not "within about a millisecond";
+  a key held and not acted on makes a showing up to 186 cycles slower or
+  77 quicker, not 181 and 71, and the showing that acts on a key, which
+  the header did not set apart, from 2108 cycles quicker to 1062 slower;
+  pages 47 and 48, which describe the game, are not the end of Capitolo V,
+  whose last page is the listing's, 51; run from 0200 the original returns
+  into page zero only with RAM cleared, as the emulator starts, since its
+  `RTS` takes the address from `$0100-$0101`; a pass of the original is
+  4.27 to 5.26 ms, not 5.25; its rightmost digit is lit nearly twice as
+  long as the others, 1.83 times; and the original calls its routines from
+  two to four places each, not five.
+
+  A fourth review, of the code, found a difference in play that the header
+  did not list, and it is made as the original. With all 90 out the
+  original asks twice a pass whether a key is down: on the number out,
+  where no key down makes it forget the key it acted on, and then at the
+  look. `tombola.amico` called the monitor there only for the time it
+  takes and threw the answer away, so that a key up at the first and down
+  at the second, a new press to the original, was none to it. It now asks
+  the key routine there, with Port A an input as at every look, and a test
+  plays the review's case on both. The key routine is slower than the
+  original's quick test, and the wait makes up the difference once a pass;
+  it cannot make it up a second time without a cost to every other pass.
+  So with all out a pass with no key down is 92 cycles longer than the
+  original's, a round two hundredths, a key held and not acted on up to
+  367 cycles slower, and the pass that acts on a key up to 1182; the
+  header says so, and the tests hold each figure. While a number is left
+  the figures above move by a cycle or two, as the code moved: a key held
+  and not acted on is 71 cycles quicker to 184 slower, and the pass that
+  acts on a key 2107 quicker to 1063 slower. 498 bytes, where it was 505.
 - La tombola elettronica, the second program on side 2 of the kit's
   cassette, whose use the supplement describes on pages 47 and 48 and
   whose 512 bytes it prints on page 51, transcribed in

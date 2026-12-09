@@ -233,18 +233,20 @@ What reading and running the originals found, faults included, is in the
   The number drawn is where a count stands when F is seen, which goes
   round all 90 in 0.43 s, as there. It plays as the original, pass for
   pass of its loop, with the same numbers in the same bytes, `$08-$0F`, a
-  round of the count within three thousandths of the original's, and
-  keeps its faults as part of the game: `56-E` before the first number,
-  keys that have to be held near the end, a key let go between the look
-  at the keys and the read that is taken for F, RUN among them, which
-  held and let go can open a game with 09 drawn, and the RUN after HLT
-  that starts a new game unless it is up before the next look. It starts
-  at `0200`, where the original starts at `0230`; it keeps the order the
-  numbers came out in a page up, at `$0110 + n`, since the original's
-  `$10 + n` is where Amico keeps its variables; and it makes Port A an
-  input before each look at the keys whose answer it uses, which the
-  original does not (#88). 505 bytes, where the original is 512, 68 of
-  them NOPs: it fits below the vectors, as the original does.
+  round of the count within three thousandths of the original's while a
+  number is left, and keeps its faults as part of the game: `56-E` before
+  the first number, keys that have to be held near the end, a key let go
+  between the look at the keys and the read that is taken for F, RUN among
+  them, which held and let go can open a game with 09 drawn, and the RUN
+  after HLT that starts a new game unless it is up before the next look.
+  It starts at `0200`, where the original starts at `0230`; it keeps the
+  order the numbers came out in a page up, at `$0110 + n`, since the
+  original's `$10 + n` is where Amico keeps its variables; and it makes
+  Port A an input before each look at the keys, which the original does
+  not on a number already out (#88). With all 90 out both look at the keys
+  twice a pass, and that pass is 92 cycles longer here, a round two
+  hundredths. 498 bytes, where the original is 512, 68 of them NOPs: it
+  fits below the vectors, as the original does.
   [Original listing](../docs/manual-extraction/listings/tombola-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text

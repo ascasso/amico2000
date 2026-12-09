@@ -2146,6 +2146,33 @@ test('the electronic tombola reads the keys only when the count is on a number n
     }
 });
 
+test('the electronic tombola, with all 90 out, takes a key up when it asks on the number out and down at the look for a new press, as the original', () => {
+    // With all out both ask on the number out whether a key is down, and
+    // forget a key acted on if none is, and then look at the keys. A key
+    // held until it is acted on, let go at the next START and pressed again
+    // 4,580 cycles later is up at the first and down at the second: a new
+    // press, in that same pass. The review's smallest case, with C and 5.
+    for (const [key, word, next, keyed] of [['c', '02    ', 3, 0x00], ['5', '55    ', 1, 0x55]]) {
+        for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+            const m = tombolaLeft(version, []);
+            const mem = m.cpu.memory;
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            m.keyDown(key);
+            stepUntil(m, () => mem[0x0d] === 1);
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            m.keyUp(key);
+            m.cpu.run(4580);
+            m.keyDown(key);
+            stepUntil(m, () => m.cpu.PC === START_ROUTINE);
+            assert.deepEqual([tombolaLetters(mem.slice(0x8f, 0x95)), mem[0x08], mem[0x09], mem[0x0d]], [word, next, keyed, 1],
+                `${version.file}, ${key}`);
+            // Held, it is not taken again.
+            tick(m, 50000);
+            assert.deepEqual([tombolaLetters(mem.slice(0x8f, 0x95)), mem[0x08], mem[0x09]], [word, next, keyed], `${version.file}, ${key}`);
+        }
+    }
+});
+
 test('the electronic tombola takes a key let go between its look at the keys and its read for F, and draws, as the original', () => {
     for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
         const m = tombolaBoard(version);
@@ -2343,25 +2370,34 @@ function tombolaPaces(left) {
     });
 }
 
-test('the electronic tombola keeps the original\'s time with no key down, within ten cycles a pass but for the eight numbers after 90, up to 88 more, and a round within three thousandths', () => {
+test('the electronic tombola keeps the original\'s time with no key down while a number is left, within ten cycles a pass but for the eight numbers after 90, up to 86 more, and a round within three thousandths; with all out 92 more, up to 171, and a round two hundredths longer', () => {
+    const after90 = {};
     for (const left of [null, [45], []]) {
         const paces = tombolaPaces(left);
         assert.equal(paces.length, 90);
+        // With all 90 out both ask twice a pass whether a key is down, and
+        // the second time the key routine takes longer is not made up.
+        const allOut = Boolean(left) && left.length === 0;
         let amico = 0;
         let original = 0;
         for (const [n, more, cycles] of paces) {
-            if (n > 8) assert.ok(Math.abs(more) <= 10, `${left}: ${n}, ${more}`);
-            else assert.ok(more >= -10 && more <= 88, `${left}: ${n}, ${more}`);
+            if (n > 8 && allOut) assert.equal(more, 92, `${left}: ${n}`);
+            else if (n > 8) assert.ok(Math.abs(more) <= 10, `${left}: ${n}, ${more}`);
+            else assert.ok(more >= (allOut ? 92 : 0) - 10, `${left}: ${n}, ${more}`);
             amico += cycles + more;
             original += cycles;
         }
-        assert.ok(Math.abs(amico / original - 1) < 0.003, `${left}: ${amico} against ${original}`);
+        const state = allOut ? 'all out' : 'left';
+        after90[state] = Math.max(after90[state] ?? -Infinity, ...paces.filter(([n]) => n <= 8).map(([, more]) => more));
+        if (allOut) assert.ok(Math.abs(amico / original - 1.02) < 0.001, `${left}: ${amico} against ${original}`);
+        else assert.ok(Math.abs(amico / original - 1) < 0.003, `${left}: ${amico} against ${original}`);
         // The original's 11 cycles a unit, for the count's conversion, here
         // a wait: 90 takes 891 cycles more than 9 in both.
         const at = (n) => paces.find(([m]) => m === n);
         assert.equal(at(90)[2] + at(90)[1] - at(9)[2] - at(9)[1], at(90)[2] - at(9)[2]);
         assert.equal(at(90)[2] - at(9)[2], 891);
     }
+    assert.deepEqual(after90, { left: 86, 'all out': 171 });
     // The first eight after 90 are each as long in the Amico version, where
     // in the original 1 is the shortest.
     const paces = tombolaPaces(null);
@@ -2379,15 +2415,16 @@ const passMore = ({ original, amico }, i) => (amico.at[i + 1] - amico.at[i]) - (
 /** Every key but RUN, which starts a new game at every pass it is held. */
 const TOMBOLA_KEYS = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'r'];
 
-test('the electronic tombola keeps the original\'s time within a sixteenth of a pass while a key is held and not acted on, by the key and the number the count is on', () => {
+test('the electronic tombola keeps the original\'s time while a key is held and not acted on, from 71 cycles quicker to 184 slower while a number is left and up to 367 slower with all out, by the key and the number the count is on', () => {
     // Each key held for a round of the count and more, with none out, the
-    // odd or the even numbers out, and all out.
+    // odd or the even numbers out, and all out, where both ask twice a pass
+    // whether a key is down and the key routine's time depends on the key.
     const all = Array.from({ length: 90 }, (_, i) => i + 1);
     const even = ODD.map((n) => n + 1);
-    let low = Infinity;
-    let high = -Infinity;
+    const ranges = {};
     for (const key of TOMBOLA_KEYS) {
         for (const left of [all, ODD, even, []]) {
+            const range = ranges[left.length ? 'left' : 'all out'] ??= [Infinity, -Infinity];
             const plan = (pass) => (pass >= 5 && pass < 105 ? key : null);
             const both = {
                 original: tombolaGame(TOMBOLA_ORIGINAL, plan, 110, tombolaLeft(TOMBOLA_ORIGINAL, left), true),
@@ -2397,18 +2434,19 @@ test('the electronic tombola keeps the original\'s time within a sixteenth of a 
             assert.equal(seen.slice(5, 104).filter((state, i) => actsOn(seen, i + 5)).length, 1, `${key}, ${left.length} left`);
             for (let i = 5; i < 104; i++) {
                 if (actsOn(seen, i)) continue;
-                low = Math.min(low, passMore(both, i));
-                high = Math.max(high, passMore(both, i));
+                range[0] = Math.min(range[0], passMore(both, i));
+                range[1] = Math.max(range[1], passMore(both, i));
             }
         }
     }
-    assert.deepEqual([low, high], [-77, 186]);
+    assert.deepEqual(ranges, { left: [-71, 184], 'all out': [-55, 367] });
 });
 
-test('the electronic tombola takes from 2108 cycles less than the original to 1062 more for the pass that acts on a key, E and C with no number out, by the key', () => {
+test('the electronic tombola takes from 2107 cycles less than the original to 1063 more for the pass that acts on a key, E and C with no number out, and up to 1182 more with all out, by the key', () => {
     // Each key once with none out; E at every count and F at every draw;
     // D on every number and every digit, the even numbers out; and all out,
-    // drawn in order, B and C at every number, and every other key.
+    // drawn in order, B and C at every number, and every other key. With
+    // all out the pass asks twice whether a key is down before it acts.
     const runs = [
         tombolaBoth(keysActedOn(['c', 'e', 'b', 'd', 'a', 'ArrowUp', 'ArrowDown', '+', 'r', '5', 'f']), 100),
         tombolaBoth(keysActedOn(everyCount()), 3000),
@@ -2420,20 +2458,27 @@ test('the electronic tombola takes from 2108 cycles less than the original to 10
                 tombolaLeft(TOMBOLA_AMICO, []), true)
         }
     ];
-    const ranges = {};
+    const ranges = { left: {}, 'all out': {} };
     for (const both of runs) {
         const seen = sameTombola(both, 'the keys acted on');
         for (let i = 0; i + 1 < seen.length; i++) {
             if (!actsOn(seen, i)) continue;
             const key = /^\d$/.test(both.original.keys[i]) ? 'digit' : both.original.keys[i];
-            const range = ranges[key] ?? (ranges[key] = [Infinity, -Infinity]);
+            const state = parseInt(seen[i].slice(8, 10), 16) === 90 ? 'all out' : 'left';
+            const range = ranges[state][key] ??= [Infinity, -Infinity];
             range[0] = Math.min(range[0], passMore(both, i));
             range[1] = Math.max(range[1], passMore(both, i));
         }
     }
     assert.deepEqual(ranges, {
-        digit: [-87, 223], a: [-17, -11], b: [30, 36], c: [14, 1062], d: [-1069, 41], e: [-2108, 73], f: [-737, 134],
-        ArrowUp: [40, 46], ArrowDown: [49, 55], '+': [64, 124], r: [76, 82]
+        left: {
+            digit: [-81, 223], a: [-11, -11], b: [37, 37], c: [1063, 1063], d: [-1069, 41], e: [-2107, 74], f: [-736, 135],
+            ArrowUp: [46, 46], ArrowDown: [55, 55], '+': [64, 64], r: [82, 82]
+        },
+        'all out': {
+            digit: [-65, 263], a: [90, 90], b: [147, 147], c: [140, 1182], d: [169, 169], e: [-397, -397], f: [247, 250],
+            ArrowUp: [196, 196], ArrowDown: [214, 214], '+': [298, 298], r: [268, 268]
+        }
     });
 });
 
@@ -2523,14 +2568,30 @@ test('the electronic tombola draws one number for an F held from a number ending
     const plain = tombolaBoth(plan, 200);
     sameTombola(plain, 'an F held');
     assert.deepEqual(tombolaOrder(plain.amico.seen.at(-1)), tombolaOrder(amico.seen.at(-1)));
-    // With all 90 out, on a number out, the Amico version calls the
-    // original's routine too, with Port A an output, for its time, and
-    // takes nothing from it: a C held there moves on one number, on either
-    // board, in both.
+    // With all 90 out, on a number out, the original asks with Port A an
+    // output; the Amico version makes it an input first, as at every look,
+    // and asks the key routine twice a pass, never the quick test.
+    const asked = tombolaLeft(TOMBOLA_ORIGINAL, []);
+    stepUntil(asked, () => asked.cpu.PC === 0xfeeb);
+    assert.equal(asked.pia.portAInput, false);
+    const reading = tombolaLeft(TOMBOLA_AMICO, []);
+    let reads = 0;
+    // From inside a call of START, ten passes.
+    tombolaGame(TOMBOLA_AMICO, () => null, 1, reading, true);
+    for (let pass = 0; pass < 10; pass++) {
+        stepUntil(reading, () => {
+            assert.notEqual(reading.cpu.PC, 0xfeeb);
+            if (reading.cpu.PC === 0xff57) {
+                reads++;
+                assert.equal(reading.pia.portAInput, true);
+            }
+            return reading.cpu.PC === START_ROUTINE;
+        });
+    }
+    assert.equal(reads, 20);
+    // A C held there moves on one number, on either board, in both.
     for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
         const m = tombolaLeft(version, []);
-        stepUntil(m, () => m.cpu.PC === 0xfeeb);
-        assert.equal(m.pia.portAInput, false, version.file);
         for (const board of [m, latched(tombolaLeft(version, []))]) {
             let from = null;
             tombolaGame(version, (pass, mem) => {

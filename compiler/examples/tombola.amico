@@ -18,7 +18,7 @@
 # $0F, worked out in the same order, and the six digits lit by the
 # monitor's routine, as there; Amico's own variables are from $20, and
 # the number keyed in binary at $07, beside the original's in decimal at
-# $09. 505 bytes, below the vectors, so that like the original it needs
+# $09. 498 bytes, below the vectors, so that like the original it needs
 # no RAM expansion. It keeps the original's faults, as part of the game:
 # E shows 56-E before the first number; near the end every key, not only
 # F, has to be held until the count comes round to a number not out, as
@@ -39,28 +39,34 @@
 #   test, which answers in a register; Amico takes nothing back from a
 #   call, so here the key routine is asked, which looks row by row and
 #   takes longer. A showing waits that much less after the displays, and
-#   with no key down takes the original's time within ten cycles, but
-#   for the eight numbers after 90: there the wait is left out, and a
-#   showing is up to 88 cycles longer, so that 1 to 8 each come up as
-#   often, where in the original 1 comes up the least often of all. A
-#   round of the count is within three thousandths of the original's.
-#   With a key held down and not acted on, a showing is up to 186 cycles
-#   slower or 77 quicker, by the key and the number the count is on. The
-#   showing that acts on a key does the key's work in its own way, and is
-#   from 2108 cycles quicker, E with none out, where the original counts
-#   256 times, to 1062 slower, C with none out; RUN held acts at every
-#   showing, each 696 cycles slower. A key let go is taken for F if it
-#   goes up in the 107 to 277 cycles after the look, by the key, where the
-#   original's gap is 103 to 167: for RUN held, 268 cycles in each showing
-#   of 7085, one moment in 26, where the original's are 167 in 6389, one
-#   in 38.
+#   while a number is left, with no key down, takes the original's time
+#   within ten cycles, but for the eight numbers after 90: there the
+#   wait is left out, and a showing is up to 86 cycles longer, so that 1
+#   to 8 each come up as often, where in the original 1 comes up the
+#   least often of all. A round of the count is within three thousandths
+#   of the original's. With all 90 out both ask twice a showing, on the
+#   number out and then at the look, and the second is not made up: the
+#   wait, all there is to shorten, would have to ask whether all are
+#   out, at a cost to every other showing. So a showing with all out is
+#   92 cycles longer, up to 171 after 90, and a round two hundredths
+#   longer. With a key held down and not acted on, a showing is up to
+#   184 cycles slower or 71 quicker, by the key and the number the count
+#   is on, and with all out up to 367 slower, as the key routine takes
+#   longer to find some keys. The showing that acts on a key does the
+#   key's work in its own way, and is from 2107 cycles quicker, E with
+#   none out, where the original counts 256 times, to 1063 slower, C
+#   with none out, and 1182 for the C that finds no more with all out;
+#   RUN held acts at every showing, each 696 cycles slower. A key let go
+#   is taken for F if it goes up in the 107 to 277 cycles after the
+#   look, by the key, where the original's gap is 103 to 167: for RUN
+#   held, 268 cycles in each showing of 7085, one moment in 26, where
+#   the original's are 167 in 6389, one in 38.
 # - On a number already out the original asks whether a key is down with
-#   Port A still driving the digits. The emulator reads the keys all the
-#   same, and there the two play alike; on a board whose 8255 gave back
-#   its own pattern, an F held from a number ending in 8 would draw a
-#   second number there and not here. With all 90 out this one too calls
-#   the original's routine there, with Port A an output, for its time,
-#   and takes nothing from it.
+#   Port A still driving the digits; this one makes Port A an input
+#   first, there as at every look, with all 90 out too. The emulator
+#   reads the keys all the same, and there the two play alike; on a
+#   board whose 8255 gave back its own pattern, an F held from a number
+#   ending in 8 would draw a second number there and not here.
 # - The original stays in decimal mode, and after HLT the monitor hands
 #   it on to whatever is RUN next (the monitor review, bug 1). Here only
 #   the count's step is in decimal.
@@ -143,16 +149,16 @@ loop
                 break
             end
         end
-        # On a number out, only a look for a key let go; and when all are
-        # out, the time of the original's look there, and on.
+        # On a number out, a look for a key let go only; when all are out,
+        # that and then the look that follows, as there, so that a key up
+        # at the first and down at the second is a new press.
         if order[number] != 0
+            if keypad.read() == keypad.none
+                held = 0
+            end
             if count != 90
-                if keypad.read() == keypad.none
-                    held = 0
-                end
                 next
             end
-            call $feeb
         end
         pending = walk
         if keypad.read() == keypad.none

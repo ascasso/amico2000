@@ -505,11 +505,11 @@ Subroutines (issue #78) would bring it near its
 original.
 
 La tombola elettronica, the program on the kit's cassette and not one of
-Appendice 2's, is 505 bytes against the original's 512, and like the
+Appendice 2's, is 498 bytes against the original's 512, and like the
 original it fits below the vectors. The original is less full than its
 size: 68 of its bytes are NOPs, seven are never reached and four are the
 vectors, and its instructions come to 433 bytes, so the Amico version is
-a sixth longer. Like Filetto it is shorter than its original, but it
+about a seventh longer. Like Filetto it is shorter than its original, but it
 keeps the whole game. The original calls five of its routines from two
 to four places each. The Amico version has none, and does what they do
 once, where its loop gathers: each key leaves a number to show and the
