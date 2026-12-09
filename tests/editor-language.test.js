@@ -628,8 +628,8 @@ function takes(source, at, prefix, option) {
     return { taken: false, said };
 }
 
-// What this cannot see, found by a review on Claude Opus and listed under
-// item 15 of docs/open-work.md: a statement word is tried in a template that
+// What this cannot see, found by a review on Claude Opus and listed in
+// GitHub issue #70: a statement word is tried in a template that
 // brings its own block, and every other word in a scaffold that declares
 // first and assigns every name before it, so where a block is and the flow
 // rules never refuse an offer here; and only prefixes of lines that compile

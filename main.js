@@ -951,7 +951,7 @@ function setupFileLoader() {
 // The Amico page (amico.html) compiles a program in the browser and hands it
 // to this page as index.html#program=0200.<bytes in base64url>. The bytes go
 // into memory and nothing is started: the visitor keys AD 0200 RUN on the
-// board's own keys. That is the North Star's test (NextSession.md): putting a
+// board's own keys. That is the North Star's test (AGENTS.md): putting a
 // program's bytes in memory for a visitor makes the machine easier to
 // approach, a button that ran it would make the machine easier than it was.
 //

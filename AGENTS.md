@@ -19,23 +19,31 @@ This file provides repository guidance for agents working in this repository.
   stay in English, and so does the browser console.
 - Fully document every change, including its purpose, scope, and verification;
   commit the complete change and push it before handoff.
-- Keep `NextSession.md` short. It says what to work on next and lists what
-  else is open, a line or two to an item, and the owner reads it at the
-  start of a session. It was cut to 102 lines on 2026-11-21 at the owner's
-  request and was 1,000 three days later, so on 2026-11-24 the owner asked
-  again. Everything else has a place of its own:
+- Track open work as GitHub issues, one to a piece of work: a bug, a
+  feature, a check not yet made, a decision waiting for the owner. The
+  owner asked for it on 2026-12-09, "individual slices/bugs/features etc
+  should be GitHub items", and retired `docs/open-work.md`, whose items
+  became issues #62 to #85 (the log of 2026-12-09 has which became
+  which). An issue says what is wrong or wanted, what is known, and where
+  to look, and links to the document that has the plan, if there is one.
+  Documents keep what is not a piece of work:
   - what was done, found or reviewed: `CHANGELOG.md` and the log;
-  - a decision about Amico, and what is still to be built in it:
-    `docs/amico-design.md`;
-  - the plan for the shelf of programs: `docs/program-shelf.md`;
-  - the detail of any other open item: `docs/open-work.md`, under the
-    item's number;
-  - how something works or is checked: this file.
+  - plans and decisions: `docs/amico-design.md` for Amico,
+    `docs/program-shelf.md` for the shelf of programs;
+  - how something works or is checked, and the North Star: this file.
 
-  When a piece of work ends, its item leaves `NextSession.md` or shrinks
-  to what is still open, and Next is set to what the owner said comes next.
-  `tests/next-session.test.js` fails if the file passes 120 lines, names a
-  document that is not there, or lists an item whose detail is nowhere.
+  Open an issue for open work found or left behind, without being asked;
+  that and closing one (next rule but one) are what an agent may do on
+  GitHub unasked. Close it, or say in it what is left, when the work is
+  done. Never write a list of open items into a document again.
+- Keep `NextSession.md` minimal: what to work on next, and what waits for
+  the owner, each a line, citing issues by number. The owner reads it at
+  the start of a session, and asked on 2026-12-09 for it to be minimal.
+  When a piece of work ends, Next is set to what the owner said comes
+  next. `tests/next-session.test.js` fails if the file passes 40 lines or
+  names a document that is not there, or if any file but the history
+  (`CHANGELOG.md`, `docs/logs/`, `archived/`) still points at an item of
+  `docs/open-work.md`.
 - Keep the home page's `build-date` stamp in sync with the committer's calendar
   date of the commit being created: `YYYYMMDD` text and `YYYY-MM-DD` in its
   `datetime` attribute. `git show -s --format=%cs HEAD` shows the existing
@@ -111,7 +119,9 @@ This file provides repository guidance for agents working in this repository.
     rule.
 - Do not otherwise publish or alter external GitHub state unless explicitly
   asked: opening, editing or merging a pull request, commenting, and anything
-  else beyond the push above. The one further exception is closing an issue:
+  else beyond the push above. Opening an issue for open work is an
+  exception (the first rule on open work, above). The one further exception
+  is closing an issue:
   Claude on an Opus or Fable model, and Codex on an Astra or Sol model, may
   close an issue without being asked. Any other agent or model still needs an
   explicit request to close one, and so does every other change to GitHub
@@ -130,6 +140,32 @@ This file provides repository guidance for agents working in this repository.
     carried the link had it removed that day.
 - Report browser/manual-test limitations clearly when a check cannot be
   automated.
+
+## North Star
+
+Moved here from `NextSession.md` on 2026-12-09, when that file was cut to
+what comes next.
+
+Make the emulator behave as closely as practical to the original
+AMICO 2000. Prefer evidence from the monitor ROM, the Sperimentare manual
+and observed hardware over convenience. In order: the board's behaviour;
+the NMOS 6502's; small targeted checks of both; the cassette; large
+conformance projects last. Where the emulator cannot do what the board
+does, say so in Known Limitations; the owner asked on 2026-12-09 for the
+displays and the interrupt vectors to be as authentic as possible, and
+for the quirks that remain to be documented.
+
+It is for two kinds of visitor: people who had one forty and more years
+ago, Italian and often without English, and people who program today and
+have never worked a processor by hand. The test for anything meant to help
+either: it may make the machine easier to approach, and must not make the
+machine easier than it was. Putting a program's bytes in memory for a
+visitor passes. A button that runs the program does not, and neither would
+an assembler. The test is about the emulator, the page a visitor works at;
+Amico is a tool beside the board and is not judged by it. Since 2026-12-07
+it has a page of its own, which the emulator's page links to and takes
+bytes from, and nothing more: the emulator still has no assembler and
+starts no program.
 
 ## Project Overview
 
@@ -1343,7 +1379,8 @@ GitHub Pages publishes `master` as it is. Checked on the live site on
   sitemap's addresses against the pages' canonical ones, and the guides'
   `hreflang` pairs.
 
-What it lacks is under item 12 of `docs/open-work.md`.
+What it lacked on 2026-11-23 is in the log of that day, Checking the Site
+for Search Engines.
 
 ### Amico
 
@@ -1353,8 +1390,8 @@ thought experiment, whether such a language was feasible, and Codex built it
 in one prompt. The owner named it and settled its design the same day.
 `docs/amico-design.md` has all of that: what the owner decided, what stays
 out, the small print the owner has not yet seen, and what is not built.
-Read it before changing the language, and `NextSession.md` for which step
-is next.
+Read it before changing the language. What is still to be built in it is
+on GitHub, one issue to a feature.
 
 **It is no part of the emulator's page.** Nothing in `index.html` loads
 it. It runs under Node on another computer, as `amicoc`, and in the
@@ -1438,7 +1475,7 @@ What an agent has to know before touching it:
   software. Wherever it is described, a reader must not be able to take it
   for something that came with the machine. Both READMEs say it.
 - **It stays off the emulator's page.** The rule that help must not make
-  the machine easier than it was (North Star, `NextSession.md`) is about
+  the machine easier than it was (North Star, above) is about
   the emulator, and the owner counts it kept. Amico is a tool beside the
   board. Do not load the compiler into `index.html`, or offer it there
   beyond the one link under its buttons. On 2026-12-07 the owner asked for
@@ -1790,8 +1827,7 @@ reproduced every finding before passing any on.
   ```
 
 - **Afterwards.** Findings go where the next session will look: what is
-  open in a line of `NextSession.md`, with its detail in the document that
-  line names, and how it was found in the log. A harness worth
+  open in a GitHub issue, and how it was found in the log. A harness worth
   having goes into `tests/`. No link to any agent's session is published,
   as everywhere (Agent Operating Contract); saying which agents did the
   work is fine.
@@ -1836,7 +1872,7 @@ reproduced every finding before passing any on.
    the same drawing moved across. The displays do not show the 31 ms blink a
    real board gives when a key is pressed, nor any other dark time under a
    tenth of a second, and a digit a program lights one segment at a time
-   shows only the last; see items 14 and 16 of `docs/open-work.md`. On a phone or tablet held upright the parts
+   shows only the last; see issue #62. On a phone or tablet held upright the parts
    a person works are rearranged into one column (see Handheld Layout); in a
    desktop window narrower than about 800 pixels the board keeps its size and
    pans sideways, as before. The drawing has been looked at in Chrome only,

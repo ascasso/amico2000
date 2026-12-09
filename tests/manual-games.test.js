@@ -728,7 +728,7 @@ test('Caccia al numero flees also while we wait, and at a digit keyed that is it
 // The game is read in its own bytes, $90-$95, and not with shown(): it
 // writes a digit's pattern a few cycles before it moves Port B on, and the
 // emulator's displays then show each digit's pattern a place out
-// (docs/open-work.md, item 14). A board's eye sees nothing of it.
+// (GitHub issue #62). A board's eye sees nothing of it.
 const LETTERS = new Map([[0x00, ' '], [0x06, '1'], [0x5b, '2'], [0x4f, '3'], [0x66, '4'], [0x6d, '5'], [0x7d, '6'],
     [0x07, '7'], [0x7f, '8'], [0x6f, '9'], [0x77, 'A'], [0x7c, 'b'], [0x39, 'C'], [0x79, 'E'], [0x71, 'F'],
     [0x50, 'r'], [0x5c, 'o'], [0x78, 't'], [0x73, 'P'], [0x1c, 'u'], [0x54, 'n'], [0x53, '?'], [0x40, '-'], [0x38, 'L'], [0x3f, '0']]);

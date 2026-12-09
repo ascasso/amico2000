@@ -18,8 +18,8 @@ const LIMIT = 0x03fc; // The four bytes here are the monitor's interrupt vectors
 // the owner chose that over a limit of 508 and over starting at $0400. The
 // image holds the vectors, so a tape of it sets them: NMI to $FE00, the
 // monitor's routine that HLT and single step want, and IRQ to $FE30, the
-// emulator's own power-on value, which item 6 of docs/open-work.md leaves
-// the owner to confirm. Loaded into the emulator, the program changes
+// emulator's own power-on value, which GitHub issue #63 leaves the owner
+// to confirm. Loaded into the emulator, the program changes
 // neither.
 const SECOND = 0x0400;
 const END = 0x0800;

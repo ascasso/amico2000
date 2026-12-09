@@ -489,5 +489,5 @@ a digit's pattern to Port A a few cycles before Port B moves on to that
 digit. A board's eye sees nothing of it, but the emulator takes the
 pattern for the digit still selected and shows it there: the 21 reads
 `PPun?2` for `PUn?20`, and the maze is drawn a digit to the left, with
-two steady bars where out should show nothing. It is item 14 of
-`docs/open-work.md`, and the tests read the games' own bytes instead.
+two steady bars where out should show nothing. It is GitHub issue #62,
+and the tests read the games' own bytes instead.

@@ -828,6 +828,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- Open work is tracked as GitHub issues, one to a piece of work, at the
+  owner's request: "individual slices/bugs/features etc should be GitHub
+  items". `docs/open-work.md` is retired. Its items 5, 6, 7, 8, 10, 11,
+  14 to 16 and the cassette's ends became issues #62 to #77, the shelf of
+  programs #85, and what is not built in Amico #78 to #84. Items 2, 3, 4,
+  9 and 12 were closed by the owner and not carried over. The log of
+  2026-12-09 has which became which. `NextSession.md` is cut to what comes
+  next and what waits for the owner, 18 lines, and its North Star moved
+  to `AGENTS.md`. `AGENTS.md` says how open work is tracked, and that an
+  agent opens an issue for open work without being asked.
+  `tests/next-session.test.js` holds the file to 40 lines and fails if
+  anything but the history still points at an item of the retired
+  document. Every such pointer, in code comments, tests, `maze.amico` and
+  the documents, now names its issue.
+- The owner confirmed on 2026-12-09 that Amico refuses a named location
+  over a program's own bytes (`docs/amico-design.md`, The second
+  kilobyte).
 - **Tighter code for Amico.** The compiler writes what a hand would
   where it can see it, and no word of the language changes: `INC` and
   `DEC` for one more or one less than a variable, a display field or a

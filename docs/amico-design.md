@@ -89,12 +89,13 @@ How it was built, the agent's choices within that:
 - The image puts `$FE30` in the IRQ vector, the emulator's own power-on
   value, so that loading a long program into the emulator changes
   neither vector. Which value it should be is still open, with the
-  emulator's choice of it (`docs/open-work.md`, item 6), and is the
+  emulator's choice of it (GitHub issue #63), and is the
   owner's to change.
 - At most 1536 bytes, to `$07FF`, the jump and the vectors among them.
 - A named location over the program's own bytes is refused, since a long
   program can now reach rows that were safe in the second kilobyte. The
-  vectors are not the program's, and may be named.
+  vectors are not the program's, and may be named. The owner confirmed
+  the refusal on 2026-12-09.
 - The emulator takes a handed-over program anywhere in `$0200-$07FF`, and
   the Amico page gives a long program's size out of 1536, "with the RAM
   expansion", "con l'espansione RAM", the supplement's words.
@@ -182,8 +183,7 @@ owner approved without striking any of them:
   uscita" (page 45), so a telephone may be too quiet.
 - Whoever tries the sound on a board is asked to say so through the
   repository's issues on GitHub, the one public way to write that exists.
-  How visitors write back is still the owner's to decide
-  (`docs/open-work.md`, item 4).
+  How visitors write back is the owner's to decide.
 - It comes before tighter code, which stays the next step of the language.
 
 **What it has to keep:** the statement that Amico is new; an emulator's
@@ -339,7 +339,8 @@ pause after a showing six rounds for three; Duesette's dark spell between
 blinks 87 rounds for 54; Caccia al numero's wait is in page zero,
 counting by four (below). The clock, `leds` and `slide` did not change.
 
-What is left, found while doing it, for a later step if asked:
+What is left, found while doing it, for a later step if asked (GitHub
+issue #84):
 
 - whether `x = x + 1` is `INC` or a sum is decided where it stands, by
   whether A holds `x`. Where it does, the sum is chosen, since `INC` would
@@ -361,20 +362,22 @@ What is left, found while doing it, for a later step if asked:
 
 ### Next, in no settled order
 
-Subroutines, the HLT routine and the listing were agreed with the owner.
+Each is a GitHub issue since 2026-12-09, numbered below; what was decided
+about it stays here. Subroutines, the HLT routine and the listing were
+agreed with the owner.
 Shifts and operand reads are from the agent's recap, as tighter code was,
 which the owner liked as a whole and did not take one by one.
 
-- **Subroutines** with no parameters: `sub tick ... end`, called as
+- **Subroutines** (#78) with no parameters: `sub tick ... end`, called as
   `tick()`. The spelling is the agent's proposal.
-- **A routine for the HLT key.** The owner said in. The agent had voted to
+- **A routine for the HLT key** (#79). The owner said in. The agent had voted to
   leave it for now, as the hardest thing on the list: registers to save,
   and the monitor's routines shared with the program it interrupts. Its
   form is not designed.
-- **Shifts,** `a << 1` and `a >> 1`.
-- **A key read or a table read as an operand:**
+- **Shifts** (#80), `a << 1` and `a >> 1`.
+- **A key read or a table read as an operand** (#81):
   `k = keypad.read() & 15`.
-- **The listing as the manual's Tavola A.** The supplement's page 15 has a
+- **The listing as the manual's Tavola A** (#82). The supplement's page 15 has a
   program written first "nel nostro linguaggio", and Tavola A on page 16
   sets three columns side by side: "linguaggio discorsivo (il nostro, non
   comprensibile dal microelaboratore)", "linguaggio simbolico" and
@@ -385,7 +388,7 @@ which the owner liked as a whole and did not take one by one.
   as the manual prints a listing. The manual's word for a program that
   translates is "traduttore" (page 15), should the site ever need an
   Italian one for the compiler.
-- **A table's length as a constant** would spare `slide.amico` its `last`,
+- **A table's length as a constant** (#83) would spare `slide.amico` its `last`,
   worked out by hand. It has not been put to the owner.
 
 Subroutines and the HLT routine are new ways for control to move, and need
@@ -444,7 +447,7 @@ step for each place, and that loop, its halving by counting fours and its
 tokens' tens by counting sixteens cost what the original's `JSR`s and
 shifts do not. Keeping its time took bytes too: the tokens are drawn
 only when they change, as the original draws them, which a showing that
-always counted sixteens made up to five hundredths slow at 99. Subroutines and shifts (item 13 of `docs/open-work.md`)
+always counted sixteens made up to five hundredths slow at 99. Subroutines and shifts (issues #78 and #80)
 would bring both near their originals.
 
 Duesette came next, 272 bytes against 158. The original makes its moves
@@ -498,7 +501,7 @@ branch round it, and the assignments to the two variables; the shifts
 that find a card's rank and a number's tens are counts. Nothing was done
 to make it smaller: there was room. The steps cost time where they come
 between two looks at the keys, up to a sixth more than the original's.
-Subroutines (item 13 of `docs/open-work.md`) would bring it near its
+Subroutines (issue #78) would bring it near its
 original.
 
 ## How a Step Is Done
