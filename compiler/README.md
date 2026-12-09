@@ -65,12 +65,13 @@ opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammif
 
 Among the games the supplement's Appendice 2 prints in machine code are a
 lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
-Duesette, Caccia al numero and Il labirinto. Each
+Duesette, Caccia al numero, Il labirinto and Il gioco del 21. Each
 written again here keeps as close to the original as the language allows,
 says at its top where it does not, and starts with `AD 0200 RUN`.
 `tests/amico-games.test.js` plays each on the emulated board: the lander,
 the battleship, the asteroids, the slot machine, the two sevens, the
-number hunt and the maze against the original, the same keys to both, and
+number hunt, the maze and the 21 against the original, the same keys to
+both, and
 Filetto in every position of the game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
@@ -203,6 +204,20 @@ What reading and running the originals found, faults included, is in the
   count goes up a third as fast. 507 bytes, where the original is 288,
   its maze included.
   [Original listing](../docs/manual-extraction/listings/labirinto-0200.hex)
+- [blackjack.amico](examples/blackjack.amico) is Il gioco del 21, which
+  is Jim Butterfield's Blackjack for the KIM-1. RUN shuffles the pack,
+  "CArtE-"; then "PUn?" and our tokens. A key 1 to 9 is the bet; 3, 4
+  and 5 draw a card, 0 stands, and the dealer draws to 17. It plays as
+  the original, read for read of the keys, with the same numbers in the
+  same bytes, but for those the original keeps at `$40-$7B`, which are
+  moved up by `$60`, and the same writes to the 8255; a look at the keys
+  within half a hundredth of the original's time, but up to a seventh
+  slower where a step of the game comes between two. It keeps the
+  original's faults, and leaves out the routine at `$03EC` whose number
+  the game never reads. 1236 bytes, where the original is 514: it needs
+  the RAM expansion, as the original does, and goes on over the vectors
+  at `$03FC`.
+  [Original listing](../docs/manual-extraction/listings/gioco-del-21-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

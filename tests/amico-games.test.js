@@ -1604,3 +1604,215 @@ test('the maze counts a third as fast while RUN is down, and AD 0200 RUN starts 
     assert.equal(mazeOf(again(boardWith('labirinto-0200.hex')), 0x2de), BOOK_MAZE);
     assert.equal(mazeOf(again(amicoBoard('maze.amico')), 0xa4), PRINTED_MAZE);
 });
+
+// ---- Twenty-one ----------------------------------------------------------
+
+// The original as printed runs into the vectors and stops; its tests put
+// `10 F9 60`, the end of the routine it was copied from, where the vectors
+// are, and so do these (the listings' README, Il gioco del 21).
+const ROUTINE_END_21 = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+const PUN = 'f39cd4d3';
+
+/**
+ * A game of the 21 from RUN, noted at each look at the keys: the pack, the
+ * next card, the tokens, the bet and the hidden card, $81-$85 and $90-$9B.
+ * The Amico version keeps what the original has at $40-$7B moved up by $60,
+ * so `low` is $40 or $A0, and `poke` and `choose` name the original's
+ * addresses. `choose(read, mem, here)` may give a key, held for that read,
+ * and bytes to put in memory first, as `{ key, poke }`. The writes to the
+ * 8255 between one look and the next are noted too.
+ */
+function blackjackGame({ m, low }, choose, reads) {
+    const here = (address) => (address >= 0x40 && address <= 0x7b ? address - 0x40 + low : address);
+    tick(m);
+    for (const k of ['ArrowUp', '0', '2', '0', '0']) press(m, k);
+    m.keyDown('Enter');
+    while (m.cpu.PC !== 0x0200) m.cpu.step();
+    m.keyUp('Enter');
+    const seen = [];
+    const at = [];
+    const ports = [];
+    let writes = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address >= 0xfd00 && address <= 0xfd03) writes.push(hex([address & 3, value]));
+        write(address, value);
+    };
+    let held = null;
+    const mem = m.cpu.memory;
+    const end = m.cpu.cycles + reads * 16000 + 1e6;
+    while (seen.length < reads && m.cpu.cycles < end) {
+        if (m.cpu.PC === 0xff57) {
+            if (held) m.keyUp(held);
+            held = null;
+            const act = choose(seen.length, mem, here) || {};
+            for (const [address, value] of Object.entries(act.poke || {})) mem[here(Number(address))] = value;
+            if (act.key) m.keyDown(held = act.key);
+            seen.push(hex(mem.slice(low, low + 0x34)) + ' ' + hex([0x76, 0x77, 0x79, 0x7a].map((a) => mem[here(a)])) + ' ' +
+                hex(mem.slice(0x81, 0x86)) + ' ' + hex(mem.slice(0x90, 0x9c)));
+            at.push(m.cpu.cycles);
+            ports.push(writes.join(' '));
+            writes = [];
+        }
+        m.cpu.step();
+    }
+    return { seen, at, ports: samePorts(ports), m };
+}
+
+const blackjackBoth = (choose, reads) => ({
+    original: blackjackGame({ m: boardWith('gioco-del-21-0200.hex', ROUTINE_END_21), low: 0x40 }, choose(), reads),
+    amico: blackjackGame({ m: amicoBoard('blackjack.amico'), low: 0xa0 }, choose(), reads)
+});
+
+const shownAt = (state) => state.split(' ')[3].slice(0, 12);
+const tokensAt = (state) => state.split(' ')[1].slice(2, 4);
+
+/**
+ * A hand from a pack stacked at the first PUn?: `order` the cards from the
+ * first dealt, as the listing's tests write them, and `bet` the key for it;
+ * then each of `moves`, [reads after the bet, key]. `poke` goes in with the
+ * pack.
+ */
+function stacked(order, bet, moves = [], poke = {}) {
+    return () => {
+        let from = null;
+        return (read, mem, here) => {
+            if (from === null && hex(mem.slice(0x90, 0x94)) === PUN) {
+                from = read;
+                const pack = {};
+                const used = {};
+                [...order].forEach((card, i) => {
+                    const rank = 'A23456789F'.indexOf(card);
+                    used[rank] = (used[rank] ?? 0) + 1;
+                    pack[0x40 + 51 - i] = rank * 4 + ((used[rank] - 1) & 3);
+                });
+                return { key: bet, poke: { ...pack, 0x76: 51, ...poke } };
+            }
+            const move = from !== null && moves.find(([after]) => read === from + after);
+            return move ? { key: move[1] } : null;
+        };
+    };
+}
+
+/** Both games alike, read for read and write for write; the last state. */
+function sameGame({ original, amico }, what) {
+    assert.equal(firstDifference(original.seen, amico.seen), '', what);
+    assert.equal(firstDifference(original.ports.slice(1), amico.ports.slice(1)), '', what + ', the 8255');
+    assert.equal(original.seen.length, amico.seen.length, what);
+    return amico.seen;
+}
+
+test('the 21 plays as the original, read for read, over a dozen hands from the packs it shuffles, through a second shuffle', () => {
+    // Bets of 1 to 3 in turn; then draw while under 17, look at the keys
+    // every thirty reads, and stand.
+    const choose = () => {
+        let hands = 0;
+        return (read, mem) => {
+            if (hex(mem.slice(0x90, 0x94)) === PUN) return { key: String(1 + (hands++ % 3)) };
+            if (read % 30 !== 0) return null;
+            return { key: mem[0x97] < 0x17 ? String(mem[0x96] + 1) : '0' };
+        };
+    };
+    const seen = sameGame(blackjackBoth(choose, 9000), 'a dozen hands');
+    const shuffles = seen.filter((state, i) => shownAt(state) === 'b9f7d0f8f9c0' && (i === 0 || shownAt(seen[i - 1]) !== 'b9f7d0f8f9c0'));
+    assert.ok(shuffles.length >= 2, shuffles.length + ' shuffles');
+    assert.ok(new Set(seen.map(tokensAt)).size >= 4, 'the tokens went up and down');
+});
+
+test('the 21 ends a hand as the original: our bust, five cards, the dealer\'s bust, its five cards, a tie, and the higher total', () => {
+    const hands = [
+        // We draw a ten to 18: 28, over.
+        ['F283F', '5', [[140, '3']], '15'],
+        // Five cards to 12 win at once.
+        ['AF2F234', '5', [[140, '3'], [150, '4'], [160, '5']], '25'],
+        // We stand on 19; the dealer has 16, draws a ten and is over.
+        ['FF96F', '5', [[140, '0']], '25'],
+        // We stand on 21 with an ace; the dealer's five cards win.
+        ['A2F2223', '5', [[140, '0']], '15'],
+        // An ace and a six each, 17 each: nothing changes.
+        ['AA66', '5', [[140, '0']], '20'],
+        // A draw to 7 F, 17, the ace counted 1; the dealer's A F is 21.
+        ['AFF7A', '5', [[140, '3'], [150, '0']], '15'],
+        // We stand on 20 against 19.
+        ['F9F9', '5', [[140, '0']], '25'],
+        // We stand on 19; the dealer's 15 draws a six to 21, no ace in it.
+        ['FF956', '5', [[140, '0']], '15']
+    ];
+    for (const [order, bet, moves, tokens] of hands) {
+        const seen = sameGame(blackjackBoth(stacked(order, bet, moves), 1500), order);
+        assert.equal(tokensAt(seen.at(-1)), tokens, order);
+    }
+});
+
+test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is PUn?00 for ever', () => {
+    // 0, A, a function key and a bet above the tokens are passed over; the
+    // bet's byte is written by each key below ten all the same.
+    const refused = () => {
+        let from = null;
+        return (read, mem) => {
+            if (from === null && hex(mem.slice(0x90, 0x94)) === PUN) from = read;
+            if (from === null) return null;
+            const keys = { 0: '0', 5: 'a', 10: 'r', 15: '4', 20: '3' };
+            return read - from in keys ? { key: keys[read - from], poke: read === from ? { 0x77: 0x03 } : {} } : null;
+        };
+    };
+    const seen = sameGame(blackjackBoth(refused, 300), 'refused bets');
+    assert.ok(seen.some((state) => state.split(' ')[1].slice(4, 6) === '04'), 'the bet byte took the 4');
+    // A win of 5 on 98 tokens is 99.
+    assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '5', [[140, '0']], { 0x77: 0x98 }), 1500), 'the cap').at(-1)), '99');
+    // A win of 2 on 3 is 5, under ten and no cap.
+    assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '2', [[140, '0']], { 0x77: 0x03 }), 1500), 'no cap').at(-1)), '05');
+    // Five tokens, bet and lost: PUn?00, and every bet is refused.
+    const none = sameGame(blackjackBoth(stacked('F283F', '5', [[140, '3'], [600, '1'], [610, '9']], { 0x77: 0x05 }), 900), 'no tokens');
+    assert.equal(shownAt(none.at(-1)), PUN + 'bfbf');
+    assert.equal(tokensAt(none.at(-1)), '00');
+});
+
+test('the 21 passes over a key for the wrong card and keys in a wait, and takes a bet key still down for the third card, as the original', () => {
+    // 4 and 5 with two cards are nothing; a 3 in the deal's wait is lost;
+    // then 3 draws.
+    const seen = sameGame(blackjackBoth(stacked('A2F2223', '5', [[60, '3'], [140, '4'], [145, '5'], [150, '3']]), 400), 'keys');
+    assert.ok(seen.some((state) => state.split(' ')[3].slice(12, 14) === '03'), 'three cards');
+    // A bet of 3 held through the deal's wait draws the third card.
+    const holding = () => {
+        const inner = stacked('A2F2223', '3')();
+        let from = null;
+        return (read, mem, here) => {
+            const act = inner(read, mem, here);
+            if (act && act.key === '3') from = read;
+            return from !== null && read - from < 140 ? { ...act, key: '3' } : act;
+        };
+    };
+    const held = sameGame(blackjackBoth(holding, 400), 'a held bet');
+    assert.ok(held.some((state) => state.split(' ')[3].slice(12, 14) === '03'), 'the held 3 drew');
+});
+
+test('the 21 shuffles when fewer than ten cards are left, as the original, and keeps its pace', () => {
+    // Nine cards to go at the next deal is no shuffle; eight is one. The
+    // count is put in during the hand's last wait, the dealer's bust, after
+    // its cards are dealt.
+    for (const [next, shuffles] of [[0x09, false], [0x08, true]]) {
+        const { original, amico } = blackjackBoth(() => {
+            const hand = stacked('FF96F', '1', [[140, '0']])();
+            let from = null;
+            return (read, mem, here) => {
+                const act = hand(read, mem, here);
+                if (act && act.poke) from = read;
+                return from !== null && read === from + 600 ? { poke: { 0x76: next } } : act;
+            };
+        }, 1200);
+        const seen = sameGame({ original, amico }, 'next card ' + next);
+        const from = seen.findIndex((state) => shownAt(state).startsWith(PUN));
+        assert.equal(seen.slice(from).some((state) => shownAt(state) === 'b9f7d0f8f9c0'), shuffles, 'next card ' + next);
+        // Its pace: a look at the keys within half a percent of the
+        // original's but where a step of the game is done between two,
+        // up to a seventh more; and the whole within a thousandth.
+        const gaps = ({ at }) => at.slice(1).map((t, i) => t - at[i]);
+        const [o, a] = [gaps(original), gaps(amico)];
+        const off = o.filter((cycles, i) => Math.abs(a[i] / cycles - 1) > 0.005);
+        assert.ok(off.length < 10, off.length + ' looks off');
+        for (let i = 0; i < o.length; i++) assert.ok(a[i] / o[i] > 0.995 && a[i] / o[i] < 1 + 1 / 7, `look ${i}: ${a[i]} against ${o[i]}`);
+        const total = (amico.at.at(-1) - amico.at[0]) / (original.at.at(-1) - original.at[0]);
+        assert.ok(Math.abs(total - 1) < 0.001, String(total));
+    }
+});

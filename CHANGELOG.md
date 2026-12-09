@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Il gioco del 21 of the supplement as an example of Amico,
+  `compiler/examples/blackjack.amico`, on the Amico page's menu as
+  "Twenty-one" and "Il gioco del 21". It plays as its original, the same
+  keys to both, read for read: the same pack and numbers, those the
+  original keeps at `$40-$7B` moved up by `$60`, and the same writes to
+  the 8255, over a dozen hands from its own shuffles, every way a hand
+  ends, bets taken and refused, keys passed over and the shuffle at
+  fewer than ten cards; a look at the keys within half a hundredth of
+  the original's time but where a step comes between two. It leaves out
+  the routine at `$03EC`, whose number the game never reads. 1236 bytes,
+  the first example to go on over the vectors into the second kilobyte.
+  Asked for by the owner.
 - The second kilobyte for Amico: a program longer than the 508 bytes below
   the interrupt vectors at `$03FC` starts at `$0200` all the same, jumps
   over them to `$0400` and goes on, to `$07FF` at most, on a board with the

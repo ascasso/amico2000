@@ -68,7 +68,8 @@ The compiler itself stays small, with no dependencies.
 
 ### The second kilobyte
 
-Decided, and built on 2026-12-08, when Il gioco del 21 needed it. No new
+Decided, and built on 2026-12-08, when Il gioco del 21 needed it, and
+Il gioco del 21 is the first program to use it. No new
 word in the language. A program that fits in 508 bytes is laid out as
 before and runs on any board. A longer one starts at `$0200` all the same
 and steps over the vectors at `$03FC-$03FF`, with the NMI vector set to
@@ -483,6 +484,22 @@ four keys, where `else if` put a `JMP` after each; the bytes of the walls
 a RUN turns over read before the maze, so that the index is loaded once;
 and a second name for the maze two bytes on, so that the next column
 needs no sum.
+
+Il gioco del 21 is 1236 bytes against 514, and goes on over the vectors,
+as its original does; the second kilobyte was built for it. The original
+calls its routines from fifteen places, and Amico, which has none, makes
+the game one loop: each time round it does one step of the game, the
+step named in a variable, and then shows the six digits and reads the
+keys, as the original's display routine does. Each step that the
+original reaches by `JSR` sets the step to go on to after it, in a
+second variable, which is what the return address does there. Most of
+the bytes are those steps, each a comparison of the step's number and a
+branch round it, and the assignments to the two variables; the shifts
+that find a card's rank and a number's tens are counts. Nothing was done
+to make it smaller: there was room. The steps cost time where they come
+between two looks at the keys, up to a seventh more than the original's.
+Subroutines (item 13 of `docs/open-work.md`) would bring it near its
+original.
 
 ## How a Step Is Done
 
