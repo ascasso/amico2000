@@ -625,9 +625,15 @@ test('Filetto in Amico opens with a corner or the centre, meets our first mark w
     }
 });
 
-test('Filetto in Amico blinks slowly enough for the page to show it, where the original\'s blinking does not show', () => {
-    // The emulator shows a display for a tenth of a second after it was
-    // last lit; the original darkens the board's marks for 53 ms.
+test('Filetto\'s blinking shows on the page, the Amico version\'s and the original\'s', () => {
+    // The page shows what was lit in the last sixtieth of a second (#62).
+    // The original darkens the board's marks for some 58 ms at a time, so
+    // they are seen dark for that less a frame, 41 or 42 ms looked at every
+    // millisecond; the emulator once showed a display for a tenth of a
+    // second after it was last lit, and they were never seen dark. The
+    // bounds hold the window to a frame: one of 0.8 of a frame gives 45 or
+    // 46 ms, and one of 1.2 gives 38 or 39. The Amico version, written
+    // when they were never seen dark, blinks more slowly.
     // The first, fifth and sixth displays are no part of the board and
     // stay dark.
     let others = 0;
@@ -660,7 +666,8 @@ test('Filetto in Amico blinks slowly enough for the page to show it, where the o
     tick(original, 4000 * MS);
     const shownAt = original.getDisplay().findIndex((p) => p);
     assert.ok(shownAt > 0, 'the original\'s first mark');
-    assert.equal(darkest(original, shownAt, original.getDisplay()[shownAt]), 0, 'never seen dark');
+    const dark = darkest(original, shownAt, original.getDisplay()[shownAt]);
+    assert.ok(dark >= 40 && dark <= 44, 'the original\'s mark seen dark for ' + dark + ' ms at most');
 });
 
 // ---- Asteroids -----------------------------------------------------------
@@ -929,8 +936,16 @@ test('Asteroids keeps its score through HLT and RUN, where the original\'s is th
 
 /**
  * A game of the Slot machine, noted at each showing of the displays: the
- * ten bytes at $00-$09, which both programs keep alike, and the six digits
- * as they are lit. The original tests
+ * ten bytes at $00-$09, which both programs keep alike; the six digits
+ * as that showing lit them, `getDisplay()` asked for the cycles since the
+ * last; and the last pattern each digit was given, `amico.display`. A
+ * frame's worth would take in four or five showings while the reels turn,
+ * at moments that differ by the two programs' pace (#62). What a showing
+ * lit does not see the order of the writes, since a pattern on a digit for
+ * a few cycles is too short to see: a program that wrote each pattern
+ * before it chose the digit, where the original chooses the digit first,
+ * would light the same. The last patterns given keep that order. The
+ * original tests
  * the keys at $FF2D once a showing and the Amico version reads them at
  * $FF57. `choose(showing)` names a key to hold until the next showing, or
  * nothing; `poke(showing, memory)` may change memory there, before the
@@ -939,6 +954,7 @@ test('Asteroids keeps its score through HLT and RUN, where the original\'s is th
 function slotGame(m, keyAt, showings, choose, poke, until) {
     const seen = [];
     let held = null;
+    let last;
     m.cpu.PC = 0x0200;
     // A showing is some 3,700 cycles; a program that stops showing the
     // displays is stopped too, at ten times that for each one asked for.
@@ -947,7 +963,9 @@ function slotGame(m, keyAt, showings, choose, poke, until) {
         if (m.cpu.PC === keyAt) {
             if (until && until(seen.length, m.cpu.memory)) break;
             if (poke) poke(seen.length + 1, m.cpu.memory);
-            seen.push(hex(m.cpu.memory.slice(0, 10)) + ' ' + hex(m.getDisplay()));
+            seen.push(hex(m.cpu.memory.slice(0, 10)) + ' ' + hex(m.getDisplay(last === undefined ? undefined : m.cpu.cycles - last)) +
+                ' ' + hex(m.display));
+            last = m.cpu.cycles;
             if (held) m.keyUp(held);
             held = choose ? choose(seen.length) : null;
             if (held) m.keyDown(held);
@@ -1678,7 +1696,7 @@ const shownAt = (state) => state.split(' ')[3].slice(0, 12);
 const tokensAt = (state) => state.split(' ')[1].slice(2, 4);
 
 /**
- * A hand from a pack stacked at the first PUn?: `order` the cards from the
+ * A hand from a pack stacked at the first Pun?: `order` the cards from the
  * first dealt, as the listing's tests write them, and `bet` the key for it;
  * then each of `moves`, [reads after the bet, key]. `poke` goes in with the
  * pack.
@@ -1789,14 +1807,14 @@ test('after RES and AD 0200 RUN the 21 plays on from the bet as the original doe
     // at the bet, before anything reads them (a review by Codex).
     const both = blackjackBoth(stacked('F283F', '5', [[140, '3']]), 1500, true);
     const first = both.original.seen.findIndex((state) => shownAt(state).startsWith(PUN));
-    assert.ok(first >= 0, 'PUn? came');
+    assert.ok(first >= 0, 'Pun? came');
     assert.notEqual(both.original.seen[first], both.amico.seen[first], 'the two differ before the bet');
     const rest = (game) => ({ ...game, seen: game.seen.slice(first + 1), ports: game.ports.slice(first + 1) });
     sameGame({ original: rest(both.original), amico: rest(both.amico) }, 'a hand after RES');
     assert.equal(tokensAt(both.amico.seen.at(-1)), '15');
 });
 
-test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is PUn?00 for ever', () => {
+test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, and with none is Pun?00 for ever', () => {
     // 0, A, a function key and a bet above the tokens are passed over; the
     // bet's byte is written by each key below ten all the same.
     const refused = () => {
@@ -1814,7 +1832,7 @@ test('the 21 takes and refuses a bet as the original, keeps 99 tokens at most, a
     assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '5', [[140, '0']], { 0x77: 0x98 }), 1500), 'the cap').at(-1)), '99');
     // A win of 2 on 3 is 5, under ten and no cap.
     assert.equal(tokensAt(sameGame(blackjackBoth(stacked('FF96F', '2', [[140, '0']], { 0x77: 0x03 }), 1500), 'no cap').at(-1)), '05');
-    // Five tokens, bet and lost: PUn?00, and every bet is refused.
+    // Five tokens, bet and lost: Pun?00, and every bet is refused.
     const none = sameGame(blackjackBoth(stacked('F283F', '5', [[140, '3'], [600, '1'], [610, '9']], { 0x77: 0x05 }), 900), 'no tokens');
     assert.equal(shownAt(none.at(-1)), PUN + 'bfbf');
     assert.equal(tokensAt(none.at(-1)), '00');

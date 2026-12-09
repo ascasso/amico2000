@@ -377,7 +377,7 @@ carte". The book is at `https://archive.org/details/The_First_Book_of_KIM`
 90, the PDF's page 91. Il labirinto differs from the book in the
 monitor's and the 8255's addresses, the mode word, and six bytes of the
 maze (below). Il gioco del 21 differs in the same addresses, its words
-(SHUFFL, BET? and TOT become CArtE-, PUn? and tot-), and one routine
+(SHUFFL, BET? and TOT become CArtE-, Pun? and tot-), and one routine
 added; the book's listing was compared by program from archive.org's
 OCR text of it and, where that did not read clean, by eye.
 
@@ -418,7 +418,7 @@ it in place the vectors are gone: HLT, and single step, jump to `$F910`.
 
 **Il gioco del 21**, with the routine's end in place. RUN: `CArtE-`
 while the pack is shuffled, 0.66 to 1.06 s, not the page's "circa 2
-secondi". Then `PUn?20`, the tokens at the right. A key 1 to 9, and not
+secondi". Then `Pun?20`, the tokens at the right. A key 1 to 9, and not
 more than the tokens, is the bet; 0, the letters and the function keys
 are passed over. The player's two cards show at the left and the
 dealer's first at the right; F is a ten and every figure. For 1.63 s
@@ -447,7 +447,7 @@ decimal and stop at 99. RES, and AD 0200 RUN, start again with 20.
   and the sixteen tens at the top. The first cards of a game are aces
   0.75 as often as by chance and tens 1.22 as often. Later shuffles,
   from a mixed pack, are even.
-- **No tokens is `PUn?00` for ever:** no bet can be made. RES.
+- **No tokens is `Pun?00` for ever:** no bet can be made. RES.
 - **Keys are not waited for.** A bet key still down 1.63 s later is the
   key for the third card when it is a 3; a press in those 1.63 s is
   lost.
@@ -484,10 +484,12 @@ the player, who stays where the page says. RUN in a game is a new maze.
   page zero is 0 and the player shows at once; on a board the player may
   be dark for up to 1.6 s.
 
-**On the emulator both show their digits a place out.** Both games write
-a digit's pattern to Port A a few cycles before Port B moves on to that
-digit. A board's eye sees nothing of it, but the emulator takes the
-pattern for the digit still selected and shows it there: the 21 reads
-`PPun?2` for `PUn?20`, and the maze is drawn a digit to the left, with
-two steady bars where out should show nothing. It is GitHub issue #62,
-and the tests read the games' own bytes instead.
+**Both write a digit's pattern before they select the digit.** Both
+games write a digit's pattern to Port A four cycles before Port B moves
+on to that digit, so the digit still selected has the next one's pattern
+for 4 cycles of some 2,000. A board's eye sees nothing of it. The
+emulator once showed it as the pattern of the digit still selected: the
+21 read `PPun?2` for `Pun?20`, and the maze was drawn a digit to the
+left, with two steady bars where out should show nothing. Since #62 it
+shows what the eye sees, and the tests check the displays beside the
+games' own bytes.

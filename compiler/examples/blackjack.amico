@@ -1,6 +1,6 @@
 # Twenty-one, after "Il gioco del 21" in the Sperimentare supplement
 # (Appendice 2, page 104), which is Jim Butterfield's Blackjack for the
-# KIM-1. RUN shuffles the pack, "CArtE-"; then "PUn?" and our tokens, 20 to
+# KIM-1. RUN shuffles the pack, "CArtE-"; then "Pun?" and our tokens, 20 to
 # start. A key 1 to 9, no more than our tokens, is the bet. Our two cards
 # show at the left and the dealer's first at the right, F a ten or a face.
 # 3 then draws a third card, 4 a fourth and 5 a fifth; 0 stands. Over 21 is
@@ -21,7 +21,7 @@
 # writes the 8255's mode word $99 once more before each look at the keys,
 # which Amico's key routine does. It keeps the original's faults, as part
 # of the game: the packs follow from the bytes at $81-$85 at RUN, the
-# first shuffle of a game is uneven, no tokens is "PUn?00" for ever, keys
+# first shuffle of a game is uneven, no tokens is "Pun?00" for ever, keys
 # are not waited for, and a pack is shuffled again with up to nine cards
 # still in it.
 # What is not as there:
@@ -59,8 +59,8 @@ byte port_a at $fd00
 byte port_b at $fd01
 byte control at $fd03
 
-# CArtE- at 0, PUn? at 6, tot- at 10, 5bALLA at 14. The two bytes after
-# PUn? and after tot- are under the number that goes there.
+# CArtE- at 0, Pun? at 6, tot- at 10, 5bALLA at 14. The two bytes after
+# Pun? and after tot- are under the number that goes there.
 const words = table byte = $b9, $f7, $d0, $f8, $f9, $c0, $f3, $9c, $d4, $d3, $f8, $dc, $f8, $c0, $ed, $fc, $f7, $b8, $b8, $f7
 # What a rank counts, in decimal, and how it shows: A, 2 to 9, and four tens.
 const values = table byte = $01, $02, $03, $04, $05, $06, $07, $08, $09, $10, $10, $10, $10
@@ -375,7 +375,7 @@ loop
                 next
             end
             if state == say
-                # FILL: a word, and after PUn? and tot- a number, as NUMDIS
+                # FILL: a word, and after Pun? and tot- a number, as NUMDIS
                 # shows it.
                 for i in 0..5
                     show[i] = words[w]

@@ -249,7 +249,7 @@ test("the monitor's table at $FFEA draws the sixteen hex digits", () => {
     assert.equal(ROM_SEGMENT_TABLE.length, 16);
     ROM_SEGMENT_TABLE.forEach((tableByte, value) => {
         // The machine layer drops bit 7 before a pattern reaches the renderer
-        // (Amico2000._updateDisplay), so do the same here.
+        // (Amico2000._segmentsNow()), so do the same here.
         renderer.update([tableByte & 0x7F, 0, 0, 0, 0, 0]);
         assert.equal(litSegments(renderer, 0), HEX_GLYPHS[value],
             `$${tableByte.toString(16)} should draw ${value.toString(16).toUpperCase()}`);

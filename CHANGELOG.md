@@ -828,6 +828,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- What the documents said of the displays now says what they show since
+  #62: the Known Limitations of `README.md` and `AGENTS.md`, which list
+  the quirks that remain; the display bullet of `AGENTS.md`; the notes on
+  the 21 and the maze in `docs/manual-extraction/listings/README.md`;
+  `docs/program-shelf.md`; and the headers of `maze.amico` and
+  `tictactoe.amico`, with `editor/examples.js` made again from them.
+  Three reviews then found claims and figures in them that were not so,
+  and they are corrected: the blink at a key press is drawn on the page
+  at every press, not in two presses of three, which is what a look from
+  an arbitrary moment sees; "a dark spell of two frames is always drawn"
+  holds at sixty frames a second; a segment is drawn dark when less than
+  a hundredth of the frame was lit, not only when all of it was dark, and
+  so it is how long a segment stays dark, not the pace of the scan, that
+  makes it flicker; Butterfield's scans repeat every 12.6 ms or so, not
+  12.4; `maze.amico` writes a pattern 11 cycles before its digit, not 4;
+  the 21's word is `Pun?`, with a small u, in the documents, the
+  listings' README and `blackjack.amico`; `compiler/README.md` gives
+  Filetto's slow blink the header's reason; and a test's comment named a
+  method that is gone.
+- `AGENTS.md`, Agent Operating Contract: most of the work is done through
+  subagents, at the owner's request. The session that talks with the owner
+  plans, briefs, checks and commits; subagents investigate, write, run the
+  long checks, review and open the pull requests asked for. The rule says
+  what a brief carries and when several may run at once.
 - Open work is tracked as GitHub issues, one to a piece of work, at the
   owner's request: "individual slices/bugs/features etc should be GitHub
   items". `docs/open-work.md` is retired. Its items 5, 6, 7, 8, 10, 11,
@@ -1429,6 +1453,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inline. They remain in git history.
 
 ### Fixed
+- The displays show what a board's eye would see (#62). Each segment shows
+  if it was lit for at least a hundredth of the last sixtieth of a second,
+  one frame of the page, where before a digit kept the last pattern it was
+  given for a tenth of a second. Four faults go with it:
+  - the 21 and the maze of the supplement no longer show their digits a
+    place out (`PPun?2` for `Pun?20`);
+  - the Slot machine's blank reel no longer shows the tokens' 5;
+  - a place of a sliding text turned to a space goes dark within a frame;
+  - Filetto's blink, some 58 ms dark, and the monitor's blink while a key
+    bounces, all six digits dark together for some 27 ms, are seen; the
+    page draws that one at every press, for one frame. A digit lit a bar
+    at a time shows all its bars.
+
+  A digit selected while Port A is an input now shows all seven segments.
+  The key columns' pull-ups hold the lines high, as the LEDs already had
+  it. `getDisplay()` takes an optional shorter window, which the Slot
+  machine's comparison with its original now uses a showing at a time.
+  `tests/display-persistence.test.js` has a test for each claim, and the
+  games' tests check the displays beside the bytes they read. Twenty
+  defects planted one at a time were all caught.
+
+  Three reviews on other models found the tests short in places, and
+  they are made stronger: the threshold and the start of the frame are
+  held to the cycle, a spell partly before the frame is looked at after
+  the write that lets older spells go, a look at a shorter window is held
+  to change nothing, what is kept of the past is held to a frame's worth
+  at every millisecond, and the blink at a key press is held as the page
+  draws it, at every press, and as a look from any moment sees it. The
+  bounds on that blink and on Filetto's now fail with a window a fifth
+  shorter or longer than a frame. The Slot machine's comparison with its
+  original also compares the last pattern each digit was given, which
+  keeps the order of the writes; a version that wrote each pattern before
+  it chose the digit passed it before. Each of the 42 defects the reviews
+  planted is now caught.
 - An Amico `if` with an `else if`, whose every arm ends in a `stop`,
   left a label at the end of the listing with nothing after it, where
   nothing jumps; it is no longer written. The binary was not affected.

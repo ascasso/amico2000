@@ -356,13 +356,20 @@ The original AMICO 2000 ROM is included for preservation purposes.
 
 4. **Untested CPU Areas**: External interrupt *delivery* under load, decimal arithmetic with invalid BCD operands, and undocumented opcodes remain uncovered. Decimal flag semantics and per-instruction timing are covered by targeted checks even though the conformance suite does not reach them. See [`docs/6502-conformance.md`](docs/6502-conformance.md).
 
-5. **Displays**: The displays do not yet show everything a board shows. A
-   digit a program blanks keeps its last letter for a tenth of a second; a
-   blink shorter than that looks steady; a digit lit one segment at a time
-   shows only the last; and a program that writes a digit's pattern just
-   before it selects the digit, as Il gioco del 21 and Il labirinto do,
-   has its digits shown a place out. The aim is to show what a board
-   shows ([#62](https://github.com/ascasso/amico2000/issues/62)).
+5. **Displays**: The displays show what a board's eye would see: each
+   segment lit for at least a hundredth of the last sixtieth of a second,
+   one frame of the page ([#62](https://github.com/ascasso/amico2000/issues/62)).
+   Four quirks remain:
+   - brightness is not shown;
+   - a dark spell shorter than about two frames is not always seen. The
+     monitor's blink at a key press is drawn at every press, for one
+     frame, but a page that draws fewer than sixty frames a second can
+     miss even a dark spell of two;
+   - a segment dark for longer than about a frame between two lightings
+     flickers at the page's frame rate, unevenly; one dark for less is
+     drawn steady, however slow the scan;
+   - a digit that changes faster than a frame shows its patterns laid
+     over one another, as the eye sees them on a board.
 
 6. **Interrupt Vectors at Power-On**: The emulator starts the vectors at
    `$03FC-$03FF` with values of its own, `$FE00` for HLT and `$FE30` for

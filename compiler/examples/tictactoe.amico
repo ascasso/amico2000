@@ -18,8 +18,9 @@
 # begun, which is not always enough. Its corners and edges come in one
 # order, not in one drawn for each game, and its random numbers are the
 # time we take. Its number stops at 0F, where the original's goes on to
-# 10. And it blinks more slowly, so that the emulator, which keeps a
-# display lit for a tenth of a second, shows the blinking.
+# 10. And it blinks more slowly: it was written when the emulator kept a
+# display lit for a tenth of a second and hid the original's blinking,
+# which the page now shows (#62).
 
 # What a square holds. One more than ours is the AMICO's, so a line's sum
 # says what is on it, and the key that starts a game gives who opens it.

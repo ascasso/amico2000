@@ -69,7 +69,7 @@ test('the guide\'s first program lights all four LEDs with the cassette traps on
     start(amico, STEADY);
     amico.cpu.run(1000);
     amico.takePhaseLEDs();
-    // Longer than the displays' persistence, so what the monitor last showed is gone.
+    // Longer than the frame the displays show, so what the monitor last lit is gone.
     amico.cpu.run(300000);
     assert.deepEqual(amico.takePhaseLEDs(), [1, 1, 1, 1], 'D4 to D7 are on the whole time');
     assert.ok(dark(amico), 'and Port B at $87 selects none of the six digits');
