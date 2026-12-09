@@ -138,15 +138,15 @@ const AmicoLang = (() => {
         },
         'load.linkOutside': {
             en: 'The link carries {bytes} bytes for ${start}-${end}. A program handed over in this way lies ' +
-                'between $0200 and $03FB, so nothing was put in memory.',
+                'between $0200 and $07FF, so nothing was put in memory.',
             it: 'Il collegamento contiene {bytes} byte per le locazioni da ${start} a ${end}. Un programma che ' +
-                'arriva in questo modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
+                'arriva in questo modo deve stare fra $0200 e $07FF, perciò in memoria non è stato scritto nulla.'
         },
         'load.linkOutsideOne': {
             en: 'The link carries 1 byte for ${start}. A program handed over in this way lies ' +
-                'between $0200 and $03FB, so nothing was put in memory.',
+                'between $0200 and $07FF, so nothing was put in memory.',
             it: 'Il collegamento contiene 1 byte per la locazione ${start}. Un programma che arriva in questo ' +
-                'modo deve stare fra $0200 e $03FB, perciò in memoria non è stato scritto nulla.'
+                'modo deve stare fra $0200 e $07FF, perciò in memoria non è stato scritto nulla.'
         },
         'load.linkError': {
             en: 'The program in the link could not be put in memory: {message}',

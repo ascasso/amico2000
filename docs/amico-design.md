@@ -68,15 +68,35 @@ The compiler itself stays small, with no dependencies.
 
 ### The second kilobyte
 
-Decided, and to be built when a program first needs it. No new word in the
-language. A program that fits in 508 bytes is laid out as today and runs on
-any board. A longer one starts at `$0200` all the same and steps over the
-vectors at `$03FC-$03FF`, with the NMI vector set to `$FE00`, and the
-listing says that it needs the RAM expansion. RUN is always from `0200`.
-The owner chose this over leaving the limit where it is and over starting
-long programs at `$0400`. What the image of a long program puts in the IRQ
-vector is open, with the emulator's own choice of it (`docs/open-work.md`,
-item 6).
+Decided, and built on 2026-12-08, when Il gioco del 21 needed it. No new
+word in the language. A program that fits in 508 bytes is laid out as
+before and runs on any board. A longer one starts at `$0200` all the same
+and steps over the vectors at `$03FC-$03FF`, with the NMI vector set to
+`$FE00`, and the listing says that it needs the RAM expansion. RUN is always
+from `0200`. The owner chose this over leaving the limit where it is and
+over starting long programs at `$0400`.
+
+How it was built, the agent's choices within that:
+
+- The step over the vectors is `JMP $0400` with NOPs after it up to the
+  vectors, put before the first instruction or table that would leave it
+  no room. It never splits an item, so a table that does not fit below
+  the vectors goes whole above them, with whatever room was left below
+  filled. It goes in before the labels of the item it precedes: put after
+  them, a table's label named the jump, which the differential test found
+  in its first run.
+- The image puts `$FE30` in the IRQ vector, the emulator's own power-on
+  value, so that loading a long program into the emulator changes
+  neither vector. Which value it should be is still open, with the
+  emulator's choice of it (`docs/open-work.md`, item 6), and is the
+  owner's to change.
+- At most 1536 bytes, to `$07FF`, the jump and the vectors among them.
+- A named location over the program's own bytes is refused, since a long
+  program can now reach rows that were safe in the second kilobyte. The
+  vectors are not the program's, and may be named.
+- The emulator takes a handed-over program anywhere in `$0200-$07FF`, and
+  the Amico page gives a long program's size out of 1536, "with the RAM
+  expansion", "con l'espansione RAM", the supplement's words.
 
 What the supplement has on the matter, each read on the scan:
 

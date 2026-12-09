@@ -961,20 +961,22 @@ function setupFileLoader() {
 // of numbers formatted here.
 
 // Where a handed-over program may lie. The compiler lays its code out from
-// $0200, and the four bytes from $03FC are the monitor's NMI and IRQ vectors
-// in RAM (see HLT and the NMI Line in AGENTS.md), which a program over them
-// would replace. A block outside this range is refused rather than loaded,
-// because nothing the Amico page makes can be there, so whatever is there was
-// not made by it. When the compiler takes the second kilobyte, $0400-$07FF,
-// the upper end moves with it.
+// $0200, below the monitor's NMI and IRQ vectors in RAM at $03FC (see HLT
+// and the NMI Line in AGENTS.md), and a program longer than that goes over
+// them to the end of the second kilobyte at $07FF, which this board has. Its
+// image holds the vectors, set to $FE00 and $FE30, the values the emulator
+// starts with, so loading it changes neither unless a program had (the
+// second kilobyte in docs/amico-design.md). A block outside this range is
+// refused rather than loaded, because nothing the Amico page makes can be
+// there, so whatever is there was not made by it.
 const HANDOFF_FIRST = 0x0200;
-const HANDOFF_LAST = 0x03FB;
+const HANDOFF_LAST = 0x07FF;
 
 // The whole fragment. Capitals only in the address, as the page that makes
 // the link writes it; base64url with no padding (RFC 4648, section 5). 2 to
-// 678 characters is 1 to 508 bytes, the most that fits between the two ends
-// above. A fragment of any other shape is damaged, not partly read.
-const HANDOFF_PATTERN = /^#program=([0-9A-F]{4})\.([A-Za-z0-9_-]{2,678})$/;
+// 2048 characters is 1 to 1536 bytes, the most that fits between the two
+// ends above. A fragment of any other shape is damaged, not partly read.
+const HANDOFF_PATTERN = /^#program=([0-9A-F]{4})\.([A-Za-z0-9_-]{2,2048})$/;
 
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 

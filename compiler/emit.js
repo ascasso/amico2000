@@ -11,6 +11,21 @@ const AmicoEmit = (() => {
 // Both the binary and the annotated assembly are made from these same records.
 const ORIGIN = 0x0200;
 const LIMIT = 0x03fc; // The four bytes here are the monitor's interrupt vectors.
+// The second kilobyte (docs/amico-design.md, The second kilobyte). A board
+// with the RAM expansion, IC13 and IC14 of the supplement's Tabella 10, has
+// RAM up to $07FF. A program longer than the 508 bytes below the vectors
+// starts at $0200 all the same, jumps over them to $0400 and goes on there:
+// the owner chose that over a limit of 508 and over starting at $0400. The
+// image holds the vectors, so a tape of it sets them: NMI to $FE00, the
+// monitor's routine that HLT and single step want, and IRQ to $FE30, the
+// emulator's own power-on value, which item 6 of docs/open-work.md leaves
+// the owner to confirm. Loaded into the emulator, the program changes
+// neither.
+const SECOND = 0x0400;
+const END = 0x0800;
+const VECTORS = [0x00, 0xfe, 0x30, 0xfe];
+// The last address the jump over the vectors may start at.
+const JUMP_LAST = LIMIT - 3;
 // The cassette PROM loses the last byte of a block that is one byte longer
 // than a whole number of pages: SAVE takes it, and LOAD stores it, one page
 // too low, and the checksum agrees on both sides (AGENTS.md, Cassette Sound
@@ -50,12 +65,43 @@ function hex(n, width = 2) {
 // the condition as it did before an `if` holding only a jump became one
 // branch; a few programs come out best from the first. So both are tried,
 // and the shorter kept, from the last if they come to the same.
-function layout(items, symbols) {
+function shortest(items, symbols) {
     const fromLast = settle(items, symbols, true);
     const fromFirst = settle(items, symbols, false);
-    const end = fromFirst < fromLast ? fromFirst : settle(items, symbols, true);
-    if (end > LIMIT) {
-        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${LIMIT - ORIGIN} fit below the interrupt vectors at $03FC.`);
+    return fromFirst < fromLast ? fromFirst : settle(items, symbols, true);
+}
+
+const width = (item) => item.bytes ? item.bytes.length : item.long ? 5 : WIDTH[item.mode];
+
+// Lays the program out below the vectors if it fits there, and otherwise
+// over them: the jump over the vectors goes in before the first item that
+// would leave it no room, a branch that reaches across it may grow, and if
+// that leaves the jump no room it goes in an item earlier. It never splits
+// an item, so no instruction or table has the vectors inside it.
+function layout(items, symbols) {
+    const was = items.findIndex((item) => item.gap);
+    if (was >= 0) items.splice(was, 1);
+    let end = shortest(items, symbols);
+    if (end <= LIMIT) return end;
+    const gap = { gap: true };
+    // The jump goes in before the labels of the item it goes before, so
+    // that they name the item at $0400 and not the jump: a table's label is
+    // read from, not jumped to.
+    const before = (index) => {
+        while (index > 0 && items[index - 1].label) index--;
+        return index;
+    };
+    let at = before(items.findIndex((item) => !item.label && item.pc + width(item) > JUMP_LAST));
+    for (;;) {
+        items.splice(at, 0, gap);
+        end = shortest(items, symbols);
+        if (gap.pc <= JUMP_LAST) break;
+        items.splice(at, 1);
+        do at--; while (items[at].label);
+        at = before(at);
+    }
+    if (end > END) {
+        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${END - ORIGIN} fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.`);
     }
     return end;
 }
@@ -74,7 +120,8 @@ function settle(items, symbols, fromLast) {
         end = ORIGIN;
         for (const item of items) {
             item.pc = end;
-            if (item.label) symbols.set(item.label, end);
+            if (item.gap) end = SECOND;
+            else if (item.label) symbols.set(item.label, end);
             else if (item.bytes) end += item.bytes.length;
             else end += item.long ? 5 : WIDTH[item.mode];
         }
@@ -128,6 +175,13 @@ function assemble(items) {
         items.push({ bytes: [FILLER], filler: true });
         layout(items, symbols);
     }
+    // Said at the top, after the variables, which come straight after the
+    // origin.
+    if (items.some((item) => item.gap)) {
+        const text = 'needs the RAM expansion: the program goes on at $0400, over the interrupt vectors at $03FC';
+        listing.splice(1 + variables.size, 0, '; ' + text);
+        rows.splice(1 + variables.size, 0, { kind: 'comment', text });
+    }
     const binary = [];
     // `data` is the item of a table or of the filler, whose bytes are not
     // instructions; a row of them says so, and whether it is the filler.
@@ -147,7 +201,19 @@ function assemble(items) {
     }
     for (const item of items) {
         const { op, mode, arg, pc, line } = item;
-        if (item.label) {
+        if (item.gap) {
+            // The jump is the compiler's, as a CLD at the start is, and the
+            // bytes it jumps over are never run: NOPs, as in the manual's
+            // listings, up to the vectors.
+            row(pc, [OPCODES.JMP.abs, SECOND & 255, SECOND >> 8], 'JMP $' + hex(SECOND, 4), 0);
+            // Eight bytes to a row, as a table has.
+            for (let at = pc + 3; at < LIMIT; at += 8) {
+                const filler = new Array(Math.min(8, LIMIT - at)).fill(FILLER);
+                row(at, filler, '.byte ' + filler.map((b) => '$' + hex(b)).join(', '), 0, {});
+            }
+            note('the interrupt vectors: NMI $FE00, IRQ $FE30');
+            row(LIMIT, VECTORS, '.byte ' + VECTORS.map((b) => '$' + hex(b)).join(', '), 0, {});
+        } else if (item.label) {
             listing.push(item.label + ':');
             rows.push({ kind: 'label', name: item.label, address: pc });
         } else if (item.bytes) {

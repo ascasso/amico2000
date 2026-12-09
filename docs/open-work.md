@@ -117,7 +117,10 @@ starts with `$FE00`, the monitor's own routine and the value the manual
 has the user key in; it was `$FE30`. The IRQ vector, where a `BRK` goes,
 was left at `$FE30`. Making it `$FE00` too would turn a `BRK` into a
 breakpoint that shows where it was, and would change what programs that
-end in `BRK` do today.
+end in `BRK` do today. An Amico program longer than 508 bytes carries the
+two vectors in its image, `$FE00` and `$FE30`, the emulator's values, so
+whatever is decided here applies to that image too (`docs/amico-design.md`,
+The second kilobyte).
 
 ## 7. Machine-layer checks
 

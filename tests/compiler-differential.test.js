@@ -58,8 +58,10 @@ function compare(source, seed) {
         compiled = compile(source);
     } catch (error) {
         // The generator does not count bytes, so some programs are too long
-        // for 508. Any other refusal is of a program that is valid.
-        if (/^Program needs \d+ bytes/.test(error.message)) return { tooLong: true };
+        // for the board, and some long enough to reach a row or a byte it
+        // named in $0400-$07FF, which was free when no program went past
+        // $03FB. Any other refusal is of a program that is valid.
+        if (/^Program needs \d+ bytes|is where the program's own bytes are/.test(error.message)) return { tooLong: true };
         return { wrong: 'the compiler refused it: ' + error.message };
     }
 
@@ -161,7 +163,7 @@ function failure(seed, source, wrong) {
 }
 
 test('random programs compute on the board what the reference interpreter computes', () => {
-    const seen = { ran: 0, tooLong: 0, longBranch: 0, loops: 0, fors: 0, breaks: 0, nexts: 0, joined: 0, chains: 0, tables: 0, elseArms: 0, deep: 0, constants: 0, written: 0, texts: 0, spaced: 0, dashed: 0, bothCases: 0, textsReadOn: 0, places: 0, rows: 0, decimals: 0, twoBlocks: 0, sums: 0, minus: 0, inConditions: 0, loopsInside: 0, breaksOut: 0, nextsOut: 0, jumpsInside: 0, binaryAfter: 0 };
+    const seen = { ran: 0, tooLong: 0, overVectors: 0, longBranch: 0, loops: 0, fors: 0, breaks: 0, nexts: 0, joined: 0, chains: 0, tables: 0, elseArms: 0, deep: 0, constants: 0, written: 0, texts: 0, spaced: 0, dashed: 0, bothCases: 0, textsReadOn: 0, places: 0, rows: 0, decimals: 0, twoBlocks: 0, sums: 0, minus: 0, inConditions: 0, loopsInside: 0, breaksOut: 0, nextsOut: 0, jumpsInside: 0, binaryAfter: 0 };
     for (let seed = 1; seed <= PROGRAMS; seed++) {
         const { source, made } = generate(seed, { long: seed % 3 === 0 });
         const result = compare(source, seed);
@@ -171,7 +173,9 @@ test('random programs compute on the board what the reference interpreter comput
         }
         assert.equal(result, null, result && failure(seed, source, result.wrong));
         seen.ran++;
-        if (/\*\+5/.test(compile(source).assembly)) seen.longBranch++;
+        const { assembly } = compile(source);
+        if (/\*\+5/.test(assembly)) seen.longBranch++;
+        if (assembly.includes('needs the RAM expansion')) seen.overVectors++;
         if (made.loops) seen.loops++;
         if (made.fors) seen.fors++;
         if (made.breaks) seen.breaks++;
@@ -233,6 +237,9 @@ test('random programs compute on the board what the reference interpreter comput
     // collapse, not a drift. AMICO_SHARES=1 prints the shares.
     const share = (count) => count / seen.ran;
     assert.ok(seen.ran / PROGRAMS > 0.30, `only ${seen.ran} of ${PROGRAMS} programs fitted the board`);
+    // Programs too long for the 508 bytes below the vectors go over them,
+    // into the second kilobyte, and run there.
+    assert.ok(share(seen.overVectors) > 0.12, `over the vectors in only ${seen.overVectors} of ${seen.ran}`);
     // A share of a few dozen programs says little: asked for fewer than 300,
     // of which some 170 run, the test compares them and counts nothing.
     if (PROGRAMS < 300) return;

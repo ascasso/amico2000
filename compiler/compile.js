@@ -452,7 +452,7 @@ function compile(source) {
             fail('$20-$7F is where the compiler keeps the program\'s own variables; ' +
                 (count === null ? written + ' is inside it' : name + ' would overlap it'));
         }
-        places.set(name, { where, count });
+        places.set(name, { where, count, line, written });
     }
     // const name = byte.
     function declareConstant(L) {
@@ -1085,6 +1085,23 @@ function compile(source) {
         items.push({ bytes: table.bytes, line: table.line, comment: table.text });
     }
     const result = assemble(items);
+    // A named location over the program's own bytes would change them as it
+    // runs. Below 508 bytes that is a choice of address nobody makes; with
+    // the second kilobyte, where a row was safe once, it can come about by
+    // the program growing. The vectors are not the program's: a program may
+    // set them, as the manual has its reader do for HLT.
+    const last = result.origin + result.binary.length - 1;
+    const lastWritten = last.toString(16).toUpperCase().padStart(4, '0');
+    for (const [name, { where, count, line: at, written }] of places) {
+        if (at === undefined) continue;
+        const end = where + (count || 1) - 1;
+        const over = (from, to) => where <= to && end >= from;
+        if (over(result.origin, Math.min(last, 0x03fb)) || over(0x0400, last)) {
+            line = at;
+            fail('$0200-$' + lastWritten + ' is where the program\'s own bytes are; ' +
+                (count === null ? written + ' is inside it' : name + ' would overlap it'));
+        }
+    }
     // A name that is assigned and that no line reads has no place in memory:
     // the assembler drops a store that nothing reads. Its value goes nowhere,
     // and the program is still a program, so this is a warning and not an

@@ -647,6 +647,9 @@ An address is `$0000` to `$FFFF`, in hex or in decimal. `$20-$7F` is refused:
 the compiler keeps the program's own variables there. A named location needs
 no assignment before it is read, and is never warned of as unread. Two names
 may be given to one byte, and a row may lie over a named byte or another row.
+A named location over the program's own bytes is refused, since the program
+would change itself as it ran; the interrupt vectors at `$03FC` are not the
+program's, and may be named and set.
 A store into a PROM is lost, as on the board. After a store anywhere in
 `$FD00-$FDFF`, where the 8255 answers, the compiler no longer takes Port A to
 be an input, and the next key read sets it so again. A store by a variable
@@ -696,7 +699,20 @@ belongs to the running program. The original PROM behavior is documented in
 the [monitor review](../docs/monitor-rom-review.md).
 
 Code, used tables, and any input helper share the 508 bytes from `$0200`
-through `$03FB`. A larger image produces a compile error. An image that would
+through `$03FB`, which every board has. A longer program needs the RAM
+expansion, IC13 and IC14 of the supplement's page 44, which the board on the
+emulator's page has. It starts at `$0200` all the same: before the first
+instruction or table that would leave no room below the vectors at `$03FC`,
+the compiler writes `JMP $0400`, NOPs up to the vectors, and the vectors
+themselves, and goes on at `$0400`, to `$07FF` at most: 1536 bytes, the jump
+and the vectors among them. No instruction or table is split; a table that
+does not fit below the vectors goes whole above them. The listing says at
+its top that the program needs the RAM expansion, and the Amico page says so
+beside its size. The vectors are part of the image, so a tape of the program
+sets them: NMI to `$FE00`, the monitor's routine, so that HLT and single step
+work as the manual has them, and IRQ to `$FE30`. Those are the values the
+emulator starts with, so there loading a long program changes neither. A
+larger image produces a compile error. An image that would
 come to 257 bytes is given one byte of filler at its end: the cassette PROM's
 routines lose the last byte of a block one byte longer than a whole number of
 pages, and their checksum does not notice. The emulator's Instant cassette

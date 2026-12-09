@@ -140,7 +140,11 @@ test('a table with a constant index folds to a byte, a dynamic lookup includes i
 test('diagnostics identify mistakes and the linker protects the interrupt vectors', () => {
     const full = 'display.data = 1\n'.repeat(126); // 504 bytes plus CLD and JMP.
     assert.equal(compile(full).binary.length, 508);
-    assert.throws(() => compile(full + 'display.scan()'), /511 bytes/);
+    assert.ok(!compile(full).assembly.includes('RAM expansion'));
+    // Three bytes more, and the program goes over the vectors to $0400.
+    const over = compile(full + 'display.scan()');
+    assert.ok(over.assembly.includes('needs the RAM expansion'));
+    assert.deepEqual([...over.binary.slice(0x3fc - 0x200, 0x400 - 0x200)], [0x00, 0xfe, 0x30, 0xfe]);
     for (const [source, error] of [
         ['if 0 == 0\nz = 1\nend\ndisplay.data = z', /Line 4.*assigned variable/],
         ['if display.data == 0\nstop', /Line 1.*Missing end/],
@@ -148,7 +152,7 @@ test('diagnostics identify mistakes and the linker protects the interrupt vector
         ['v = 256', /Line 1.*out of range/],
         ['const a = table byte [n in 0..15] = m', /Line 1.*Unknown table formula/],
         ['stop\nv = 2', /Line 2.*Unreachable/],
-        ['display.data = 1\n'.repeat(140), /508.*interrupt vectors/]
+        ['display.data = 1\n'.repeat(400), /Only 1536 fit from \$0200 to the end of the RAM at \$07FF/]
     ]) assert.throws(() => compile(source), error);
 });
 
@@ -1008,13 +1012,14 @@ test('for counts through a range, up or down, and leaves its name one step past 
     assert.equal(bytes('for i in 0..5\ndisplay.data = 1\nend').length, bytes('display.data = 1').length + 12);
     // Fifteen when the branch back has further to go than a branch reaches.
     // With these the README's two numbers are held: 496 bytes of statements
-    // in a for are 511, three too many for the board.
+    // in a for are 511, three too many to fit below the vectors.
     // A sum of five bytes each: one more would be INC, two.
     const many = (count) => 'display.data = display.data + 2\n'.repeat(count);
     assert.equal(bytes('for i in 0..1\n' + many(10) + 'end').length, bytes(many(10)).length + 12);
     assert.equal(bytes('for i in 0..1\n' + many(40) + 'end').length, bytes(many(40)).length + 15);
     assert.equal(bytes(many(98)).length, 496);
-    assert.throws(() => compile('for i in 0..1\n' + many(98) + 'end'), /^Error: Program needs 511 bytes/);
+    assert.ok(compile('for i in 0..1\n' + many(98) + 'end').assembly.includes('needs the RAM expansion'));
+    assert.equal(compile('for i in 0..1\n' + many(97) + 'end').binary.length, 506);
     // Downwards it is a DEC, and the compare is with one below the last value.
     assert.deepEqual(bytes('for i in 5..1\ndisplay.data = i\nend').slice(7, 13), [0xc6, 0x20, 0xa5, 0x20, 0xc9, 0x00]);
     // A first value that A is known to hold already is not loaded again.

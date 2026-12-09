@@ -94,8 +94,9 @@ test('a program that is refused is a problem with its line, and no exception', (
     assert.deepEqual(AmicoProgram.build(''), {
         ok: false, problems: [{ kind: 'error', line: null, text: 'The program has no statement to run' }]
     });
-    assert.deepEqual(AmicoProgram.build('display.data = 1\n'.repeat(127)).problems, [{
-        kind: 'error', line: null, text: 'Program needs 512 bytes. Only 508 fit below the interrupt vectors at $03FC.'
+    assert.deepEqual(AmicoProgram.build('display.data = 1\n'.repeat(400)).problems, [{
+        kind: 'error', line: null,
+        text: 'Program needs 1611 bytes. Only 1536 fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.'
     }]);
 });
 
@@ -115,7 +116,7 @@ test('whatever is in the box, building it gives a program or a problem', () => {
         const lines = AmicoProgram.lineSpans(source).length;
         assert.equal(typeof built.ok, 'boolean');
         if (built.ok) {
-            assert.ok(built.binary.length >= 1 && built.binary.length <= AmicoProgram.ROOM.code, source);
+            assert.ok(built.binary.length >= 1 && built.binary.length <= AmicoProgram.ROOM.expanded, source);
             warned += built.problems.length ? 1 : 0;
         } else {
             refused++;
@@ -140,26 +141,37 @@ test('whatever is in the box, building it gives a program or a problem', () => {
 
 test('the room the page speaks of is the room the compiler gives', () => {
     const { ROOM } = AmicoProgram;
-    // Four bytes to a line, a CLD before them and a JMP after: 508 exactly.
+    // Four bytes to a line, a CLD before them and a JMP after: 508 exactly,
+    // all below the vectors.
     const full = AmicoProgram.build('display.data = 1\n'.repeat(126));
     assert.equal(full.ok, true);
     assert.equal(full.sizes.code, ROOM.code, 'a program that fills the room to the last byte');
+    assert.ok(!full.assembly.includes('RAM expansion'));
+    // One more line, and the program goes over the vectors to $0400.
     const over = AmicoProgram.build('display.data = 1\n'.repeat(127));
-    assert.equal(over.ok, false);
-    assert.ok(over.problems[0].text.includes('Only ' + ROOM.code + ' fit'), over.problems[0].text);
+    assert.equal(over.ok, true);
+    assert.ok(over.sizes.code > ROOM.code);
+    assert.ok(over.assembly.includes('needs the RAM expansion'));
+    // Up to $07FF and no further: a CLD, 381 lines, the jump with the
+    // vectors, and a JMP at the end are 1535 bytes; one line more is 1539.
+    const most = AmicoProgram.build('display.data = 1\n'.repeat(381));
+    assert.equal(most.ok, true);
+    assert.equal(most.sizes.code, ROOM.expanded - 1);
+    const past = AmicoProgram.build('display.data = 1\n'.repeat(382));
+    assert.equal(past.ok, false);
+    assert.ok(past.problems[0].text.includes('Only ' + ROOM.expanded + ' fit'), past.problems[0].text);
 
     // A variable has a place of its own only if something reads it there.
-    // A program that reads 96 is too long for its code, so the limit shows
-    // in which of the two the compiler names: the variables are counted
-    // first, and 96 of them pass where 97 do not.
+    // The variables are counted before the code is laid out: 96 of them
+    // pass where 97 do not.
     const names = (count) => Array.from({ length: count }, (_, i) => 'v' + i);
     // The line between the two halves leaves A holding none of them, so
     // that each one more is an INC, which reads its name.
     const using = (count) => names(count).map((name) => name + ' = 0\n').join('') + 'display.data = 0\n' +
         names(count).map((name) => name + ' = ' + name + ' + 1\n').join('');
-    const most = AmicoProgram.build(using(ROOM.variables));
-    assert.equal(most.ok, false);
-    assert.match(most.problems[0].text, /^Program needs \d+ bytes\./, 'refused for its code, not its variables');
+    const all = AmicoProgram.build(using(ROOM.variables));
+    assert.equal(all.ok, true, JSON.stringify(all.problems));
+    assert.equal(all.sizes.variables, ROOM.variables);
     const more = AmicoProgram.build(using(ROOM.variables + 1));
     assert.equal(more.ok, false);
     assert.ok(more.problems[0].text.includes('exceeds ' + ROOM.variables + ' bytes'), more.problems[0].text);
@@ -177,6 +189,10 @@ test('the sizes and a problem are worded in the language of the page', () => {
     const { sizes } = AmicoProgram.build(example('sum.amico'));
     assert.equal(AmicoProgram.sizesWorded(sizes, 'en'), '11 of 508 bytes, 0 of 96 in page zero');
     assert.equal(AmicoProgram.sizesWorded(sizes, 'it'), '11 byte su 508, 0 su 96 in pagina zero');
+    assert.equal(AmicoProgram.sizesWorded({ code: 508, variables: 3 }, 'en'), '508 of 508 bytes, 3 of 96 in page zero');
+    const long = { code: 509, variables: 3 };
+    assert.equal(AmicoProgram.sizesWorded(long, 'en'), '509 of 1536 bytes with the RAM expansion, 3 of 96 in page zero');
+    assert.equal(AmicoProgram.sizesWorded(long, 'it'), '509 byte su 1536 con l’espansione RAM, 3 su 96 in pagina zero');
 
     const refused = AmicoProgram.build('x = 1\ndisplay.data = x +\n').problems[0];
     assert.equal(AmicoProgram.worded(refused, 'en'), refused.text, 'the English is the compiler\'s own');
@@ -426,7 +442,7 @@ test('the link is one the emulator reads back to the same bytes', () => {
     }
     // Every length a program can have, and each of the three ways a length
     // sits in base64: the emulator's encoder and Node's give the same text.
-    for (let length = 0; length <= AmicoProgram.ROOM.code; length++) {
+    for (let length = 0; length <= AmicoProgram.ROOM.expanded; length++) {
         const bytes = Uint8Array.from({ length }, (_, i) => (i * 167 + length * 31 + 0xF8) & 0xFF);
         const text = AmicoProgram.base64Url(bytes);
         assert.equal(text, Buffer.from(bytes).toString('base64url'), length + ' bytes');

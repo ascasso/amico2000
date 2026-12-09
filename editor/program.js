@@ -32,11 +32,12 @@ const AmicoProgram = (() => {
     }
 
     // How much there is room for: the code from $0200 up to the vectors at
-    // $03FC, and the variables at $20-$7F. The compiler keeps both limits to
-    // itself and only says them when a program passes one, so they are
-    // written again here, and tests/editor-program.test.js holds them to
-    // what the compiler refuses.
-    const ROOM = Object.freeze({ code: 508, variables: 96 });
+    // $03FC on any board, and up to $07FF, over the vectors, on a board with
+    // the RAM expansion; and the variables at $20-$7F. The compiler keeps
+    // these limits to itself and only says them when a program passes one,
+    // so they are written again here, and tests/editor-program.test.js
+    // holds them to what the compiler does.
+    const ROOM = Object.freeze({ code: 508, expanded: 1536, variables: 96 });
 
     // The number a program is given on a tape. One program to a tape, so 1,
     // which is also what `amicoc --tape` gives it.
@@ -64,6 +65,12 @@ const AmicoProgram = (() => {
         'sizes': {
             en: '{code} of {codeRoom} bytes, {variables} of {variableRoom} in page zero',
             it: '{code} byte su {codeRoom}, {variables} su {variableRoom} in pagina zero'
+        },
+        // "Espansione RAM" is the supplement's, page 44: "Montaggio
+        // dell'espansione RAM".
+        'sizes.expanded': {
+            en: '{code} of {codeRoom} bytes with the RAM expansion, {variables} of {variableRoom} in page zero',
+            it: '{code} byte su {codeRoom} con l’espansione RAM, {variables} su {variableRoom} in pagina zero'
         },
         'problem.warning': { en: 'Warning. {text}', it: 'Avvertenza. {text}' },
         'problem.go': { en: 'Go to line {line}', it: 'Vai alla riga {line}' },
@@ -156,10 +163,17 @@ const AmicoProgram = (() => {
         return found.kind === 'warning' ? say('problem.warning', { text }, language) : text;
     }
 
-    /** The sizes of a compiled program beside the room there is, in words. */
+    /**
+     * The sizes of a compiled program beside the room there is, in words:
+     * below the vectors, or, for a program longer than that, with the RAM
+     * expansion, which it needs.
+     */
     function sizesWorded(sizes, language) {
-        return say('sizes', { code: sizes.code, variables: sizes.variables, codeRoom: ROOM.code, variableRoom: ROOM.variables },
-            language);
+        const expanded = sizes.code > ROOM.code;
+        return say(expanded ? 'sizes.expanded' : 'sizes', {
+            code: sizes.code, variables: sizes.variables,
+            codeRoom: expanded ? ROOM.expanded : ROOM.code, variableRoom: ROOM.variables
+        }, language);
     }
 
     /**

@@ -368,10 +368,29 @@ const MISTAKES = [
     { source: lines('# the squares, to come', 'const squares = table byte [n in 0..15] = n * n'), message: 'The program has no statement to run' },
 
     // ---- Size ------------------------------------------------------------
-    // 508 bytes fit. Each of these lines is four, and the program has a CLD
-    // before them and a JMP after.
-    { source: 'display.data = 1\n'.repeat(127), message: 'Program needs 512 bytes. Only 508 fit below the interrupt vectors at $03FC.' },
-    { source: 'display.data = 1\n'.repeat(140), message: 'Program needs 564 bytes. Only 508 fit below the interrupt vectors at $03FC.' },
+    // 1536 bytes fit, from $0200 to $07FF. Each of these lines is four, and
+    // the program has a CLD before them, a JMP after, and the jump over the
+    // vectors with them: three and four bytes in the middle.
+    { source: 'display.data = 1\n'.repeat(383), message: 'Program needs 1543 bytes. Only 1536 fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.' },
+    { source: 'display.data = 1\n'.repeat(400), message: 'Program needs 1611 bytes. Only 1536 fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.' },
+    // A named location over the program's own bytes, a single byte and a row,
+    // below the vectors and in the second kilobyte.
+    {
+        source: lines('byte cell at $0204', 'cell = 1'),
+        message: 'Line 1: $0200-$0208 is where the program\'s own bytes are; $0204 is inside it'
+    },
+    {
+        source: lines('byte flag at $0450', 'flag = 1', ...Array.from({ length: 160 }, () => 'display.data = 1')),
+        message: 'Line 1: $0200-$048E is where the program\'s own bytes are; $0450 is inside it'
+    },
+    {
+        source: lines('byte tail[8] at $0400', 'tail[0] = 1', ...Array.from({ length: 130 }, () => 'display.data = 1')),
+        message: 'Line 1: $0200-$0416 is where the program\'s own bytes are; tail would overlap it'
+    },
+    {
+        source: lines('byte buf[16] at $01f8', 'buf[0] = 1'),
+        message: 'Line 1: $0200-$0208 is where the program\'s own bytes are; buf would overlap it'
+    },
     // 97 names, each assigned and read: one more than there are bytes for.
     {
         source: lines(...Array.from({ length: 97 }, (_, i) => `v${i} = ${i}`), ...Array.from({ length: 97 }, (_, i) => `display.data = v${i}`)),

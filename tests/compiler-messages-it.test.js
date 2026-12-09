@@ -195,8 +195,13 @@ test('a few messages, word for word', () => {
         ['Line 2: i is the count of the for it is in, and only the for changes it',
             'Riga 2: La variabile i è il contatore del for in cui si trova, e solo il for la cambia'],
         ['The program has no statement to run', 'Il programma non ha nessuna istruzione da eseguire'],
-        ['Program needs 1199 bytes. Only 508 fit below the interrupt vectors at $03FC.',
-            'Il programma occupa 1199 byte. Sotto i vettori di restart, che sono a $03FC, ce ne stanno solo 508.'],
+        ['Program needs 1611 bytes. Only 1536 fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.',
+            'Il programma occupa 1611 byte. Da $0200 alla fine della RAM, a $07FF, ce ne stanno solo 1536, ' +
+            'compresi i vettori di restart a $03FC.'],
+        ['Line 3: $0200-$0416 is where the program\'s own bytes are; tail would overlap it',
+            'Riga 3: Le locazioni da $0200 a $0416 sono quelle in cui sta il programma stesso; la fila tail ne prenderebbe una parte'],
+        ['Line 1: $0200-$0208 is where the program\'s own bytes are; $0204 is inside it',
+            'Riga 1: Le locazioni da $0200 a $0208 sono quelle in cui sta il programma stesso; $0204 è una di quelle'],
         ['Line 9: total is assigned and never read', 'Riga 9: La variabile total riceve un valore che non viene mai letto']
     ];
     for (const [english, italian] of pairs) assert.equal(translate(english), italian);

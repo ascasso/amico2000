@@ -289,8 +289,9 @@ Application initialization and UI:
   key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
   text that anyone can write, so `programFromHash()` reads it strictly: one
   shape, a decoder of its own that takes only the canonical text for its
-  bytes, and a block that lies inside `$0200-$03FB`, below the vectors in
-  RAM. Arriving while the page is open it presses RES first, which keeps
+  bytes, and a block that lies inside `$0200-$07FF`, from where a program
+  starts to the end of the second kilobyte, the vectors at `$03FC` among
+  it, since a long program goes over them. Arriving while the page is open it presses RES first, which keeps
   RAM. It also names the window `amico2000-emulator`, the target of the
   Amico page's link, unless it has a name already, so that a program comes
   back to the emulator the visitor opened that page from. Covered by
@@ -1449,6 +1450,13 @@ What an agent has to know before touching it:
 - **No Italian words in the language.** The owner refused them on
   2026-11-23: "Italians prefer English for programming". `compiler/README.md`
   is a document and stays in English, like the others.
+- **The second kilobyte.** A program that fits in the 508 bytes below the
+  vectors at `$03FC` runs on any board. A longer one, built on 2026-12-08
+  as the owner decided, jumps over them to `$0400` and goes on to `$07FF`
+  at most, which needs the RAM expansion; its image holds the vectors,
+  `$FE00` and `$FE30`. `emit.js` lays it out, never splitting an item;
+  `tests/compiler-second-kilobyte.test.js` runs such programs on the
+  board, and the differential test's are a third of them long.
 - **What it has to keep.** A line of source is a handful of instructions
   that someone could key in, and everything a program runs shows in its
   listing. Generated code starts with `CLD`, sets Port A to input before the
