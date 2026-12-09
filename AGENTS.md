@@ -300,13 +300,30 @@ Machine emulation layer that connects CPU to hardware:
   `cpu.cycles`, which `cpu.reset()` restarts, so `res()` restarts its clocks
   too. See Cassette Sound Format
 - Display updates are decoupled from PIA writes for performance - buffered and updated once per frame
-- The board has no display latch, so neither has the emulator: `getDisplay()`
-  shows a digit only if it was driven within `DISPLAY_PERSISTENCE_CYCLES`, a
-  tenth of a second of CPU time, or is being driven now. The monitor scans
-  each digit every 4 ms and pauses 31 ms at most, while a key bounces. Under a
-  program that does not scan, and during the real cassette routines, the
-  displays go dark, as on the board. `amico.display` still holds the last
-  pattern each digit was given. Covered by `tests/display-persistence.test.js`
+- The board has no display latch, so neither has the emulator.
+  `getDisplay()` shows what the eye sees (#62). A segment shows if it was
+  lit for at least `DISPLAY_VISIBLE_CYCLES`, 167, of the last
+  `DISPLAY_WINDOW_CYCLES`, 16,667: a hundredth of the sixtieth of a second
+  that is one frame of the page. `_driveDisplay()` keeps the spells each
+  digit was lit, after every write to Port A, Port B or the control
+  register. While Port A is an input its lines read high, as for the LEDs.
+  - **What follows.** The monitor scans each digit every 4.3 ms, and
+    Butterfield's scans every 12.4 ms; both are steady. A pattern on a
+    digit for a few cycles, before or after the program moves Port B on,
+    is not seen. A blanked digit goes dark within a frame. A digit lit a
+    bar at a time shows every bar. The monitor's 31 ms pause while a key
+    bounces shows as the blink a board gives.
+  - **Shorter windows.** `getDisplay(window)` looks back over fewer
+    cycles, with the same share. That is how a test compares two programs
+    a scan at a time.
+  - **Under a program that does not scan,** and during the real cassette
+    routines, the displays go dark, as on the board.
+  - **`amico.display`** still holds the last pattern each digit was
+    given, for the console.
+
+  Covered by `tests/display-persistence.test.js`, and by the supplement's
+  games in `tests/manual-games.test.js`. The quirks that remain are under
+  Known Limitations 7.
 - Keyboard scanning decodes Port B through the 74LS145 as the board does:
   PB1-PB4 choose the row, so the monitor's 1, 3 and 5 are rows 0, 1 and 2
 
@@ -1900,10 +1917,20 @@ reproduced every finding before passing any on.
 7. **Board drawing**: the cassette lights the LEDs D4-D7 only with
    **Cassette: Real time**, though a program can light them at either
    setting. The NOR/SS switch was photographed only at NOR, so its SS position is
-   the same drawing moved across. The displays do not show the 31 ms blink a
-   real board gives when a key is pressed, nor any other dark time under a
-   tenth of a second, and a digit a program lights one segment at a time
-   shows only the last; see issue #62. On a phone or tablet held upright the parts
+   the same drawing moved across. The displays show what was lit for a
+   hundredth of the last frame (#62), and keep these quirks, documented as
+   the owner asked:
+   - brightness is not shown, so a segment lit for a hundredth of the
+     time is drawn as bright as one lit all of it;
+   - a dark spell shorter than about two frames may fall between frames.
+     The monitor's blink at a key press shows all six digits dark in two
+     presses of three, and at least half of them in nine of ten;
+   - a scan slower than 60 Hz flickers at the page's frame rate,
+     irregularly where a board's flicker is even, as Asteroidi's ship does;
+   - a digit changing faster than a frame shows its patterns laid over
+     one another, as the eye sees them on a board.
+
+   On a phone or tablet held upright the parts
    a person works are rearranged into one column (see Handheld Layout); in a
    desktop window narrower than about 800 pixels the board keeps its size and
    pans sideways, as before. The drawing has been looked at in Chrome only,
@@ -1995,11 +2022,11 @@ None are open at the moment.
   renderer's bit-to-segment mapping, checked against the monitor's digit table
   at `$FFEA` by `tests/display-renderer.test.js`, which stands `display.js` on
   a small stand-in for the DOM. The machine layer's display multiplexing, how
-  Port A and Port B writes become the six-pattern buffer, is covered by a
-  check that a booted monitor reads `0000 00` and by
-  `tests/display-persistence.test.js`, which checks when digits go dark, but
-  not pattern by pattern. The cassette interface circuit and the real
-  routines are covered (`tests/cassette-interface.test.js`,
+  Port A and Port B writes become what the six digits show, is covered
+  pattern by pattern by `tests/display-persistence.test.js` (#62): what
+  shows and what does not, a bar at a time, Port A as an input, RES; and by
+  the supplement's games in `tests/manual-games.test.js`. The cassette
+  interface circuit and the real routines are covered (`tests/cassette-interface.test.js`,
   `tests/tape-recorder.test.js`). The PIA's `$FD00-$FDFF` partial decoding is
   not covered at all.
   `tests/keyboard-matrix.test.js` shows the pattern: run the real monitor in

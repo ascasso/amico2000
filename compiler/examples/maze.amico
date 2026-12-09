@@ -13,9 +13,9 @@
 # three thousandths; Amico's own variables are from $20. Its faults are
 # kept, as part of the game: the count to the first blink at $D5 is not
 # set, so on a board we may not show for a moment; and each digit's
-# pattern goes out before its digit is chosen, which a board's eye does
-# not see and the emulator shows as the digits a place to the left
-# (GitHub issue #62). What is not as there:
+# pattern goes out four cycles before its digit is chosen, which a
+# board's eye does not see, and since #62 neither does the emulator's
+# page. What is not as there:
 # - The original's maze is its own bytes, changed in place at each RUN,
 #   so that a maze is made from the one before, also after RES. Here the
 #   maze is in page zero, at $A0, put there at the start: each RUN in the

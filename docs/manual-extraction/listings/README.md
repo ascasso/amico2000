@@ -484,10 +484,12 @@ the player, who stays where the page says. RUN in a game is a new maze.
   page zero is 0 and the player shows at once; on a board the player may
   be dark for up to 1.6 s.
 
-**On the emulator both show their digits a place out.** Both games write
-a digit's pattern to Port A a few cycles before Port B moves on to that
-digit. A board's eye sees nothing of it, but the emulator takes the
-pattern for the digit still selected and shows it there: the 21 reads
-`PPun?2` for `PUn?20`, and the maze is drawn a digit to the left, with
-two steady bars where out should show nothing. It is GitHub issue #62,
-and the tests read the games' own bytes instead.
+**Both write a digit's pattern before they select the digit.** Both
+games write a digit's pattern to Port A four cycles before Port B moves
+on to that digit, so the digit still selected has the next one's pattern
+for 4 cycles of some 2,000. A board's eye sees nothing of it. The
+emulator once showed it as the pattern of the digit still selected: the
+21 read `PPun?2` for `PUn?20`, and the maze was drawn a digit to the
+left, with two steady bars where out should show nothing. Since #62 it
+shows what the eye sees, and the tests check the displays beside the
+games' own bytes.

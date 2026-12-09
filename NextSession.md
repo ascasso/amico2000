@@ -5,8 +5,9 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-Nothing is set. #62, the displays as a board shows them, is decided (as
-authentic as possible, the quirks documented) and ready to start.
+Nothing is set. #62, the displays as a board shows them, is built on
+`develop` (the log of 2026-12-09); no person has yet looked at the page
+with it, and the issue is still open.
 
 ## Waiting for the Owner
 

@@ -91,8 +91,8 @@ easier than it was.
   its own since 2026-11-23, `compiler/examples/slide.amico`, which is
   not this reconstruction: it is compiled, not written by hand, and its
   text is in the manual's alphabet. Writing it showed a fault of the
-  emulator's displays (GitHub issue #62), which spoils any
-  sliding text on the emulated displays until it is mended.) The Z in
+  emulator's displays, a place turned to a space keeping its letter for a
+  tenth of a second, mended on 2026-12-09 (#62).) The Z in
   the name was shown as a y: of that the owner is certain, without remembering why, since the
   segments of a 2 would have served. The rebuilt program should show a Z
   as a y too, as its one quirk, unless the owner says otherwise. And its

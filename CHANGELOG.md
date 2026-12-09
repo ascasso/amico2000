@@ -828,6 +828,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
+- What the documents said of the displays now says what they show since
+  #62: the Known Limitations of `README.md` and `AGENTS.md`, which list
+  the quirks that remain; the display bullet of `AGENTS.md`; the notes on
+  the 21 and the maze in `docs/manual-extraction/listings/README.md`;
+  `docs/program-shelf.md`; and the headers of `maze.amico` and
+  `tictactoe.amico`, with `editor/examples.js` made again from them.
 - `AGENTS.md`, Agent Operating Contract: most of the work is done through
   subagents, at the owner's request. The session that talks with the owner
   plans, briefs, checks and commits; subagents investigate, write, run the
