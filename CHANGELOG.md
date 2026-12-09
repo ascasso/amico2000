@@ -791,7 +791,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what A, X and Port A's direction hold kept where the ways out of an
   `if` meet; X not loaded with what it holds; and a branch that cannot
   reach goes by a `JMP` to the same place, where there is one, instead
-  of round one of its own. Inside a `decimal` block `+ 1` stays a sum and
+  of round one of its own, the layout made from the last branch and
+  from the first and the shorter kept. Inside a `decimal` block `+ 1` stays a sum and
   a comparison after a sum keeps its `CMP`. Of 6,000 generated programs,
   compiled beside the compiler before it, none is longer and 4,911 are
   shorter, 5% fewer bytes; the supplement's seven games are 21 to 110

@@ -1214,13 +1214,14 @@ test('all six comparisons, against a number and against a name, to the edges of 
     assert.equal(bytes(against('<=', 'y')).length, bytes(against('<', 'y')).length + 2);
     // That is while the statements under the if are short. Over more than
     // a branch reaches, a branch that crosses them takes five bytes for two,
-    // a branch round a JMP of its own. `>` has two such, and the second
-    // goes by the first one's JMP, so both still cost two bytes more.
+    // a branch round a JMP of its own. `>` has two such, and one goes by
+    // the other's JMP, so both still cost two bytes more: here the
+    // first, forward to the second's.
     const long = (compare) => bytes(`if display.low ${compare} display.high\n` + 'display.data = display.data + 2\n'.repeat(26) + 'end').length;
     assert.equal(long('>'), long('>=') + 2);
     assert.equal(long('<='), long('<') + 2);
     assert.match(compile('if display.low > display.high\n' + 'display.data = display.data + 2\n'.repeat(26) + 'end').assembly,
-        /BCS \*\+5 +; \$0205  B0 03  line 1\n +JMP flow_1 +; \$0207 .*\n +BEQ \$0207 +; \$020A  F0 FB  line 1\n/);
+        /BCC \$0209 +; \$0205  90 02  line 1\n +BNE \*\+5 +; \$0207  D0 03  line 1\n +JMP flow_1 +; \$0209 .*line 1\n/);
     assert.match(compile('if display.low >= display.high\n' + 'display.data = display.data + 2\n'.repeat(26) + 'end').assembly, /BCS \*\+5/);
     // Against a number they are the next number's `>=` and `<`, and cost nothing more.
     assert.deepEqual(bytes(against('>', '5')), bytes(against('>=', '6')));

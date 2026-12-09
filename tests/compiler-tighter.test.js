@@ -240,3 +240,216 @@ test('X is not given the index it holds already, and a table byte read by a numb
     const board = finished(rounds, { 0x90: 10, 0x91: 20, 0x92: 30, 0x93: 40, 0xfa: 1, 0xfb: 2 });
     assert.deepEqual([board[0xf9], board[0xfa]], [20, 30]);
 });
+
+test('a branch that cannot reach goes by a JMP after it, as before, or before it, whichever is shorter', () => {
+    // Eleven pairs of tests joined by `or`, in an if holding only a stop.
+    // Made one branch, every test goes to $FE22, and none reaches. The last
+    // is made long, and its JMP stands after the condition, where every
+    // other test reaches it forward: one JMP $FE22, as when the if's body
+    // was a JMP of its own after the condition. With the first made long,
+    // its JMP stood before the rest, out of the last ones' reach, and a
+    // second was needed: 142 bytes, where it was 139. Found by Codex, as
+    // a program of 508 bytes refused at 511.
+    const pairs = Array.from({ length: 11 }, () => 'display.low == 2 or display.data == 2').join(' or ');
+    const relay = `if ${pairs}\n    stop\nend\nloop\nend`;
+    assert.equal(compile(relay).binary.length, 139);
+    assert.equal(code(relay).filter((line) => line === 'JMP $FE22').length, 1);
+    assert.equal(finished(relay, { 0xfa: 2 })[0xfa], 2);
+
+    // Neither order is the shorter for every program. This one, shrunk
+    // from a generated program, is 237 bytes laid out from the first branch
+    // and 240 from the last; both are tried and the shorter kept.
+    const first = [
+    'const c_limit = 107',
+    'const c_step = 0',
+    'const c_mask = c_limit',
+    'byte r_near[10] at $81',
+    'if $14 < keypad.inc or c_step == 15',
+    '    stopped = display.low & 106',
+    '    x1 = $7d ^ stopped',
+    '    cnt0 = 3',
+    '    loop',
+    '        loop',
+    '            if r_near[5] <= cnt0',
+    '                if x1 == c_mask',
+    '                end',
+    '            end',
+    '            secs = $90',
+    '            if secs & cnt0 <= x1 and 254 <= x1',
+    '                cnt3 = 1',
+    '                loop',
+    '                    if cnt3 == 0',
+    '                        stop',
+    '                    end',
+    '                    zz = x1 & 7',
+    '                    r_near[ zz] = $00',
+    '                end',
+    '            end',
+    '        end',
+    '    end',
+    'end',
+    'if $18>c_step and display.low == $1',
+    '    if display.high > display.low',
+    '        if display.high < display.high',
+    '            zz = display.low',
+    '        end',
+    '        cnt5 = 0',
+    '        loop',
+    '            cnt5 = cnt5 + 2',
+    '            if cnt5 >= 6',
+    '                stop',
+    '            end',
+    '        end',
+    '    end',
+    '    display.scan()',
+    '    loops = display.low & 7',
+    '    decimal_x = r_near[loops]',
+    '    for f6 in 224..226',
+    '        for f7 in 1..c_step',
+    '            elsewhere = display.data + decimal_x',
+    '            b = f6&$75',
+    '            x1 = b & 7',
+    '            display.low = r_near[x1]',
+    '            if $7f == f6 and f6 + $ff > elsewhere and display.low > decimal_x',
+    '            else',
+    '            end',
+    '        end',
+    '        x1 = x1 + $01',
+    '    end',
+    'end',
+    'end_x = 96|$89',
+    'k_9 = end_x & 7',
+    'if $49>=k_9',
+    'end',
+    'loop',
+    'end'
+    ].join('\n');
+    assert.equal(compile(first).binary.length, 237);
+});
+
+// What a review on Claude Opus planted and these tests let through, on
+// 2026-12-08: each case below fails with its defect, and passed with it
+// before. HEAD's code was right in every one.
+test('what is known is forgotten where it must be, in each of the cases a review found untested', () => {
+    // The end of a chain knows what the last failed condition left in A,
+    // y here, not what the if's own condition left there.
+    const chain = 'z = 0\nx = display.low\ny = display.high\nif x == 3\n    z = z + 1\nelse if y == 4\n    if x == 9\n        z = z + 1\n    end\nend\ndisplay.data = x';
+    assert.equal(finished(chain, { 0xfa: 5, 0xfb: 7 })[0xf9], 5);
+    // A store by X above page zero forgets X as one in page zero does: the
+    // row's byte 9 is display.data, and the index is read again, as 1.
+    const across = 'byte r[17] at $f0\nconst t = table byte = 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\nr[display.data] = 1\ndisplay.high = t[display.data]';
+    assert.equal(finished(across, { 0xf9: 9 })[0xfb], 11);
+    // DEC of the name X was loaded from forgets X, as INC does.
+    assert.equal(finished('byte row[8] at $80\ni = display.low\nv = row[i]\ni = i - 1\nrow[i] = v', { 0xfa: 5, 0x85: 0x41 })[0x84], 0x41);
+    // So does an INC of a display field's second name.
+    const second = 'byte also at $f9\nconst t = table byte = 10, 11, 12, 13, 14\ndisplay.data = 2\ndisplay.low = t[display.data]\nalso = also + 1\ndisplay.high = t[display.data]';
+    assert.equal(finished(second)[0xfb], 13);
+    // LDX leaves the flags as X's: the value stored in a row is compared
+    // with zero after its index was loaded, and needs its CMP.
+    const stored = 'byte r[4] at $90\ni = display.low & 3\nv = display.high\nr[i] = v\nif v == 0\n    display.data = 1\nelse\n    display.data = 2\nend';
+    assert.equal(finished(stored, { 0xfa: 1, 0xfb: 0 })[0xf9], 1);
+    // A subtraction in decimal leaves Z as the binary one's, as a sum does:
+    // 0 - $A0, not two decimal digits, comes to 0 with Z clear.
+    const less = 'x = 0\ny = display.high\ndecimal\n    z = x - y\n    if z == 0\n        display.data = 1\n    else\n        display.data = 2\n    end\nend';
+    assert.equal(finished(less, { 0xfb: 0xa0 })[0xf9], 1);
+});
+
+test('the zero rules are for numbers, and the INC rule for one and for lines the language takes', () => {
+    // Against a byte named at $00 or $01 a comparison is of what it holds.
+    assert.equal(finished('byte z at $00\nx = display.low\nif x == z\n    display.data = 1\nend', { 0xfa: 5, 0x00: 5, 0xf9: 0 })[0xf9], 1);
+    assert.equal(finished('byte one at $01\nx = display.low\nif x >= one\n    display.data = 1\nend', { 0xfa: 2, 0x01: 7, 0xf9: 0 })[0xf9], 0);
+    // $1A is twenty-six, and no step.
+    assert.equal(finished('x = display.low\ny = 0\nx = x + $1a\ndisplay.data = x', { 0xfa: 5 })[0xf9], 31);
+    // A byte named at $0100 is above page zero, and takes the sum.
+    assert.equal(finished('byte here at $0100\nhere = here + 1', { 0x100: 5 })[0x100], 6);
+    // Lines that are no step are refused as before, with A holding
+    // something else, where a step would be taken.
+    for (const line of ['x = x + 1 + 4', 'x = x + 0x1', 'x = x + 1e0', 'x = x + 1.0']) {
+        assert.throws(() => compile('x = display.low\ny = 0\n' + line), /^Error: Line 3: /, line);
+    }
+    // A row's name is refused as before, with the sum's own message.
+    assert.throws(() => compile('byte row[4] at $90\nrow = row + 1'), /^Error: Line 2: /);
+    // When X holds the name, INC is still the step: it is X, not A. X is
+    // then forgotten, and the next read by i loads it again.
+    const again = 'byte r[4] at $90\ni = display.low & 3\ny = r[i]\ni = i + 1\ndisplay.data = r[i]\ndisplay.high = y';
+    assert.ok(code(again).includes('INC var_i'));
+    const board = finished(again, { 0xfa: 1, 0x91: 3, 0x92: 4 });
+    assert.deepEqual([board[0xf9], board[0xfb]], [4, 3]);
+});
+
+test('an if made one branch keeps its own line, and is made so inside decimal and inside another if', () => {
+    // The rows of the condition made again are the if's line, which the
+    // Amico page lights in its Tavola, not the line of its end.
+    const counted = 'x = display.low\nloop\n    x = x + 1\n    if x == 9\n        break\n    end\nend\ndisplay.data = x';
+    assert.match(listing(counted), /CMP #\$09 +; \$\w+  C9 09  line 4\n +BEQ \w+ +; \$\w+  F0 \w\w  line 4\n/);
+    // Inside decimal, where its break does not leave the block.
+    const inside = 'decimal\n    n = 0\n    loop\n        n = n + 1\n        if n == $10\n            break\n        end\n    end\nend\ndisplay.data = n';
+    assert.deepEqual(code(inside).filter((line) => line.startsWith('JMP') && line !== 'JMP $FE22'), ['JMP L1']);
+    assert.equal(finished(inside)[0xf9], 0x10);
+    // An if around an if made one branch is not itself made one: its body
+    // is a branch, not a jump.
+    const nested = 'x = display.low\nn = 0\nloop\n    if x != 0\n        if x == 0\n            break\n        end\n    end\n    n = n + 1\n    if n == 5\n        break\n    end\nend\ndisplay.data = n';
+    assert.equal(finished(nested, { 0xfa: 3 })[0xf9], 5);
+});
+
+test('a branch is short exactly while it reaches, 127 bytes forward and 128 back', () => {
+    // Bodies of every length from 115 to 140 bytes, under an if and above
+    // a next: lines of five bytes, a number into a byte above page zero,
+    // then lines of four, each line loading what the one before did not.
+    const body = (length) => {
+        const fives = [0, 1, 2, 3].find((n) => (length - 5 * n) % 4 === 0);
+        const text = Array.from({ length: fives }, (_, i) => `    far = ${7 + i}\n`).join('') +
+            Array.from({ length: (length - 5 * fives) / 4 }, (_, i) => `    display.data = display.${i % 2 ? 'low' : 'high'}\n`).join('');
+        assert.equal(bytes(`byte far at $0400\nx = display.data\n${text}`).length - 6, length, 'a body of ' + length);
+        return text;
+    };
+    // The address each label stands at, and each branch's address and
+    // whether it is long, read from the listing.
+    const read = (source) => {
+        const lines = listing(source).split('\n');
+        const labels = new Map();
+        lines.forEach((line, i) => {
+            const name = /^(\w+):$/.exec(line);
+            if (name) labels.set(name[1], parseInt(/; \$(\w{4})/.exec(lines.slice(i + 1).find((next) => /; \$/.test(next)))[1], 16));
+        });
+        return lines.filter((line) => /^ +B(EQ|NE|CS|CC) /.test(line)).map((line, i, all) => {
+            const at = parseInt(/; \$(\w{4})/.exec(line)[1], 16);
+            const long = /\*\+5/.test(line);
+            const to = long ? lines[lines.indexOf(line) + 1].match(/JMP (\w+)/)[1] : line.match(/B\w\w (\w+)/)[1];
+            return { at, long, distance: labels.get(to) - (at + 2) };
+        });
+    };
+    let edges = 0;
+    for (let length = 115; length <= 140; length++) {
+        const forward = read(`byte far at $0400\nif display.low == 1\n${body(length)}end`);
+        const back = read(`byte far at $0400\nloop\n${body(length)}    if display.low == 1\n        next\n    end\n    break\nend`);
+        for (const branch of [...forward, ...back]) {
+            assert.equal(branch.long, branch.distance > 127 || branch.distance < -128, `${length}: ${branch.distance}`);
+            if (branch.distance === 127 || branch.distance === -128) edges++;
+        }
+    }
+    // Both edges were met, one each way.
+    assert.equal(edges, 2, 'the edges');
+
+    // And by another's JMP: a stop's branch by the JMP in the next stop's
+    // long branch, and a next's by the JMP at its loop's foot, each at
+    // the distance the body sets.
+    const by = (source) => {
+        const lines = listing(source).split('\n');
+        const at = (line) => parseInt(/; \$(\w{4})/.exec(line)[1], 16);
+        const longs = lines.filter((line) => /\*\+5/.test(line)).length;
+        const via = lines.find((line) => /^ +B\w\w \$\w{4} /.test(line));
+        return { longs, distance: via ? parseInt(/B\w\w \$(\w{4})/.exec(via)[1], 16) - (at(via) + 2) : null };
+    };
+    const reached = [];
+    for (let length = 115; length <= 140; length++) {
+        const stops = by(`byte far at $0400\nif display.low == 1\n    stop\nend\n${body(length)}if display.high == 1\n    stop\nend\nloop\nend`);
+        // One long branch, whose JMP the first goes by, while it reaches.
+        assert.equal(stops.longs, length + 6 <= 127 ? 1 : 2, `stops, ${length}`);
+        if (stops.distance !== null) reached.push(stops.distance);
+        const nexts = by(`byte far at $0400\nloop\n${body(130)}    if display.low == 1\n        next\n    end\n${body(length)}end`);
+        assert.equal(nexts.longs, length <= 127 ? 0 : 1, `next, ${length}`);
+        if (nexts.distance !== null) reached.push(nexts.distance);
+    }
+    assert.equal(reached.filter((distance) => distance === 127).length, 2, 'both reached at 127');
+});

@@ -42,7 +42,30 @@ function hex(n, width = 2) {
     return n.toString(16).toUpperCase().padStart(width, '0');
 }
 
+// Lays the program out with each branch short where it reaches, and
+// returns the address after it. Which branches become long, and which go
+// by another's JMP, depends on the order they are settled in, and neither
+// order is the shorter for every program: the branches of an `or` all
+// going to one place come out best from the last, their JMP standing after
+// the condition as it did before an `if` holding only a jump became one
+// branch; a few programs come out best from the first. So both are tried,
+// and the shorter kept, from the last if they come to the same.
 function layout(items, symbols) {
+    const fromLast = settle(items, symbols, true);
+    const fromFirst = settle(items, symbols, false);
+    const end = fromFirst < fromLast ? fromFirst : settle(items, symbols, true);
+    if (end > LIMIT) {
+        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${LIMIT - ORIGIN} fit below the interrupt vectors at $03FC.`);
+    }
+    return end;
+}
+
+function settle(items, symbols, fromLast) {
+    for (const item of items) {
+        if (item.mode !== 'rel') continue;
+        item.long = false;
+        item.via = undefined;
+    }
     // A forward jump can grow when a branch between it and its destination
     // grows. Recompute addresses until all remaining short branches fit.
     let end;
@@ -57,7 +80,7 @@ function layout(items, symbols) {
         }
         changed = false;
         const reaches = (item, to) => to - (item.pc + 2) >= -128 && to - (item.pc + 2) <= 127;
-        for (const item of items) {
+        for (const item of fromLast ? [...items].reverse() : items) {
             if (item.mode !== 'rel' || item.long) continue;
             item.via = undefined;
             // A branch to an address outside the program, the monitor's
@@ -76,9 +99,6 @@ function layout(items, symbols) {
             }
         }
     } while (changed);
-    if (end > LIMIT) {
-        throw new Error(`Program needs ${end - ORIGIN} bytes. Only ${LIMIT - ORIGIN} fit below the interrupt vectors at $03FC.`);
-    }
     return end;
 }
 
