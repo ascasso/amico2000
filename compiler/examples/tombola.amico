@@ -64,9 +64,13 @@
 # - On a number already out the original asks whether a key is down with
 #   Port A still driving the digits; this one makes Port A an input
 #   first, there as at every look, with all 90 out too. The emulator
-#   reads the keys all the same, and there the two play alike; on a
-#   board whose 8255 gave back its own pattern, an F held from a number
-#   ending in 8 would draw a second number there and not here.
+#   reads the keys all the same, and there the two play alike. On a
+#   board whose 8255 gave back its own pattern the original would see a
+#   key down there unless the last digit lit were an 8: an F held from a
+#   number ending in 8 would draw a second number there and not here,
+#   and a key let go would be forgotten only at the look at the keys, so
+#   that with one number left a key pressed 0.13 s after another was let
+#   go would be no new press there, and is one here.
 # - The original stays in decimal mode, and after HLT the monitor hands
 #   it on to whatever is RUN next (the monitor review, bug 1). Here only
 #   the count's step is in decimal.

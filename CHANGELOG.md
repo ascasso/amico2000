@@ -91,6 +91,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   then a draw, where a program that kept the number passed. And the test
   of keys at random fails unless RUN starts at least two new games, which
   a changed seed could have lost without a word.
+
+  The review found a second difference on the stand-in for an 8255 that
+  gives back its own pattern on Port A as an output (#88), beside the F
+  held from a number ending in 8. There the original, asking on a number
+  out, sees a key down unless the last digit lit is an 8, and forgets a
+  key let go only at its look at the keys; so with one number left, E
+  acted on and let go and C pressed 0.13 s later, it still shows 89-E
+  where the Amico version shows the first number out. The header of
+  `tombola.amico` and the listings' README say so, and a test plays it on
+  the stand-in.
 - La tombola elettronica, the second program on side 2 of the kit's
   cassette, whose use the supplement describes on pages 47 and 48 and
   whose 512 bytes it prints on page 51, transcribed in

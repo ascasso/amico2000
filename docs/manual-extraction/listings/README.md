@@ -632,7 +632,14 @@ plays as above; it is the first program known to read the port as an
 output. What a real 8255A gives back there, the pins or its own output
 latch, is not settled (#88, `docs/8255-data-sheet.md`). Run with a
 stand-in that gives back the latch, which is a guess, a held F after a
-number ending in 8 drew a second number, 6 times in 102 presses.
+number ending in 8 drew a second number, 6 times in 102 presses. On the
+stand-in the program, asking on a number out, sees the pattern of the
+last digit lit, a key down unless it is an 8, and so never notices there
+a key let go; only its look at the keys, with Port A an input, does,
+which with one number left comes once a round. With 20 left, E held over
+the look and let go, and C pressed 0.13 s later and held over the next
+look, the stand-in still shows `89-E`, where the emulator shows the
+first number out.
 
 Nothing was tried on a board. The bytes at `$03F5-$03FB`, `99 09 69 A2
 19 69 98`, are never reached, and 57 of the program's 68 NOPs are never

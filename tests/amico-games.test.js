@@ -2578,14 +2578,18 @@ test('the electronic tombola leaves decimal mode clear at HLT, where the origina
     assert.equal(status(TOMBOLA_AMICO) & 0x08, 0);
 });
 
+/**
+ * A board whose 8255 gives back on Port A, while it is an output, the
+ * segments it drives, where the emulator reads the keys whatever its
+ * direction (#88): a guess at a real chip, a stand-in.
+ */
+function latched(m) {
+    const read = m._readPIA.bind(m);
+    m._readPIA = (address) => ((address & 3) === 0 && !m.pia.portAInput ? m.pia.portA : read(address));
+    return m;
+}
+
 test('the electronic tombola draws one number for an F held from a number ending in 8 on a board whose 8255 gave back its own pattern on Port A as an output, where the original would draw two', () => {
-    // Port A read back as the segments it drives while it is an output,
-    // where the emulator reads the keys whatever its direction.
-    const latched = (m) => {
-        const read = m._readPIA.bind(m);
-        m._readPIA = (address) => ((address & 3) === 0 && !m.pia.portAInput ? m.pia.portA : read(address));
-        return m;
-    };
     // F from a pass that counts on to a number ending in 8, for a round and
     // more.
     const plan = () => {
@@ -2638,4 +2642,43 @@ test('the electronic tombola draws one number for an F held from a number ending
             assert.equal(board.cpu.memory[0x08], 2, version.file);
         }
     }
+});
+
+test('the electronic tombola takes a key pressed near the end after another is let go, on a board whose 8255 gave back its own pattern on Port A as an output, where the original would wait for a look that sees no key', () => {
+    // On such a board the original, asking on a number out with Port A an
+    // output, reads the last digit's pattern, a key down unless it is an 8,
+    // and so never forgets a key let go there: only its look at the keys,
+    // with Port A an input, does. With one number left, 20, E held over the
+    // look and let go, and C pressed 0.13 s later and held over the next
+    // look: the original stays at 89-E, and the Amico version, which makes
+    // Port A an input to ask, shows the first number out. As the emulator
+    // reads the keys, both do.
+    const plan = () => {
+        let phase = 0;
+        let mark = 0;
+        return (pass, mem) => {
+            // The pass that counts on to 20, and looks.
+            if (phase === 0 && mem[0x0f] === 0x12) phase = 1;
+            // E acted on: 89-E.
+            if (phase === 1 && mem[0x92] === 0x79) {
+                phase = 2;
+                mark = pass;
+            }
+            if (phase === 2 && pass >= mark + 30) phase = 3;
+            if (phase === 3 && pass >= mark + 200) phase = 4;
+            return phase === 1 ? 'e' : phase === 3 ? 'c' : null;
+        };
+    };
+    const shows = {};
+    for (const version of [TOMBOLA_ORIGINAL, TOMBOLA_AMICO]) {
+        const { m, keys } = tombolaGame(version, plan(), 400, latched(tombolaLeft(version, [20])), true);
+        assert.ok(keys.includes('e') && keys.includes('c') && keys.at(-1) === null, version.file);
+        shows[version.file] = tombolaLetters(m.cpu.memory.slice(0x8f, 0x95));
+    }
+    assert.deepEqual(shows, { 'tombola-0200.hex': '89-E  ', 'tombola.amico': '01    ' });
+    const plain = {
+        original: tombolaGame(TOMBOLA_ORIGINAL, plan(), 400, tombolaLeft(TOMBOLA_ORIGINAL, [20]), true),
+        amico: tombolaGame(TOMBOLA_AMICO, plan(), 400, tombolaLeft(TOMBOLA_AMICO, [20]), true)
+    };
+    assert.equal(tombolaWords(sameTombola(plain, 'E and then C, one left').at(-1)), '01    ');
 });
