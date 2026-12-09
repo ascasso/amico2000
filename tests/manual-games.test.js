@@ -1,10 +1,10 @@
 'use strict';
 
-// Seven games of the Sperimentare supplement's Appendice 2, as transcribed
+// Nine games of the Sperimentare supplement's Appendice 2, as transcribed
 // in docs/manual-extraction/listings/, run on the emulated board with the
-// real monitor: Asteroidi (page 102), Duesette (106), Caccia al numero
-// (107), Atterraggio lunare (108), Filetto (109), Battaglia navale (110)
-// and Slot machine (111). The README there says what reading and running them found; this
+// real monitor: Asteroidi (page 102), Il gioco del 21 (104), Il labirinto
+// (105), Duesette (106), Caccia al numero (107), Atterraggio lunare (108),
+// Filetto (109), Battaglia navale (110) and Slot machine (111). The README there says what reading and running them found; this
 // holds the transcriptions to it, so that a finding written wrong shows,
 // and pins their bytes, so that a byte changed by mistake shows.
 //
@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the seven listings are as long as the pages print them', () => {
+test('the nine listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -25,9 +25,11 @@ test('the seven listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('slot-machine-0200.hex'), [[0x0200, 209]]);
     assert.deepEqual(lengths('duesette-0200.hex'), [[0x0200, 158]]);
     assert.deepEqual(lengths('caccia-al-numero-0200.hex'), [[0x0200, 211]]);
+    assert.deepEqual(lengths('gioco-del-21-0200.hex'), [[0x0200, 514]]);
+    assert.deepEqual(lengths('labirinto-0200.hex'), [[0x0200, 288]]);
 });
 
-test('the seven listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the nine listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -43,6 +45,8 @@ test('the seven listings hold the bytes read off the page, three readings or mor
     assert.equal(sha256('slot-machine-0200.hex'), 'd4fce6e99ca11eb7f791d1834413dc931bae527308dcc2cd9bb39ab3ddeed596');
     assert.equal(sha256('duesette-0200.hex'), 'dbd8d9794ded6eb8f0cbc68b6bc526571633683526fafded77540bbde1e9fd6f');
     assert.equal(sha256('caccia-al-numero-0200.hex'), '15053822457278c4baac876ec9af7e987c39f4fed6533d1f2cb5c51bf8c5edfc');
+    assert.equal(sha256('gioco-del-21-0200.hex'), '67316902c68f2e40e39d8b605d16e4c468bc771a251868a3f7866f677c1bc29f');
+    assert.equal(sha256('labirinto-0200.hex'), 'e3de8b9d90cb34482f8e9d6c0bae9e62059200025e3d0dc01d6a03c7c9e65536');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -717,4 +721,349 @@ test('Caccia al numero flees also while we wait, and at a digit keyed that is it
     keyOnce(same, 'c');
     assert.notEqual(hunt(same).place, before);
     assert.equal(hunt(same).step, 0x7f);
+});
+
+// ---- Il gioco del 21 -----------------------------------------------------
+
+// The game is read in its own bytes, $90-$95, and not with shown(): it
+// writes a digit's pattern a few cycles before it moves Port B on, and the
+// emulator's displays then show each digit's pattern a place out
+// (docs/open-work.md, item 14). A board's eye sees nothing of it.
+const LETTERS = new Map([[0x00, ' '], [0x06, '1'], [0x5b, '2'], [0x4f, '3'], [0x66, '4'], [0x6d, '5'], [0x7d, '6'],
+    [0x07, '7'], [0x7f, '8'], [0x6f, '9'], [0x77, 'A'], [0x7c, 'b'], [0x39, 'C'], [0x79, 'E'], [0x71, 'F'],
+    [0x50, 'r'], [0x5c, 'o'], [0x78, 't'], [0x73, 'P'], [0x1c, 'u'], [0x54, 'n'], [0x53, '?'], [0x40, '-'], [0x38, 'L'], [0x3f, '0']]);
+const letters = (bytes) => [...bytes].map((b) => LETTERS.get(b & 0x7f) ?? '<' + b.toString(16) + '>').join('');
+const words21 = (m) => letters(m.cpu.memory.slice(0x90, 0x96));
+
+// What the page lost under the vectors, as the Corsa dei cavalli on page 74
+// has the same routine end: BPL $03F7, RTS. The fourth byte is not known.
+const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+
+/** Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. */
+function until(m, pcs, max = 4e7) {
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < max) {
+        m.cpu.step();
+        if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
+    }
+    return -1;
+}
+
+/**
+ * The 21 at its first question, with `ROUTINE_END` in place, and ways to play
+ * it: `stack('A2F')` puts those cards next on the deck, first dealt first
+ * (F a ten, its four suits in turn); `key(k)` holds a key 40 ms; `go()` runs
+ * to the next question ($025C) or wait for a card ($0287) and gives the
+ * words of each pause on the way, $0328 being where a pause begins.
+ */
+function game21(patch = ROUTINE_END) {
+    const m = boardWith('gioco-del-21-0200.hex', patch);
+    runFrom(m, '0200');
+    assert.notEqual(until(m, [0x025c]), -1, 'the first question');
+    const ranks = 'A23456789F';
+    const g = {
+        m,
+        pauses: [],
+        stack(order) {
+            const used = {};
+            [...order].forEach((card, i) => {
+                const rank = ranks.indexOf(card);
+                used[rank] = (used[rank] ?? 0) + 1;
+                m.cpu.memory[0x40 + 51 - i] = rank * 4 + ((used[rank] - 1) & 3);
+            });
+            m.cpu.memory[0x76] = 51;
+        },
+        key(k, hold = 40000) {
+            m.keyDown(k);
+            const end = m.cpu.cycles + hold;
+            while (m.cpu.cycles < end) {
+                m.cpu.step();
+                if (m.cpu.PC === 0x0328) g.pauses.push(words21(m));
+            }
+            m.keyUp(k);
+        },
+        go() {
+            for (;;) {
+                m.cpu.step();
+                if (m.cpu.PC === 0x0328) g.pauses.push(words21(m));
+                if (m.cpu.PC === 0x025c || m.cpu.PC === 0x0287) {
+                    const seen = g.pauses.splice(0);
+                    return { at: m.cpu.PC === 0x025c ? 'question' : 'cards', seen };
+                }
+            }
+        },
+        tokens: () => m.cpu.memory[0x77].toString(16).padStart(2, '0')
+    };
+    return g;
+}
+
+test('Il gioco del 21 as printed runs into the vectors at $03FC and stops before it deals', () => {
+    const m = boardWith('gioco-del-21-0200.hex');
+    assert.deepEqual([...m.cpu.memory.slice(0x3fc, 0x400)], [0x00, 0xfe, 0x6f, 0xf5], 'the board\'s vectors, NMI $FE00, IRQ $F56F');
+    const warn = console.warn;
+    const log = console.log;
+    console.warn = console.log = () => {};
+    try {
+        runFrom(m, '0200');
+        tick(m, 2e6);
+    } finally {
+        console.warn = warn;
+        console.log = log;
+    }
+    // JSR $03EC at $0212 reaches the BRK at $03FC, which goes through the
+    // IRQ vector to $F56F, where there is nothing.
+    assert.equal(m.cpu.halted, true);
+    assert.ok(m.cpu.PC >= 0xf56f && m.cpu.PC <= 0xf570, m.cpu.PC.toString(16));
+    assert.equal(m.cpu.memory[0x0090], 0x00, 'nothing shown');
+});
+
+test('Il gioco del 21 with the routine\'s end: CArtE-, Pun?20, and a first hand that the routine\'s number does not change', () => {
+    // The routine at $03EC is the Corsa dei cavalli's, page 74, $02C5, to
+    // its DEX: the same sixteen bytes.
+    const m = boardWith('gioco-del-21-0200.hex', ROUTINE_END);
+    assert.deepEqual([...m.cpu.memory.slice(0x3ec, 0x3fc)],
+        [0x38, 0xa5, 0x92, 0x65, 0x95, 0x65, 0x96, 0x85, 0x91, 0xa2, 0x04, 0xb5, 0x91, 0x95, 0x92, 0xca]);
+    runFrom(m, '0200');
+    assert.notEqual(until(m, [0x0328, 0x0330]), -1);
+    assert.equal(words21(m), 'CArtE-');
+    until(m, [0x025c]);
+    assert.equal(words21(m), 'Pun?20');
+    const pack = [...m.cpu.memory.slice(0x40, 0x74)];
+    // On a board switched on, page zero 00, the first hand is F 2 against
+    // an F, with a 2 hidden ($7A, the rank, 1).
+    const g = game21();
+    g.key('5');
+    const hand = g.go();
+    assert.equal(hand.at, 'cards');
+    assert.equal(words21(g.m), 'F2   F');
+    assert.equal(g.m.cpu.memory[0x7a], 1);
+    // The routine's number goes to $80, which the shuffle writes before it
+    // reads: without the call, or with another number there, the same pack.
+    // $81-$85 at RUN are all that decide it.
+    const packOf = (patch, before = {}) => {
+        const b = boardWith('gioco-del-21-0200.hex', { ...ROUTINE_END, ...patch });
+        for (const [at, v] of Object.entries(before)) b.cpu.memory[Number(at)] = v;
+        runFrom(b, '0200');
+        until(b, [0x025c]);
+        return [...b.cpu.memory.slice(0x40, 0x74)];
+    };
+    assert.deepEqual(packOf({ 0x212: 0xea, 0x213: 0xea, 0x214: 0xea }), pack);
+    assert.deepEqual(packOf({}, { 0x80: 0x77, 0x92: 0x5a, 0x95: 0x13 }), pack);
+    assert.notDeepEqual(packOf({}, { 0x81: 0x01 }), pack);
+});
+
+test('Il gioco del 21 plays as the page says: a bet, cards on the keys 3 4 5, 0 to stand, tot-, SBALLA, tokens', () => {
+    // The first hand of a board switched on: F 2 against F and a hidden 2.
+    // Stand on 12; the dealer draws 4 and 6 and goes over.
+    let g = game21();
+    g.key('5');
+    g.go();
+    g.key('0');
+    let r = g.go();
+    assert.deepEqual(r.seen, ['tot-12', '    2F', '   42F', '  642F', '5bALLA']);
+    assert.equal(r.at, 'question');
+    assert.equal(g.tokens(), '25');
+    assert.equal(words21(g.m), 'Pun?25');
+    // A bet above the purse, and 0, are passed over.
+    g = game21();
+    g.m.cpu.memory[0x77] = 0x05;
+    for (const k of ['9', '6', '0']) {
+        g.m.keyDown(k);
+        assert.equal(until(g.m, [0x026d], 200000), -1, k);
+        g.m.keyUp(k);
+    }
+    // A card at the key one more than the cards held, and over 21.
+    g = game21();
+    g.stack('F2F2F');
+    g.key('1');
+    g.go();
+    g.key('4');
+    assert.equal(g.m.cpu.memory[0x96], 2, 'not the key for the third card');
+    g.key('3');
+    r = g.go();
+    assert.deepEqual(r.seen, ['FFF  2', '5bALLA']);
+    assert.equal(g.tokens(), '19');
+});
+
+test('Il gioco del 21: the dealer draws to 17, an ace 11 if it fits; five cards win for either; a tie changes nothing', () => {
+    const hand = (cards, stand = true, draw = []) => {
+        const g = game21();
+        g.stack(cards);
+        g.key('5');
+        g.go();
+        for (const k of draw) g.key(k);
+        if (stand) g.key('0');
+        const r = g.go();
+        return { seen: r.seen, tokens: g.tokens() };
+    };
+    // Player A F, dealer 2 2 2 2 3: the dealer's five cards beat 21.
+    assert.deepEqual(hand('A2F2223'), { seen: ['tot-21', '    22', '   222', '  2222', ' 32222'], tokens: '15' });
+    // Player 2 2 2 3 3, five cards under 21, against F F: won, the dealer
+    // not played.
+    assert.deepEqual(hand('2F2F233', false, ['3', '4', '5']), { seen: ['22233F'], tokens: '25' });
+    // A F and a third card A is 12: the ace counted 11 would pass 21.
+    assert.deepEqual(hand('AFF7A', true, ['3']), { seen: ['tot-12', '    7F', 'tot-17'], tokens: '15' });
+    // A 6 against A 6: the dealer stands on a soft 17, and a tie.
+    assert.deepEqual(hand('AA66'), { seen: ['tot-17', '    6A', 'tot-17'], tokens: '20' });
+});
+
+test('Il gioco del 21: no tokens is Pun?00 for ever, and the purse stops at 99', () => {
+    let g = game21();
+    g.m.cpu.memory[0x77] = 0x01;
+    g.stack('5F6F');
+    g.key('1');
+    g.go();
+    g.key('0');
+    g.go();
+    assert.equal(g.tokens(), '00');
+    for (const k of ['1', '9', '0', 'f', 'Enter']) {
+        g.m.keyDown(k);
+        assert.equal(until(g.m, [0x026d], 200000), -1, k);
+        g.m.keyUp(k);
+    }
+    tick(g.m, 1e7);
+    assert.equal(words21(g.m), 'Pun?00');
+    g = game21();
+    g.m.cpu.memory[0x77] = 0x95;
+    g.stack('F9F8');
+    g.key('9');
+    g.go();
+    g.key('0');
+    g.go();
+    assert.equal(g.tokens(), '99');
+});
+
+test('Il gioco del 21 does not wait for keys: a bet kept down draws a card, and a press during the first 1.63 s is lost', () => {
+    let g = game21();
+    g.stack('2345F');
+    g.m.keyDown('3');
+    g.go();
+    assert.equal(g.m.cpu.memory[0x96], 2);
+    tick(g.m, 100000);
+    g.m.keyUp('3');
+    assert.equal(g.m.cpu.memory[0x96], 3, 'the 3 of the bet, still down, is the key for the third card');
+    g = game21();
+    g.stack('2345F');
+    g.key('1');
+    tick(g.m, 300000);
+    g.key('3', 500000);
+    g.go();
+    assert.equal(g.m.cpu.memory[0x96], 2);
+});
+
+test('Il gioco del 21 shuffles when fewer than ten cards are left at the start of a hand', () => {
+    // A hand of four, F 9 F 8: player F F stands on 20, dealer 9 8 on 17,
+    // from `left` cards.
+    const fromLeft = (left) => {
+        const g = game21();
+        g.stack('F9F8');
+        for (let i = 0; i < 4; i++) g.m.cpu.memory[0x40 + left - 1 - i] = g.m.cpu.memory[0x40 + 51 - i];
+        g.m.cpu.memory[0x76] = left - 1;
+        g.key('1');
+        g.go();
+        g.key('0');
+        assert.equal(g.go().at, 'question');
+        return g.m.cpu.memory[0x76];
+    };
+    assert.equal(fromLeft(14), 9, 'ten left: no shuffle');
+    // Nine left: a new pack, dealt again from the top.
+    assert.equal(fromLeft(13) > 40, true);
+});
+
+// ---- Il labirinto ----------------------------------------------------------
+
+/** The maze's six digits, left to right, the player's blink taken out. */
+const mazeDigits = (m) => [0xe2, 0xe0, 0xde, 0xdc, 0xda, 0xd8]
+    .map((at) => (m.cpu.memory[at] & (at === 0xde ? 0x3f : 0x7f)).toString(16).padStart(2, '0')).join(' ');
+const mazePlace = (m) => [m.cpu.memory[0xd2], m.cpu.memory[0xd4]];
+
+/**
+ * The maze as the page prints it. RUN at $0200 changes it first, so the
+ * program is entered at $0227, past the changes, with RUN's code, 13, in
+ * $D7, the last key seen, so that the RUN still down is not taken for a
+ * new maze.
+ */
+function printedMaze() {
+    const m = boardWith('labirinto-0200.hex', { 0xd7: 0x13 });
+    runFrom(m, '0227');
+    tick(m, 100000);
+    return m;
+}
+
+test('Il labirinto as printed is left in 43 moves, and out nothing shows but the player', () => {
+    const m = printedMaze();
+    assert.deepEqual(mazePlace(m), [0xda, 8]);
+    assert.equal(mazeDigits(m), '09 09 01 49 40 00');
+    const walk = '1144111111144944144944144999999966994444444';
+    for (const k of walk.slice(0, 2)) press(m, k, 30000);
+    assert.equal(mazeDigits(m), '01 09 00 49 00 48');
+    for (const k of walk.slice(2)) press(m, k, 30000);
+    assert.deepEqual(mazePlace(m), [0xfc, 8]);
+    assert.equal(mazeDigits(m), '00 00 00 00 00 00');
+    // One step further the table at $0308 shows as wall, and that is as
+    // far as it goes.
+    press(m, '4', 30000);
+    assert.equal(mazeDigits(m), '09 00 00 00 00 00');
+    for (let i = 0; i < 3; i++) press(m, '4', 30000);
+    assert.deepEqual(mazePlace(m), [0xfe, 8]);
+});
+
+test('Il labirinto moves once a press, stops at walls, and passes other keys over', () => {
+    const m = printedMaze();
+    press(m, '1', 2e6);
+    assert.deepEqual(mazePlace(m), [0xda, 9], 'held two seconds, one move');
+    press(m, '9', 30000);
+    press(m, '6', 30000);
+    assert.deepEqual(mazePlace(m), [0xda, 8], 'a wall to the right');
+    press(m, '9', 30000);
+    assert.deepEqual(mazePlace(m), [0xda, 8], 'a wall above');
+    for (const k of ['0', '2', '5', 'a', 'f', 'ArrowUp', 'ArrowDown', '+', 'r']) press(m, k, 30000);
+    assert.deepEqual(mazePlace(m), [0xda, 8]);
+    press(m, '4', 30000);
+    assert.deepEqual(mazePlace(m), [0xdc, 8]);
+    press(m, '1', 30000);
+    assert.deepEqual(mazePlace(m), [0xdc, 8], 'a wall below');
+    // From the start, down to the maze's own bottom edge, row 17, and no
+    // further.
+    const edge = printedMaze();
+    for (let i = 0; i < 12; i++) press(edge, '1', 30000);
+    assert.deepEqual(mazePlace(edge), [0xda, 17]);
+});
+
+test('Il labirinto makes each maze from the last: RUN turns over one pair of cells for each bit of a count', () => {
+    // The eight pairs, as bytes of the maze and the bits turned in each.
+    const pairs = [0, 1, 2, 3, 4, 5, 6, 7].map((bit) => {
+        const m = boardWith('labirinto-0200.hex');
+        const before = [...m.cpu.memory.slice(0x2de, 0x2fc)];
+        m.cpu.memory[0xd0] = 1 << bit; // the count at RUN, already one less
+        m.cpu.PC = 0x0207;
+        until(m, [0x0227]);
+        const after = [...m.cpu.memory.slice(0x2de, 0x2fc)];
+        return before.map((b, i) => b ^ after[i]).flatMap((x, i) => (x ? [[0x2de + i, x]] : []));
+    });
+    assert.deepEqual(pairs, [
+        [[0x2e3, 0x01], [0x2e5, 0x02]],
+        [[0x2e9, 0x04], [0x2eb, 0x02]],
+        [[0x2ee, 0x80], [0x2f0, 0x40]],
+        [[0x2ee, 0x10], [0x2f0, 0x01]],
+        [[0x2f2, 0x80], [0x2f4, 0x10]],
+        [[0x2f6, 0x02], [0x2f8, 0x04]],
+        [[0x2f5, 0x40], [0x2f7, 0x80]],
+        [[0x2ee, 0x40], [0x2f0, 0x10]]
+    ]);
+    // The page's maze is Butterfield's (The First Book of KIM, page 90)
+    // with the pairs of bits 2 to 5 turned over: printed from a board on
+    // which the game had been run.
+    const m = boardWith('labirinto-0200.hex');
+    for (const bit of [2, 3, 4, 5]) for (const [at, x] of pairs[bit]) m.cpu.memory[at] ^= x;
+    assert.deepEqual([...m.cpu.memory.slice(0x2ea, 0x2f9)],
+        [0x51, 0x7d, 0x5d, 0x04, 0x51, 0xb6, 0x54, 0x14, 0xf7, 0xd5, 0x04, 0x54, 0x7f, 0x5e, 0x01]);
+    // RUN in the middle of a game: back at the start, the maze changed.
+    const g = printedMaze();
+    for (const k of '114411') press(g, k, 30000);
+    const before = [...g.cpu.memory.slice(0x2de, 0x2fc)];
+    press(g, 'Enter', 150000);
+    tick(g, 100000);
+    assert.deepEqual(mazePlace(g), [0xda, 8]);
+    assert.notDeepEqual([...g.cpu.memory.slice(0x2de, 0x2fc)], before);
 });

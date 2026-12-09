@@ -93,8 +93,11 @@ What the supplement has on the matter, each read on the scan:
   gioco del 21" on page 104 is
   `03F0 =95 65 96 85 91 A2 04 B5 91 95 92 CA 00 FE 6F F5`, followed by
   `0400 =00 60`: the same four bytes straight after a `DEX`, in what reads
-  as the middle of a loop. Whether that routine works as printed was not
-  tried.
+  as the middle of a loop. Run on 2026-12-08, it does not work as
+  printed: the routine is the Corsa dei cavalli's of page 74, which goes
+  on `10 F9 60` where this row has the board's vectors, and the game
+  stops at its start (the listings' README, Il gioco del 21 and Il
+  labirinto).
 
 ## A Page of Its Own
 

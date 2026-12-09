@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Il gioco del 21 and Il labirinto, the supplement's games of pages 104
+  and 105, transcribed in `docs/manual-extraction/listings/` and run on
+  the emulated board. Both are Jim Butterfield's, from *The First Book of
+  KIM*. Four readings of the scan, on four models, agree but at one byte,
+  settled by the page and the code. The 21 cannot start as printed: its
+  routine at `$03EC`, the Corsa dei cavalli's of page 74, runs into the
+  board's vectors, printed at `$03FC` where its last bytes were, and the
+  tests put back `10 F9 60` from page 74. Its packs on the emulator are
+  the same at every sitting, and its first shuffle is short of aces.
+  Every one of the maze's 256 mazes can be left; the printed one is the
+  book's after four RUNs' worth of change. `tests/manual-games.test.js`.
+  Asked for by the owner.
 - Caccia al numero of the supplement as an example of Amico,
   `compiler/examples/hunt.amico`, on the Amico page's menu as "Number
   hunt" and "Caccia al numero", played through the bench's new Speaker.

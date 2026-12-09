@@ -276,6 +276,20 @@ language.
   keeps it: before the first play the blank left-hand reel shows the `5`
   of the tokens' 25. The mend below covers it, if the pattern recorded
   for a turn is the last written in it.
+- **A pattern written before its digit is selected.** Found on
+  2026-12-08 with the supplement's Il gioco del 21 and Il labirinto,
+  Butterfield's scans: each writes the next digit's pattern to Port A
+  and, four cycles later, selects that digit with Port B. For those four
+  cycles of some 2,000 the digit still selected has the next one's
+  pattern, and since it is the last written in that digit's turn the
+  emulator keeps it for most of the scan. The 21's `PUn?20` shows as
+  `PPun?2`, and the maze a digit to the left, with two steady bars where
+  out should show nothing but the blinking player (the listings' README,
+  Il gioco del 21 and Il labirinto). The mend below, which keeps the
+  last pattern written in a turn, would keep exactly the wrong one here,
+  and item 16's, which keeps every segment lit since the last frame,
+  would add each digit's neighbour to it. What these need is the pattern
+  a digit had for most of its turn, which is also what the eye sees.
 - **A way to mend it**, not tried. A digit's turn begins when Port B
   selects it and ends when Port B selects something else. If Port A
   was never anything but blank through a whole turn, the digit was

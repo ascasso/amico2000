@@ -58,9 +58,9 @@ In rough priority order, after what is under Next. The detail of each is in
 named. No issue is open on GitHub.
 
 - **14. A blanked digit keeps its letter.** The emulator's displays take no
-  notice of a blank sent to a digit, so a sliding text leaves ghosts. A
-  mend is proposed and not tried. It comes before the sliding text of
-  item 1.
+  notice of a blank sent to a digit, so a sliding text leaves ghosts; and
+  the supplement's 21 and maze show their digits a place out. A mend is
+  proposed and not tried. It comes before the sliding text of item 1.
 - **16. A short blink and a bar at a time** are not shown: the original
   Filetto's blinking marks look steady on the page, and a column with two
   marks shows one. Best mended with item 14.
