@@ -2682,3 +2682,179 @@ test('the electronic tombola takes a key pressed near the end after another is l
     };
     assert.equal(tombolaWords(sameTombola(plain, 'E and then C, one left').at(-1)), '01    ');
 });
+
+// ---- 21 matchsticks -------------------------------------------------------
+
+const MATCHSTICKS = 'matchsticks.amico';
+const FIAMMIFERI = '21-fiammiferi-0200.hex';
+
+/**
+ * A game of 21 fiammiferi, noted at each call of the monitor's showing,
+ * which both programs make in each of their loops: the three display
+ * bytes, our move, the board's and what is left, and the wait's two
+ * counts, at $EE and $0100. `plan` is [from, to, key]: the key is held from
+ * one showing to another. `quick` cuts the wait short in both programs:
+ * at a showing with more than one left in the round, 1 is put in both
+ * counts. `poke` goes into memory first, and `pokeAt`, [showing, poke],
+ * after that showing is noted. The cycles of the writes to $FB and $FA
+ * are noted too: our move and the board's.
+ */
+function matchsticksGame(m, plan, showings, { quick = false, poke = {}, pokeAt = [-1, {}] } = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    const moves = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfb || address === 0xfa) moves.push([address, value, m.cpu.cycles]);
+        return write(address, value);
+    };
+    m.cpu.PC = 0x0200;
+    const seen = [];
+    const at = [];
+    const end = m.cpu.cycles + showings * 5000;
+    while (seen.length < showings && m.cpu.cycles < end) {
+        if (m.cpu.PC === SCAN) {
+            const n = seen.length;
+            for (const [from, to, key] of plan) {
+                if (n === from) m.keyDown(key);
+                if (n === to) m.keyUp(key);
+            }
+            const mem = m.cpu.memory;
+            seen.push(hex([mem[0xfb], mem[0xfa], mem[0xf9], mem[0xee], mem[0x100]]));
+            at.push(m.cpu.cycles);
+            if (quick && mem[0x100] > 1) {
+                mem[0x100] = 1;
+                mem[0xee] = 1;
+            }
+            if (n === pokeAt[0]) for (const [address, value] of Object.entries(pokeAt[1])) mem[Number(address)] = value;
+        }
+        m.cpu.step();
+    }
+    return { m, seen, at, moves };
+}
+
+function matchsticksBoth(plan, showings, options) {
+    return {
+        original: matchsticksGame(boardWith(FIAMMIFERI), plan, showings, options),
+        amico: matchsticksGame(amicoBoard(MATCHSTICKS), plan, showings, options)
+    };
+}
+
+/** Our moves, one every `every` showings from showing 5, each key held two showings. */
+const matchsticksPlan = (keys, every) => [...keys].map((key, i) => [5 + i * every, 7 + i * every, key]);
+
+test('the 21 matchsticks plays as the original, showing for showing: the game won, a game lost, every other key, and a key held past the board\'s answer', () => {
+    // The one game won, and a game lost; full waits, a move every 800
+    // showings, the wait being 768.
+    for (const [keys, last] of [['213333', '5afe00'], ['13333', 'dead01']]) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 800), keys.length * 800 + 200);
+        assert.equal(firstDifference(original.seen, amico.seen), '', keys);
+        assert.equal(amico.seen.at(-1).slice(0, 6), last, keys);
+    }
+    // Every other key, then 2 held 1,000 showings, past the answer: a
+    // second move of 2 at once. Then every other key again, which the
+    // original now reads in decimal mode and the Amico version in binary.
+    const others = ['0', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r'];
+    const plan = [...others.map((key, i) => [5 + i * 4, 7 + i * 4, key]), [100, 1100, '2'], ...others.map((key, i) => [1700 + i * 4, 1702 + i * 4, key])];
+    const { original, amico } = matchsticksBoth(plan, 1900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.equal(original.m.cpu.flags.D, 1);
+    assert.equal(amico.seen[99].slice(0, 6), '000021');
+    assert.equal(amico.seen[1699].slice(0, 6), '020313');
+    assert.equal(amico.seen[1899].slice(0, 6), '020313', '21 less 2, 1, 2 and 3');
+    // Started with AD 0200 RUN, RUN still down: 0000 21.
+    const m = amicoBoard(MATCHSTICKS);
+    runFrom(m, '0200');
+    tick(m, 100000);
+    assert.equal(shown(m), '000021');
+});
+
+test('the 21 matchsticks plays each of the 297 games the keys can play as the original, the wait cut short in both, and only 2 1 3 3 3 3 is won', () => {
+    const ends = new Map();
+    const play = (keys) => {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 12), keys.length * 12 + 20, { quick: true });
+        assert.equal(firstDifference(original.seen, amico.seen), '', keys);
+        const last = amico.seen.at(-1).slice(0, 6);
+        if (last === 'dead01' || last === '5afe00') {
+            ends.set(keys, last);
+            return;
+        }
+        for (const key of '123') play(keys + key);
+    };
+    for (const key of '123') play(key);
+    assert.equal(ends.size, 297);
+    assert.deepEqual([...ends].filter(([, last]) => last === '5afe00').map(([keys]) => keys), ['213333']);
+});
+
+test('the 21 matchsticks reads $EAEA as the original: with a byte below A0 there both take 2 every time', () => {
+    const keys = '2111111';
+    for (const [bus, takes] of [[0x9f, '2'], [0xa0, null], [0xea, null]]) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 12), keys.length * 12 + 20, { quick: true, poke: { 0xeaea: bus } });
+        assert.equal(firstDifference(original.seen, amico.seen), '', bus.toString(16));
+        const board = amico.moves.filter(([address, value]) => address === 0xfa && value < 4).map(([, value]) => value);
+        if (takes) assert.deepEqual([...new Set(board)], [2]);
+        else assert.ok(new Set(board).size > 1);
+    }
+});
+
+test('the 21 matchsticks answers some 9,000 cycles later than the original\'s 3,265,477, three in a thousand; a pass of its loop for our key is 9 cycles longer, and a showing at the end 2 shorter', () => {
+    const { original, amico } = matchsticksBoth(matchsticksPlan('13333', 800), 5 * 800 + 200);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    // From the write of our move to the write of the board's.
+    const taken = (moves, at) => moves.filter(([address, value]) => address === at && value >= 1 && value <= 3).map(([, , cycle]) => cycle);
+    const answers = ({ moves }) => taken(moves, 0xfb).map((cycle, i) => taken(moves, 0xfa)[i] - cycle);
+    // The original's answer is the same for every count; the Amico
+    // version's is four cycles longer when the count less one has odd
+    // tens, here at 20 and 14 left.
+    assert.deepEqual(answers(original), Array(5).fill(3265477));
+    const later = answers(amico).map((cycles, i) => cycles - answers(original)[i]);
+    assert.deepEqual(later, [9002, 9002, 8998, 8998, 8998]);
+    const per = ({ at }, from, to) => (at[to] - at[from]) / (to - from);
+    assert.equal(per(original, 1, 4), 4404);
+    assert.equal(per(amico, 1, 4), 4404 + 9);
+    assert.equal(per(original, 4100, 4190), 4242);
+    assert.equal(per(amico, 4100, 4190), 4242 - 2);
+});
+
+test('the 21 matchsticks leaves decimal mode clear at HLT, where the original leaves it set for the monitor to hand on; both lose the count, and the board then answers SAFE', () => {
+    for (const [m, decimal] of [[boardWith(FIAMMIFERI), 0x08], [amicoBoard(MATCHSTICKS), 0x00]]) {
+        runFrom(m, '0200');
+        press(m, '2');
+        tick(m, 4e6);
+        m.keyDown('1');
+        tick(m, 1e6);
+        m.keyUp('1');
+        assert.equal(hex([0xfb, 0xfa, 0xf9].map((a) => m.cpu.memory[a])), '010117');
+        m.hlt();
+        tick(m, 200000);
+        assert.equal(m.cpu.memory[0xfd] & 0x08, decimal);
+        assert.match(shown(m), /^FF4[89](88|D0)$/);
+        press(m, 'Enter');
+        tick(m, 4e6);
+        assert.equal(shown(m), '5AFE00');
+    }
+});
+
+test('the 21 matchsticks answers as the original from any count HLT can leave in $F9, 00 to FF, and ends SAFE as it does when it leaves 00 or 81 and more', () => {
+    // HLT puts the byte at the halted address in the count; here every
+    // byte is put there in the wait, which RUN then goes on with.
+    const ends = { safe: [], dead: [] };
+    for (let count = 0; count < 256; count++) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan('2', 12), 40, { quick: true, pokeAt: [6, { 0xf9: count }] });
+        assert.equal(firstDifference(original.seen, amico.seen), '', count.toString(16));
+        const last = amico.seen.at(-1).slice(0, 6);
+        if (last === '5afe00') ends.safe.push(count);
+        if (last.startsWith('dead')) ends.dead.push(count);
+    }
+    // From 82 up the board takes 1 or more and leaves 81 or more; from 80
+    // and 81 it leaves 79 or 80, and the game goes on.
+    assert.deepEqual(ends.safe, [0x00, 0x01, ...Array.from({ length: 0x7e }, (_, i) => 0x82 + i)]);
+    assert.deepEqual(ends.dead, [0x02, 0x03, 0x04]);
+});
+
+test('the 21 matchsticks is the size its top gives, below the vectors at 03FC', () => {
+    const source = fs.readFileSync(path.join(EXAMPLES, MATCHSTICKS), 'utf8');
+    const { origin, binary } = compile(source);
+    assert.equal(origin, 0x0200);
+    assert.match(source, new RegExp(`^# ${binary.length} bytes against the original's 148,`, 'm'));
+    assert.ok(origin + binary.length <= 0x03fc);
+});

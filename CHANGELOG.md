@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- 21 fiammiferi of the supplement as an example of Amico,
+  `compiler/examples/matchsticks.amico`, on the Amico page's menu as "21
+  matchsticks" and "21 fiammiferi" (#91), beside `matches.amico`, the
+  project's own earlier game after it. It plays as its original, the same
+  keys to both, showing for showing of the monitor's display routine: the
+  same moves and count in the same bytes, through each of the 297 games
+  the keys can play, every other key, a key held past the board's answer,
+  and HLT. It keeps the original's faults, the board's slip at 19 among
+  them, and its read of `$EAEA`. It counts in decimal only for its three
+  sums, so that HLT leaves decimal mode clear, and the board answers
+  three thousandths later than the original's 3.27 s. 187 bytes against
+  the original's 148, below the vectors. Asked for by the owner.
 - 21 fiammiferi, of the supplement's Appendice 2 (page 103), read off the
   scan and run on the emulated board (#91). Five readings, four on Claude
   models and an assisted transcription of the magazine's printing kept

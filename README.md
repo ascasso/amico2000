@@ -28,10 +28,11 @@ browser, shows each line beside the instructions it became, and puts it in the
 emulator's memory, or gives the bytes to key in on a real board and a sound for
 its cassette interface. The same compiler runs under Node.js on the command
 line. Amico is new: it was written for this project in 2026 and is not ASEL's
-software. Among its examples are ten games of the 1980 Sperimentare
+software. Among its examples are eleven games of the 1980 Sperimentare
 supplement written again in it: the lunar lander, Filetto (tic-tac-toe),
 Battaglia navale, Asteroidi, a slot machine, Duesette, Caccia al numero,
-Il labirinto (a maze), Il gioco del 21 (twenty-one) and La tombola
+Il labirinto (a maze), Il gioco del 21 (twenty-one), 21 fiammiferi (a game
+of matches) and La tombola
 elettronica, the program on the kit's cassette. Each says at its top what
 it does differently from the original. A program longer than 508 bytes
 goes on past the interrupt vectors at `$03FC` into the second kilobyte, as

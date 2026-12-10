@@ -1508,7 +1508,10 @@ produces a listing, a binary or an `.amtape` image for the board:
   modifications if not possible"; `tombola.amico` is La tombola
   elettronica, the program on side 2 of the kit's cassette, which the
   supplement prints at the end of Capitolo V and not in Appendice 2,
-  written again the same way at the owner's request of 2026-12-09 (#87).
+  written again the same way at the owner's request of 2026-12-09 (#87);
+  and `matchsticks.amico` is Appendice 2's 21 fiammiferi, written again
+  the same way at the owner's request of the same day (#91), beside
+  `matches.amico`, the project's own earlier game after it.
   Each says at its top what is not as in
   the original, and why. The originals are transcribed in
   `docs/manual-extraction/listings/`, whose README says what running them
@@ -1517,7 +1520,7 @@ produces a listing, a binary or an `.amtape` image for the board:
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
   asteroids, the slot machine, the two sevens, the number hunt, the
-  maze, the 21 and the tombola against the original,
+  maze, the 21, the tombola and the 21 matchsticks against the original,
   the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a

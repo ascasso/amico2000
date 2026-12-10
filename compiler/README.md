@@ -60,18 +60,23 @@ modulo four. It responds as soon as a press is confirmed. Its 176-byte image
 includes debouncing, and it uses five more bytes in zero page. The manual's
 transcribed assembly listing occupies 148 bytes and has different timing and
 opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
+The original written again as closely as Amico allows is
+[matchsticks.amico](examples/matchsticks.amico), under Games from the
+supplement.
 
 ## Games from the supplement
 
 Among the games the supplement prints in machine code are, in Appendice
 2, a lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
-Duesette, Caccia al numero, Il labirinto and Il gioco del 21, and at the
+Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
+fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
 elettronica. Each written again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
-two sevens, the number hunt, the maze, the 21 and the tombola against the
+two sevens, the number hunt, the maze, the 21, the tombola and the 21
+matchsticks against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -248,6 +253,23 @@ What reading and running the originals found, faults included, is in the
   hundredths. 498 bytes, where the original is 512, 68 of them NOPs: it
   fits below the vectors, as the original does.
   [Original listing](../docs/manual-extraction/listings/tombola-0200.hex)
+- [matchsticks.amico](examples/matchsticks.amico) is 21 fiammiferi, of
+  Appendice 2, page 103, where `matches.amico` above is a game of our own
+  after it. 21 matches; we go first, and each side takes 1, 2 or 3 with
+  the keys; whoever is left with the last loses. The digits show our
+  move, the board's and how many are left, and the board answers 3.27 s
+  after us; `DEAD 01` when it leaves us the last, `5AFE 00` when it takes
+  it. It plays as the original, showing for showing, with the same
+  numbers in the same bytes, through each of the 297 games the keys can
+  play, and keeps its faults: the board leaves a count of 4n + 1 wherever
+  it can but at 19, so that opening with 2 is the one way to win; it
+  reads `$EAEA`, where nothing answers, and takes 2 when the byte there is
+  below `A0`, which on the emulator and most likely on a board it is not;
+  a key held past its answer is our next move; and HLT and RUN lose the
+  count. It counts in decimal only for its three sums, where the original
+  sets decimal mode at our first move and leaves it set, and answers
+  three thousandths later. 187 bytes, where the original is 148.
+  [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

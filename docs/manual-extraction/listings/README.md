@@ -729,3 +729,6 @@ the same, and the moves come out right: 3 and 1.
   (the [monitor review](../../monitor-rom-review.md), bug 1).
 
 Nothing was tried on a board.
+
+It was written again in Amico as `matchsticks.amico` (`compiler/examples/`),
+beside `matches.amico`, the project's own earlier game after it.

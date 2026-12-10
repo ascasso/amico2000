@@ -519,6 +519,18 @@ no conversion by counting, and waits instead for the time the original's
 conversion takes, but for the eight numbers after 90. Where the original shifts, it has two tables, of tens
 and of sixteens, and a count of tens.
 
+21 fiammiferi, which `matches` stands for among the steering programs
+above with another opponent, is 187 bytes in `matchsticks.amico` against the
+original's 148, of which eight do nothing: seven NOPs and a `BIT`. Most
+of the difference is in three places. The original's three `LSR`s, which
+turn the tens' bit into a 2, are a branch round a store of 2 here; each of
+its three sums in decimal mode, which it sets once and leaves set, is a
+`SED` and a `CLD` round the sum; and its count of the wait's showings,
+which it keeps at `$0100`, takes four instructions here, where the
+original's is a `DEC`. The faithful version is eleven bytes longer than
+`matches`, the project's own game after it, and plays the original's
+game, slip and all.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

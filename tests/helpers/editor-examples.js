@@ -35,7 +35,8 @@ const EXAMPLES = [
     { file: 'hunt.amico', title: { en: 'Number hunt', it: 'Caccia al numero' } },
     { file: 'maze.amico', title: { en: 'The maze', it: 'Il labirinto' } },
     { file: 'blackjack.amico', title: { en: 'Twenty-one', it: 'Il gioco del 21' } },
-    { file: 'tombola.amico', title: { en: 'The electronic tombola', it: 'La tombola elettronica' } }
+    { file: 'tombola.amico', title: { en: 'The electronic tombola', it: 'La tombola elettronica' } },
+    { file: 'matchsticks.amico', title: { en: '21 matchsticks', it: '21 fiammiferi' } }
 ];
 
 // A JSON string is also a JavaScript string literal, and JSON.stringify
