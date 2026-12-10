@@ -42,9 +42,12 @@ The square-table program occupies 40 bytes, 16 of them its table. Open the
 [example](examples/squares.amico) next to the assembly. The source variable
 `key` stays in A for the comparison and moves to X for the lookup.
 
-## Play 21 fiammiferi
+## Play a game of matches
 
-Compile [matches.amico](examples/matches.amico) using the same commands
+[matches.amico](examples/matches.amico) is a simple game of matches written
+for this project, not the supplement's 21 fiammiferi: for that, see
+[matchsticks.amico](examples/matchsticks.amico) under the supplement's games
+below. Compile matches.amico using the same commands
 and keypad sequence, substituting `matches` for `squares`. If `squares` is
 still running, press RES first: until then the keys go to it and not to the
 monitor. Start with 21

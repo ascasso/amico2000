@@ -88,7 +88,7 @@ const AmicoExamples = Object.freeze([
     }),
     Object.freeze({
         file: "matches.amico",
-        title: Object.freeze({ en: "The game of matches", it: "Il gioco dei fiammiferi" }),
+        title: Object.freeze({ en: "Matches, a simple version", it: "Fiammiferi, versione semplice" }),
         source: [
             "# Take 1, 2 or 3 matches. Whoever is left with the last match loses.",
             "# The three pairs of digits show your move, the board's move, and matches left.",

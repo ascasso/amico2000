@@ -23,7 +23,7 @@ const EXAMPLES = [
     { file: 'squares.amico', title: { en: 'Squares from a table', it: 'Quadrati da una tabella' } },
     { file: 'word.amico', title: { en: 'A word on the displays', it: 'Una parola sui display' } },
     { file: 'slide.amico', title: { en: 'A sliding text', it: 'Un testo che scorre' } },
-    { file: 'matches.amico', title: { en: 'The game of matches', it: 'Il gioco dei fiammiferi' } },
+    { file: 'matches.amico', title: { en: 'Matches, a simple version', it: 'Fiammiferi, versione semplice' } },
     { file: 'clock.amico', title: { en: 'A clock', it: 'Un orologio' } },
     { file: 'leds.amico', title: { en: 'The four LEDs count in binary', it: 'I quattro LED contano in binario' } },
     { file: 'lander.amico', title: { en: 'Lunar lander', it: 'Atterraggio lunare' } },

@@ -135,7 +135,7 @@ test('the titles are the ones the page shows', () => {
         ['Squares from a table', 'Quadrati da una tabella'],
         ['A word on the displays', 'Una parola sui display'],
         ['A sliding text', 'Un testo che scorre'],
-        ['The game of matches', 'Il gioco dei fiammiferi'],
+        ['Matches, a simple version', 'Fiammiferi, versione semplice'],
         ['A clock', 'Un orologio'],
         ['The four LEDs count in binary', 'I quattro LED contano in binario'],
         ['Lunar lander', 'Atterraggio lunare'],

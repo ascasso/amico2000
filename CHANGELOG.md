@@ -62,6 +62,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cycles where the original's are 105 to 169. 436 bytes, below the vectors,
   against the original's 251. Asked for by the owner.
 
+### Changed
+- The Amico page's menu calls `matches.amico` "Matches, a simple version"
+  and "Fiammiferi, versione semplice", where it was "The game of matches"
+  and "Il gioco dei fiammiferi". Beside "21 fiammiferi", the supplement's
+  game written again (#91), the old Italian title read as the same game.
+  `compiler/README.md` titles its section on it "Play a game of matches",
+  not "Play 21 fiammiferi", and says which of the two is the original's.
+
 ## [2.0.0] - 2026-12-09
 
 ### Added
