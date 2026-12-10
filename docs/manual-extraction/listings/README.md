@@ -48,7 +48,7 @@ They establish the workflow and are easier to check:
 | `somma-carry-0201.hex` | candidate | PDF page 36 | `0201` | Add two zero-page bytes with configurable carry input. |
 | `clear-page-zero-range-0200.hex` | verified | PDF page 59 | `0200` | Clear zero-page locations `0020` through `002F`. |
 | `trasformazione-complemento-due-0200.hex` | candidate | PDF page 62, Programma 1 | `0230` | Convert positive/negative decimal numbers to two's complement. |
-| `master-mind-0200.hex` | candidate | PDF page 62, Programma 2 | `02A0` | Master Mind game. |
+| `master-mind-0200.hex` | verified | PDF page 62, Programma 2 | `02A0` | Master Mind: the board chooses a number of four digits and scores each guess; it can choose one with a digit twice, see below. |
 | `21-fiammiferi-0200.hex` | verified | PDF page 103, Appendix 2 | `0200` | Matchstick game against AMICO 2000; won only by opening with 2, see below. |
 | `orologio-1979-05.txt` | verified transcription | May 1979 article, printed pages 436-438 | `0300` | Clock code, manual entry, use, and a flagged calibration-address discrepancy. |
 | `atterraggio-lunare-0200.hex` | verified | PDF page 108, Appendix 2 | `0200` | Lunar lander. |
@@ -79,8 +79,7 @@ check:
   the project owner.
 - `trasformazione-complemento-due-0200.hex`: syntax-only checked so far. Entry
   point is inferred as `0230`.
-- `master-mind-0200.hex`: syntax-only checked so far. The manual says to load at
-  `0200` and RUN from `02A0`.
+- `master-mind-0200.hex`: verified and run since; see Master Mind below.
 - `21-fiammiferi-0200.hex`: verified and run since; see 21 fiammiferi below.
 
 These checks only prove that the transcribed bytes are internally plausible.
@@ -732,3 +731,103 @@ Nothing was tried on a board.
 
 It was written again in Amico as `matchsticks.amico` (`compiler/examples/`),
 beside `matches.amico`, the project's own earlier game after it.
+
+## Master Mind
+
+The owner asked on 2026-12-09 for Master Mind next, with 21 fiammiferi
+(#92). "Un gioco: il 'master mind'" ends Capitolo VI, on page 62, the
+chapter's last: the game in the text, and its 251 bytes, `$0200-$02FA`,
+in the box "Programma 2", beside Programma 1. "Il programma deve essere
+fatto partire (RUN) una volta caricato dalla locazione 02A0." This is
+what reading and running it found; `tests/manual-games.test.js` holds it.
+
+**How it was read.** Read four times off the scan, on Claude Opus, Claude
+Sonnet, Claude Haiku and Claude Fable, none seeing another's reading.
+They agree on all 251 bytes. The candidate this file replaces, made from
+the rendered page and never checked, differed in five: `$0264` `0C` for
+`02`, and `85` for `B5` at `$0287`, `$0290`, `$0294` and `$02C3`. Each was
+settled on the scan enlarged, where this face's B has a straight left
+side and its 8 a waist, and by the code: `D0 0C` would branch into an
+operand, and `85` would store where the turning of the digits and their
+check load. No errata corrige is printed on the page.
+
+**It starts at `02A0`**, as the page says, where the program chooses the
+number; `$0200` is the game. AD 0200 RUN plays against whatever is at
+`$05-$08`: on a board the emulator has just cleared, 0000, which 0000 and
+F find with `50` (below).
+
+**The game.** While it chooses, the six digits show `0000 00` once a
+pass, and a pass is mostly 57 ms, so they flash, "con una frequenza
+abbastanza elevata". C ends the choice: `0000 00`, "tutte le cifre sono
+zeri". The digits keyed come in on the address digits from the right,
+the last four kept, and F scores the four shown: the right data digit
+says how many of them are in the number, the left how many are in their
+place, and `44` is the number found. A key counts once a press, F again
+scores again, and C, A, B, D, E, AD, DA, +, RUN and REG do nothing.
+Nothing ends a game: `44` stays until the next guess, and RES and AD
+02A0 RUN start another, the choice going on from where it stopped.
+
+**How it chooses.** The number is four bytes, `$05-$08`, a decimal digit
+each. A pass adds to each digit, in decimal, keeping the units, the low
+three bits of a count at `$0C`, which goes down one at each digit. Then
+it looks for a digit twice: it compares the first digit with the other
+three, and a digit alike is made one more than the first and the look
+begins again; after a clean look it turns the four round by one place,
+the guess's four at `$01-$04` with them, and looks at the new first. A
+count at `$0B`, up one for each digit put right and down one for each
+clean look, ends the check when a clean look brings it to 0. Then the
+pass shows the digits and reads the keys, and C is seen there. So the
+number chosen is the one the pass ended on, and nothing but the moment
+of the press enters it: the numbers follow one another in a fixed order.
+The program runs in decimal mode from its first pass and never leaves it,
+so the monitor's key routine gives it decimal codes (the [monitor
+review](../../monitor-rom-review.md), bug 2): F 15, C 12, which it
+compares with, A to E 10 to 14 and the function keys 16 to 20, which
+it passes over.
+
+- **It can choose a number with a digit twice**, which the page says it
+  never does: "il numero generato dal micro ha sempre tutte le cifre
+  diverse". With nothing to put right the check looks 256 times and turns
+  the digits 255 times, 57 ms, and the number has four different digits.
+  But when the first look puts a digit right, the next clean look ends
+  it, a look at the first digit alone, and the other three are never
+  compared among themselves: 1122 becomes 1222. From RAM as the emulator clears it the choice comes round
+  every 120 passes, 3.7 s, by way of 120 numbers, 20 of them with a digit
+  two or three times: `0111`, `0171`, `1222`, `1282`, `2333`, `2393`,
+  `3404`, `3444`, `4515`, `4555`, `5626`, `5666`, `6737`, `6777`, `7848`,
+  `7888`, `8959`, `8999`, `9000` and `9060`. Their passes are short, 4.6
+  to 4.9 ms, so a C pressed at a moment taken at random finds one 2.6% of
+  the time. Of the 5,040 numbers with four different digits that round
+  has 100; RES keeps RAM, so a board keeps to its round game after game.
+- **The score counts every pair alike.** For each digit of the guess it
+  counts each digit of the number equal to it, so a digit twice counts
+  twice, and lays the count in place over the other with an `ORA`. With
+  four different digits on both sides that is the page's score. Against
+  `1222`, `1234` scores `24`, and the number itself, keyed, `4A`: no guess
+  of four different digits, as the page asks for ("inserite sempre NUMERI
+  CON CIFRE UNA DIVERSA DALLA ALTRA"), ever scores `44`. Against 0000,
+  0000 has 16 pairs, which over the 4 in place is `50`.
+- **A key let go between the program's look and its read is F.** It asks
+  the monitor whether a key is down and then which; a key up by then reads
+  as no key, 15 in decimal mode, which is F: the guess is scored again and
+  the digit is lost. The gap is 105, 137 or 169 cycles, by the row of the
+  key, in a pass of 4,332.
+- **HLT and RUN go on with the address as the guess.** HLT stops the
+  program mostly in the monitor's showing of the digits, and the monitor
+  puts the address it stopped at on the address digits, `FF49` and the
+  like. RUN goes on with the game, and those four are now the guess: F
+  scores them, the F a 15 that no digit of the number is. The program is
+  in decimal mode, which the monitor keeps and gives to the next program
+  RUN, after RES too (the monitor review, bug 1).
+
+**What may not be as on a board.** Every read of the keys comes after
+the monitor has made Port A an input, at `$FF2D` or with the mode word
+`$99` at `$0213` and `$02E9`, so #88 does not touch it; and nothing in it
+depends on time but the flashing and the gap above. From RAM that holds
+other bytes, as a board's does when it is switched on, the first pass
+adds in decimal to bytes that are not decimal digits, where the
+emulator's arithmetic has not been checked against the chip
+([6502 conformance](../../6502-conformance.md)); in the emulator a digit
+of 10 to 12 can come of it, for that one pass, after which every digit is
+a decimal digit. Nothing was tried on a board. Of the program's NOPs,
+`$0237-$0239` and `$0299-$029F` are never reached.

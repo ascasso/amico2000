@@ -35,6 +35,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which the monitor writes over. `tests/manual-games.test.js` gains six
   tests and pins the bytes; of 32 defects planted in the listing, the one
   that passes changes nothing the game can show.
+- The supplement's master mind, Programma 2 on page 62, read off the scan
+  and run on the emulated board (#92). Four readings, on four models,
+  agree on its 251 bytes; the candidate in `docs/manual-extraction/listings/`
+  had five of them wrong, and is replaced. It plays as the page says,
+  started at `02A0`: the digits flash while it chooses, C starts the game,
+  and F scores four digits keyed, the right data digit those found and the
+  left those in their place. Its faults are in the listings' README: it
+  can choose a number with a digit twice, which the page says it never
+  does, and then no guess of four different digits scores 44; its choice
+  goes round 120 numbers; a key let go between its look and its read is
+  taken for F; and HLT and RUN make the address it stopped at the guess.
+  `tests/manual-games.test.js` gains seven tests and pins the bytes. Asked
+  for by the owner.
 
 ## [2.0.0] - 2026-12-09
 

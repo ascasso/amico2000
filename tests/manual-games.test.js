@@ -1,13 +1,14 @@
 'use strict';
 
-// Eleven games of the Sperimentare supplement, as transcribed in
+// Twelve games of the Sperimentare supplement, as transcribed in
 // docs/manual-extraction/listings/, run on the emulated board with the
 // real monitor: from Appendice 2, Asteroidi (page 102), 21 fiammiferi
 // (103), Il gioco del 21
 // (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
-// machine (111); and from Capitolo V, La tombola elettronica (51), the
-// second program on side 2 of the kit's cassette. The README there says
+// machine (111); from Capitolo V, La tombola elettronica (51), the
+// second program on side 2 of the kit's cassette; and from Capitolo VI,
+// the master mind (62), its Programma 2. The README there says
 // what reading and running them found; this holds the transcriptions to
 // it, so that a finding written wrong shows, and pins their bytes, so that
 // a byte changed by mistake shows.
@@ -20,7 +21,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the eleven listings are as long as the pages print them', () => {
+test('the twelve listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -33,9 +34,10 @@ test('the eleven listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('labirinto-0200.hex'), [[0x0200, 288]]);
     assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
     assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
+    assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
 });
 
-test('the eleven listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -55,6 +57,7 @@ test('the eleven listings hold the bytes read off the page, three readings or mo
     assert.equal(sha256('labirinto-0200.hex'), 'e3de8b9d90cb34482f8e9d6c0bae9e62059200025e3d0dc01d6a03c7c9e65536');
     assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
     assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
+    assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -1835,4 +1838,242 @@ test('21 fiammiferi stops at HLT, and the RUN that takes it up again finds the c
     fiammiferiUntil(m, [0x0272]);
     tick(m, 100000);
     assert.equal(shown(m), '5AFE00');
+});
+
+// ---- Master Mind -----------------------------------------------------------
+
+const MASTER_MIND = 'master-mind-0200.hex';
+
+// What the program does, in JavaScript: the score it puts on the data
+// digits, on the left the digits in their place and on the right every pair
+// of a digit of the guess and one of the number that are alike, each
+// counted by an INC, so that a digit twice counts twice.
+function mindScore(code, guess) {
+    let right = 0;
+    let found = 0;
+    for (let i = 0; i < 4; i++) {
+        if (guess[i] === code[i]) right++;
+        for (let j = 0; j < 4; j++) if (guess[i] === code[j]) found++;
+    }
+    return ((right << 4) | found).toString(16).toUpperCase().padStart(2, '0');
+}
+/** The number chosen, $05-$08, a digit to a byte. */
+const mindCode = (m) => [...m.cpu.memory.slice(0x05, 0x09)].join('');
+/** Started as the page says, AD 02A0 RUN, and RUN let go: it is choosing. */
+function masterMind(patch) {
+    const m = boardWith(MASTER_MIND, patch);
+    runFrom(m, '02a0');
+    return m;
+}
+/** Chosen with C: the game, on "0000 00". */
+function mindGame(patch) {
+    const m = masterMind(patch);
+    tick(m, 300000);
+    press(m, 'c');
+    return m;
+}
+/** Four digits keyed and F: what the six digits show. */
+function mindTry(m, guess) {
+    for (const digit of guess) press(m, digit);
+    press(m, 'f');
+    return shown(m);
+}
+/**
+ * The choice from its first instruction, pass by pass: the number at
+ * $02E6, where the program has done with it and goes to show the digits
+ * and read the keys, and the cycles since the last. tombolaUntil() fails
+ * at a halt and past its bound.
+ */
+function mindChoices(m, passes) {
+    m.cpu.PC = 0x02a0;
+    const seen = [];
+    for (let i = 0; i < passes; i++) {
+        const cycles = tombolaUntil(m, [0x02e6]);
+        seen.push({ code: mindCode(m), cycles });
+    }
+    return seen;
+}
+const twice = (code) => new Set(code).size < 4;
+
+test('Master Mind starts at 02A0 with its digits flashing while it chooses, and C starts the game on 0000 00, as the page says', () => {
+    // "tutte le cifre del display lampeggiano con una frequenza abbastanza
+    // elevata": the digits are shown once a pass of the choice, and a pass
+    // is mostly 57 ms, so they are dark in most frames and lit in some.
+    const m = masterMind();
+    const frames = [];
+    for (let i = 0; i < 60; i++) {
+        tick(m, 16667);
+        frames.push(shown(m));
+    }
+    assert.ok(frames.filter((f) => f === '      ').length >= 30, frames.join('|'));
+    assert.ok(frames.includes('000000'), frames.join('|'));
+    // "si preme il tasto C, a questo punto tutte le cifre sono zeri".
+    press(m, 'c');
+    for (let frame = 0; frame < 30; frame++) {
+        tick(m, 16667);
+        assert.equal(shown(m), '000000');
+    }
+    assert.match(mindCode(m), /^[0-9]{4}$/);
+    // At 0200 is the game itself, on the number in RAM: 0000 on a board the
+    // emulator has just cleared. 0000 and F find it, with 16 pairs alike,
+    // which laid over the 4 in place is 50 and not 44.
+    const from0200 = boardWith(MASTER_MIND);
+    runFrom(from0200, '0200');
+    assert.equal(mindCode(from0200), '0000');
+    assert.equal(mindTry(from0200, '0000'), '000050');
+});
+
+test('Master Mind scores a guess as the page says: on the right the digits found, on the left those in their place, and 44 for the number', () => {
+    const m = mindGame();
+    const code = mindCode(m);
+    const turned = code.slice(1) + code[0];
+    const swapped = code[1] + code[0] + code.slice(2);
+    const none = [...'0123456789'].filter((d) => !code.includes(d)).slice(0, 4).join('');
+    for (const [guess, score] of [[none, '00'], [turned, '04'], [swapped, '24'], [code, '44']]) {
+        assert.equal(mindTry(m, guess), guess + score, `${guess} against ${code}`);
+    }
+    // Every guess of four different digits, the scoring at $0247 run on it
+    // from the address digits: the score as the model's, and the guess and
+    // the number put back where they were.
+    for (let n = 0; n < 10000; n++) {
+        const guess = String(n).padStart(4, '0');
+        if (twice(guess)) continue;
+        m.cpu.memory[0xfb] = parseInt(guess.slice(0, 2), 16);
+        m.cpu.memory[0xfa] = parseInt(guess.slice(2), 16);
+        m.cpu.PC = 0x0247;
+        tombolaUntil(m, [0x0282]);
+        assert.equal(m.cpu.memory[0xf9].toString(16).toUpperCase().padStart(2, '0'), mindScore(code, guess), guess);
+        assert.equal([...m.cpu.memory.slice(0x01, 0x05)].join(''), guess);
+        assert.equal(mindCode(m), code);
+    }
+});
+
+test('Master Mind takes a digit once a press and keeps the last four; F scores again; C, A, B, D, E and the function keys do nothing', () => {
+    const m = mindGame();
+    const code = mindCode(m);
+    for (const digit of '12345') press(m, digit);
+    assert.equal(shown(m), '234500');
+    press(m, '7', 600000);
+    assert.equal(shown(m), '345700', 'a 7 held is one 7');
+    press(m, 'f');
+    const scored = '3457' + mindScore(code, '3457');
+    assert.equal(shown(m), scored);
+    press(m, 'f', 600000);
+    assert.equal(shown(m), scored);
+    for (const key of ['c', 'a', 'b', 'd', 'e', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) {
+        const before = [...m.cpu.memory.slice(0x00, 0x0d)];
+        press(m, key);
+        assert.equal(shown(m), scored, key);
+        assert.deepEqual([...m.cpu.memory.slice(0x00, 0x0d)], before, key);
+    }
+});
+
+test('Master Mind chooses among the 120 numbers of a round, 20 with a digit twice, against the page; then 44 cannot be shown', () => {
+    // From RAM as the emulator clears it the choice comes round every 120
+    // passes, 3.7 s, by way of 120 numbers. A pass that ends on four
+    // different digits is 4,623 to 57,602 cycles, one with a digit twice
+    // no more than 4,880: the check of the digits stops after a clean look
+    // at the first digit once it has looked as often as it has put one
+    // right, and with nothing to put right it goes round all four 256
+    // times.
+    const seen = mindChoices(boardWith(MASTER_MIND), 340);
+    assert.deepEqual(seen.slice(0, 8).map((s) => s.code), ['5076', '9307', '2906', '6237', '6902', '2340', '2015', '6337']);
+    const round = seen.slice(100, 220);
+    assert.deepEqual(seen.slice(220, 340), round);
+    assert.equal(new Set(round.map((s) => s.code)).size, 120);
+    const doubled = round.filter((s) => twice(s.code));
+    assert.deepEqual(doubled.map((s) => s.code).sort(), ['0111', '0171', '1222', '1282', '2333', '2393', '3404', '3444', '4515',
+        '4555', '5626', '5666', '6737', '6777', '7848', '7888', '8959', '8999', '9000', '9060']);
+    assert.ok(doubled.every((s) => s.cycles <= 4880));
+    assert.ok(round.every((s) => s.cycles >= 4623 && s.cycles <= 57602));
+    // C is seen at the end of the pass it is pressed in, so a number's
+    // chance is its pass's time: a digit twice 2.6% of the time.
+    const total = round.reduce((sum, s) => sum + s.cycles, 0);
+    assert.equal(total, 3714340);
+    const share = doubled.reduce((sum, s) => sum + s.cycles, 0) / total;
+    assert.ok(share > 0.0255 && share < 0.0257, share);
+    // "il numero generato dal micro ha sempre tutte le cifre diverse": not
+    // 1222, C held from where it is chosen. Every pair alike counts, so the
+    // number keyed scores 4A, and no guess of four different digits scores
+    // 44.
+    const m = boardWith(MASTER_MIND);
+    tick(m);
+    m.cpu.PC = 0x02a0;
+    do tombolaUntil(m, [0x02e6]); while (mindCode(m) !== '1222');
+    m.keyDown('c');
+    tick(m, 60000);
+    m.keyUp('c');
+    tick(m, 60000);
+    assert.equal(mindCode(m), '1222');
+    assert.equal(mindTry(m, '1234'), '123424');
+    assert.equal(mindTry(m, '1222'), '12224A');
+    assert.equal(mindTry(m, '2222'), '22223C');
+    assert.equal(mindTry(m, '2221'), '22212A');
+});
+
+test('Master Mind takes a key let go between its look and its read for F, in 105 to 169 cycles of a pass of 4,332, by the key\'s row', () => {
+    // It asks the monitor whether a key is down, at $0203, and then which
+    // one, in decimal mode, where no key reads 15, which is F.
+    const m = mindGame();
+    tombolaUntil(m, [0x0200]);
+    assert.equal(tombolaUntil(m, [0x0200]), 4332);
+    for (const [key, first, last] of [['1', 30, 134], ['9', 47, 183], ['e', 64, 232]]) {
+        for (const [after, scores] of [[first - 1, false], [first, true], [last, true], [last + 1, false]]) {
+            const g = mindGame();
+            tombolaUntil(g, [0x0200]);
+            g.keyDown(key);
+            tombolaUntil(g, [0x0203]);
+            const start = g.cpu.cycles;
+            while (g.cpu.cycles - start < after) g.cpu.step();
+            g.keyUp(key);
+            tombolaUntil(g, [0x0247, 0x0200]);
+            assert.equal(g.cpu.PC === 0x0247, scores, `${key} let go ${after} cycles after the look`);
+        }
+    }
+});
+
+test('Master Mind stops at HLT, and RUN goes on with the address it stopped at as the guess, in decimal mode, which the monitor keeps for the next RUN', () => {
+    const m = mindGame();
+    const code = mindCode(m);
+    for (const digit of '1234') press(m, digit);
+    tick(m, 12345);
+    press(m, 'h');
+    tick(m, 100000);
+    // Most of a pass is the monitor's showing of the digits.
+    const stopped = shown(m).slice(0, 4);
+    assert.match(stopped, /^FF[0-4]/);
+    assert.equal(m.cpu.memory[0xfd] & 0x08, 0x08, 'decimal mode saved');
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.equal(shown(m).slice(0, 4), stopped);
+    press(m, 'f');
+    // Its hex digits are digits to the scoring, F a 15 that no digit of
+    // the number is.
+    const asDigits = [...stopped].map((d) => String.fromCharCode(48 + parseInt(d, 16))).join('');
+    assert.equal(shown(m), stopped + mindScore(code, asDigits));
+});
+
+test('Master Mind runs all its instructions but ten NOPs, at 0237-0239 and 0299-029F', () => {
+    const m = boardWith(MASTER_MIND);
+    const run = new Set();
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        run.add(m.cpu.PC);
+        return step();
+    };
+    runFrom(m, '02a0');
+    tick(m, 2e6);
+    press(m, 'c');
+    for (const key of '1234f5678f9012f0abcdef') press(m, key);
+    // Followed from 0200, each instruction that is not a NOP was run.
+    const three = new Set([0x20, 0x4c, 0x8d]);
+    const one = new Set([0x0a, 0x18, 0x48, 0x4a, 0x60, 0x68, 0x88, 0xca, 0xe8, 0xea, 0xf8]);
+    const nops = [];
+    for (let at = 0x0200; at <= 0x02fa;) {
+        const op = m.cpu.memory[at];
+        if (op === 0xea && !run.has(at)) nops.push(at.toString(16));
+        else assert.ok(run.has(at), `${at.toString(16)} not run`);
+        at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
+    }
+    assert.deepEqual(nops, ['237', '238', '239', '299', '29a', '29b', '29c', '29d', '29e', '29f']);
 });
