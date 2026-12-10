@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
 ### Added
 - 21 fiammiferi of the supplement as an example of Amico,
   `compiler/examples/matchsticks.amico`, on the Amico page's menu as "21
