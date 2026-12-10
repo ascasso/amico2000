@@ -49,7 +49,7 @@ They establish the workflow and are easier to check:
 | `clear-page-zero-range-0200.hex` | verified | PDF page 59 | `0200` | Clear zero-page locations `0020` through `002F`. |
 | `trasformazione-complemento-due-0200.hex` | candidate | PDF page 62, Programma 1 | `0230` | Convert positive/negative decimal numbers to two's complement. |
 | `master-mind-0200.hex` | candidate | PDF page 62, Programma 2 | `02A0` | Master Mind game. |
-| `21-fiammiferi-0200.hex` | candidate | PDF page 103, Appendix 2 | `0200` | Matchstick game against AMICO 2000. |
+| `21-fiammiferi-0200.hex` | verified | PDF page 103, Appendix 2 | `0200` | Matchstick game against AMICO 2000; won only by opening with 2, see below. |
 | `orologio-1979-05.txt` | verified transcription | May 1979 article, printed pages 436-438 | `0300` | Clock code, manual entry, use, and a flagged calibration-address discrepancy. |
 | `atterraggio-lunare-0200.hex` | verified | PDF page 108, Appendix 2 | `0200` | Lunar lander. |
 | `filetto-0100.hex` | verified | PDF page 109, Appendix 2 | `0100` | Tic-tac-toe against the board; crashes as printed, see below. |
@@ -81,8 +81,7 @@ check:
   point is inferred as `0230`.
 - `master-mind-0200.hex`: syntax-only checked so far. The manual says to load at
   `0200` and RUN from `02A0`.
-- `21-fiammiferi-0200.hex`: syntax-only checked so far. Runtime behavior depends
-  on monitor routines and still needs visual verification.
+- `21-fiammiferi-0200.hex`: verified and run since; see 21 fiammiferi below.
 
 These checks only prove that the transcribed bytes are internally plausible.
 They do not replace visual verification against the scanned manual.
@@ -648,3 +647,85 @@ run; what the seven bytes were is not known.
 It was written again in Amico as `tombola.amico` (`compiler/examples/`).
 It keeps the original's rules, the faults above included, and says at
 its top what it does otherwise.
+
+## 21 fiammiferi
+
+The owner asked on 2026-12-09 for 21 fiammiferi to be taken on next, with
+Master Mind (#91). It is in Appendice 2, page 103: 148 bytes,
+`$0200-$0293`, loaded and started at `0200`. This is what reading and
+running it found; `tests/manual-games.test.js` holds it.
+
+**How it was read.** Cut from the scan at its own 400 dpi and read four
+times, on Claude Opus, Claude Sonnet, Claude Haiku and Claude Fable, none
+seeing another's reading. An assisted transcription of the magazine's
+printing, kept outside the repository, is a fifth reading. All five agree
+on all 148 bytes, and no reader doubted a glyph. The candidate the file
+held before, from the OCR, had `0F` at `$0233` and `AD` at `$0254`; the
+page has `01`, with a speck of ink beside the 1, and `A0`, whose second
+glyph is round at all four corners as every 0 is, where a D is square on
+the left. Neither changes the game in the emulator: `$0233` is the operand
+of a `BIT` whose flags are not used, and `$0254` is compared with the byte
+read at `$EAEA`, below, which is `FF` there.
+
+**The game.** AD 0200 RUN: `0000 21`. "Ci sono 21 fiammiferi. Ogni
+giocatore può coglierne, al suo turno, 1 - 2 o 3. Chi rimane con l'ultimo
+fiammifero perde." We move first, with 1, 2 or 3; every other key does
+nothing. The keys are read at every showing of the displays, a pass of
+4.4 ms, and a key is taken at once, with no wait for it to settle. The
+displays show, from the left, our move, the board's last move and how
+many are left, in decimal. The board moves 3.27 s after us, eight times
+96 showings, "dopo qualche secondo". When it leaves 1 the displays say
+`DEAD 01`, and when it takes the last, `5AFE 00`; either stays until RES.
+
+**How the board plays.** The program runs in decimal mode from our first
+move to its end. From the count our move leaves, less one, it adds 2 if
+the tens digit is odd, in decimal, and takes the low two bits, 1 for 0.
+That is the move that leaves a count of 4n + 1, from which the side to
+move cannot win, wherever there is one; at a count of 4n + 1 it takes 1.
+21 is 4n + 1, so the game is the board's from the start, but for one
+slip: at 19 the sum is `$18 + 2`, `$20` in decimal, and the board takes 1
+and leaves 18. Opening with 2 and then leaving 4n + 1 each time, 2 1 3 3
+3 3, is the one way to win: of the 297 games the keys can play, it is the
+one won. The page does not say whether the slip was meant. At 20 and 10
+the count less one is `$1F` and `$0F`, which the 6502 adds in decimal all
+the same, and the moves come out right: 3 and 1.
+
+**What else running it found.**
+
+- **It reads `$EAEA`, where nothing answers.** Between working out the
+  move and making it, the program loads X from `$EAEA`, and if that is
+  below `A0` it takes 2, whatever it worked out (`$0250`: `LDX $EAEA`,
+  `CPX #$A0`, `BCS`). No chip on the board is selected at `$EA00-$EAFF`:
+  the decoding PROMs select one only on pages `$00-$07` and `$FB-$FF`
+  (`docs/computerhistory-amico2000.md`). An NMOS 6502 that reads where
+  nothing drives the bus most likely gets the last byte that was on it,
+  the high byte of the address, `EA`, fetched the cycle before; with
+  pull-ups on the bus it would be `FF`. The emulator reads `FF`, which its
+  CPU fills the address space with and nothing above the RAM changes.
+  Each is `A0` or more, so the board's move stands, on the emulator as on
+  a board with nothing on its expansion connector. Below `A0` the board
+  would take 2 every time, and lose easily. The bytes round it look like
+  code taken out by writing NOPs over it: `AE EA EA` where three NOPs
+  would be `EA EA EA`, and in the wait five NOPs, a `BIT $0100` and two
+  more. What was there is not known.
+- **A key held is a second move.** Nothing waits for the key to be let
+  go: held past the board's answer, it is taken again at once. After our
+  move the program calls the monitor's START (`$FF7E`), which lights the
+  digits from the six bytes at `$8F-$94`, and branches back to the call
+  while Z is clear; START returns with Z set, from its last `CPY #$06`, so
+  the branch is never taken and the call is one showing of those bytes,
+  4 ms of dark digits with RAM cleared, too short to see. With two keys
+  down it takes the lower, as the monitor's key routine gives it.
+- **Our move is not checked against what is left.** A count of 0 or less
+  after our move ends SAFE, whatever the board takes. Play cannot reach
+  it: the board always leaves 1, or 4 or more.
+- **HLT and RUN lose the count.** The monitor's NMI routine puts the
+  address of the halt at `$FA-$FB` and the byte there at `$F9`, which are
+  the program's moves and count. The halt is nearly always in the
+  monitor's showing, in its delay loop at `$FF48`, so the count becomes
+  88 or `D0`; the program takes such a count for a negative one, and the
+  board's next answer ends SAFE. The status the monitor keeps for RUN has
+  decimal mode set, which the next program RUN starts with, after RES too
+  (the [monitor review](../../monitor-rom-review.md), bug 1).
+
+Nothing was tried on a board.

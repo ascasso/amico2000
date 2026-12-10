@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 21 fiammiferi, of the supplement's Appendice 2 (page 103), read off the
+  scan and run on the emulated board (#91). Five readings, four on Claude
+  models and an assisted transcription of the magazine's printing kept
+  outside the repository, agree on all 148 bytes; the candidate it
+  replaces had two wrong, from the OCR. The board answers 3.27 s after
+  our move and leaves a count of 4n + 1 wherever it can, so the game is
+  its from the start but for one slip: at 19 a sum in decimal mode makes
+  it take 1, and opening with 2 is the one way to win, one game of the
+  297 the keys can play. It reads `$EAEA`, where nothing on the board
+  answers, and takes 2 if the byte is below `A0`; the emulator reads `FF`
+  there and a board most likely `EA`, so its move stands on both. A key
+  held past its answer is a second move, and HLT and RUN lose the count,
+  which the monitor writes over. `tests/manual-games.test.js` gains six
+  tests and pins the bytes; of 32 defects planted in the listing, the one
+  that passes changes nothing the game can show.
+
 ## [2.0.0] - 2026-12-09
 
 ### Added

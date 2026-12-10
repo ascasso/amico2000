@@ -32,7 +32,7 @@ creating runnable program assets.
 | `Operazioni aritmetico-logiche` | 100 | `0200` | Drill program for `add`, `sott`, `and`, `or`, `eor` operations. |
 | `Traduzione da notazione binaria in esadecimale e viceversa` | 101 | `0200` | Binary/hex conversion exercise; OCR is noisy in the listing. |
 | `Asteroidi` | 102 | `0200` | Game using display segments for an asteroid field. |
-| `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. |
+| `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. Transcribed in `listings/`. |
 | `Il gioco del 21` | 104 | `0200` | Blackjack against the board, with tokens; Butterfield's Blackjack for the KIM-1. Title confirmed on the scan; transcribed in `listings/`. |
 | `Il labirinto` | 105 | `0200` | A maze seen a column at a time; Butterfield's Multi-Maze for the KIM-1. Transcribed in `listings/`. |
 | `Duesette` | 106 | `0200` | Make the right data digit's segments the left's, key by key. Title confirmed on the scan; transcribed in `listings/`. |
@@ -64,7 +64,7 @@ rendered page images.
 | `clear-page-zero-range-0200.hex` | 59 | verified |
 | `trasformazione-complemento-due-0200.hex` | 62 | candidate |
 | `master-mind-0200.hex` | 62 | candidate |
-| `21-fiammiferi-0200.hex` | 103 | candidate |
+| `21-fiammiferi-0200.hex` | 103 | verified; won only by opening with 2 |
 | `atterraggio-lunare-0200.hex` | 108 | verified |
 | `filetto-0100.hex` | 109 | verified; crashes as printed |
 | `battaglia-navale-0200.hex` | 110 | verified |

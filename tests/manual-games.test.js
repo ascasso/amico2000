@@ -1,8 +1,9 @@
 'use strict';
 
-// Ten games of the Sperimentare supplement, as transcribed in
+// Eleven games of the Sperimentare supplement, as transcribed in
 // docs/manual-extraction/listings/, run on the emulated board with the
-// real monitor: from Appendice 2, Asteroidi (page 102), Il gioco del 21
+// real monitor: from Appendice 2, Asteroidi (page 102), 21 fiammiferi
+// (103), Il gioco del 21
 // (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
 // machine (111); and from Capitolo V, La tombola elettronica (51), the
@@ -19,7 +20,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the ten listings are as long as the pages print them', () => {
+test('the eleven listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -31,9 +32,10 @@ test('the ten listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('gioco-del-21-0200.hex'), [[0x0200, 514]]);
     assert.deepEqual(lengths('labirinto-0200.hex'), [[0x0200, 288]]);
     assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
+    assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
 });
 
-test('the ten listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the eleven listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -52,6 +54,7 @@ test('the ten listings hold the bytes read off the page, three readings or more 
     assert.equal(sha256('gioco-del-21-0200.hex'), '67316902c68f2e40e39d8b605d16e4c468bc771a251868a3f7866f677c1bc29f');
     assert.equal(sha256('labirinto-0200.hex'), 'e3de8b9d90cb34482f8e9d6c0bae9e62059200025e3d0dc01d6a03c7c9e65536');
     assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
+    assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -1606,4 +1609,230 @@ test('La tombola elettronica on the displays is what it writes, frame for frame,
     for (let frame = 0; frame < 60; frame++) assert.equal(tombolaSeen(m), tombolaWords(m), `frame ${frame}`);
     const late = tombolaLeft([7]);
     for (let frame = 0; frame < 60; frame++) assert.equal(tombolaSeen(late), tombolaWords(late), `frame ${frame}`);
+});
+
+// ---- 21 fiammiferi -------------------------------------------------------
+
+const FIAMMIFERI = '21-fiammiferi-0200.hex';
+/** The three display bytes, $FB $FA $F9: our move, the board's, and what is left. */
+const fiammiferiBytes = (m) => [0xfb, 0xfa, 0xf9].map((at) => m.cpu.memory[at].toString(16).padStart(2, '0')).join('');
+const fiammiferiDecimal = (b) => (b >> 4) * 10 + (b & 15);
+const fiammiferiBcd = (n) => (Math.floor(n / 10) << 4) | (n % 10);
+// The answers of the board by the count our move leaves, as running the
+// listing finds them (below): what it takes, and DEAD or SAFE when that
+// ends the game. 19 is its one slip; 0 cannot come in play.
+const FIAMMIFERI_ANSWERS = {
+    0: [3, 'SAFE'], 1: [1, 'SAFE'], 2: [1, 'DEAD'], 3: [2, 'DEAD'], 4: [3, 'DEAD'], 5: [1], 6: [1], 7: [2], 8: [3], 9: [1], 10: [1],
+    11: [2], 12: [3], 13: [1], 14: [1], 15: [2], 16: [3], 17: [1], 18: [1], 19: [1], 20: [3]
+};
+/** Steps until PC is one of `pcs`, and gives the cycles it took; fails past `max` and at a halt. */
+function fiammiferiUntil(m, pcs, max = 2e7) {
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < max) {
+        m.cpu.step();
+        if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
+    }
+    return assert.fail(`none of ${pcs.map((pc) => pc.toString(16))} in ${max} cycles, PC ${m.cpu.PC.toString(16)}`);
+}
+/** The game started as the page says, AD 0200 RUN, and RUN let go. */
+function fiammiferi(patch) {
+    const m = boardWith(FIAMMIFERI, patch);
+    runFrom(m, '0200');
+    return m;
+}
+/**
+ * Our move: the key held until the program takes it, 60 ms in all, and let
+ * go; then the board's answer, and the game back at the keys or at its end.
+ * Gives the cycles from the move taken to the answer.
+ */
+function fiammiferiMove(m, key) {
+    m.keyDown(key);
+    const before = m.cpu.cycles;
+    fiammiferiUntil(m, [0x0216], 5000);
+    const taken = m.cpu.cycles;
+    tick(m, 60000 - (taken - before));
+    m.keyUp(key);
+    fiammiferiUntil(m, [0x0259]);
+    const answer = m.cpu.cycles - taken;
+    fiammiferiUntil(m, [0x0208, 0x0272]);
+    return answer;
+}
+/**
+ * The board's answer to a count our move leaves, worked out by the
+ * listing's own code from $023C, where the wait ends, in decimal mode as
+ * the program has it there: what it takes, X from $EAEA, what is left, and
+ * what the displays then say, `DEAD`, `SAFE`, or nothing when the game goes
+ * on. `bus` is put at $EAEA.
+ */
+function fiammiferiAnswer(count, bus) {
+    const m = boardWith(FIAMMIFERI, bus === undefined ? {} : { 0xeaea: bus });
+    m.cpu.memory[0xf9] = fiammiferiBcd(count);
+    m.cpu.PC = 0x023c;
+    m.cpu.flags.D = 1;
+    fiammiferiUntil(m, [0x0259], 200);
+    const take = m.cpu.A;
+    const x = m.cpu.X;
+    fiammiferiUntil(m, [0x0208, 0x0272], 200);
+    const end = m.cpu.PC === 0x0208 ? undefined : { dead01: 'DEAD', '5afe00': 'SAFE' }[fiammiferiBytes(m)];
+    return { take, x, left: m.cpu.memory[0xf9], end };
+}
+
+test('21 fiammiferi starts at 0200 with 21 on the data digits, takes 1, 2 or 3 as soon as it is down and no other key, and shows our move, the board\'s and what is left', () => {
+    // "il display mostra da sinistra le mosse del giocatore (2 digit) quelle
+    // del calcolatore (2 digit) ed il totale dei fiammiferi ancora in gioco".
+    const m = fiammiferi();
+    tick(m, 100000);
+    assert.equal(shown(m), '000021');
+    for (const key of ['0', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) {
+        press(m, key);
+        assert.equal(fiammiferiBytes(m), '000021', key);
+    }
+    // A key is read at every showing, with no wait for it to settle: taken
+    // within one pass of the loop, which with no key down is 4,404 cycles.
+    const pass = fiammiferiUntil(m, [0x0208]);
+    assert.equal(fiammiferiUntil(m, [0x0208]), 4404);
+    assert.ok(pass <= 4404);
+    m.keyDown('2');
+    assert.ok(fiammiferiUntil(m, [0x0216], 5000) <= 4420);
+    tick(m, 1e6);
+    m.keyUp('2');
+    assert.equal(shown(m), '020019', 'our 2 and what is left, the board\'s move still 00');
+    fiammiferiUntil(m, [0x0208]);
+    tick(m, 100000);
+    assert.equal(shown(m), '020118', 'the board takes 1');
+});
+
+test('21 fiammiferi answers 3.27 s after our move, and leaves a count of 4n + 1 where it can but at 19, where it takes 1; it says DEAD 01 when it leaves 1, and SAFE when it takes the last', () => {
+    // "dopo qualche secondo anche l'AMICO 2000 farà il suo gioco": eight
+    // times 96 showings of the displays.
+    const m = fiammiferi();
+    for (const key of ['1', '3', '3']) assert.ok(Math.abs(fiammiferiMove(m, key) - 3265478) <= 2, key);
+    assert.equal(fiammiferiBytes(m), '030109', '21 less 1, 3, 3, 1, 3 and 1');
+    // Every count our move can leave, worked out by the listing's code.
+    // From the count less one, the tens' parity doubled and added to it in
+    // decimal mode, the low two bits are the move; 0 is 1. For 19 that is
+    // $18 + 2 = $20 in decimal, 0, and it takes 1 where 2 would leave 17.
+    for (let count = 0; count <= 20; count++) {
+        const [take, end] = FIAMMIFERI_ANSWERS[count];
+        const answer = fiammiferiAnswer(count);
+        assert.equal(answer.take, take, `count ${count}`);
+        assert.equal(answer.end, end, `count ${count}`);
+        if (!end) {
+            assert.equal(fiammiferiDecimal(answer.left), count - take);
+            // A count of 4n + 1 cannot be answered so: it takes 1.
+            if (count % 4 === 1) assert.equal(take, 1);
+            else if (count !== 19) assert.equal((count - take) % 4, 1, `count ${count}`);
+        }
+    }
+    // Our move is never held against what is left: a count of 0 or below,
+    // which play cannot reach (next test), is SAFE.
+    for (const bcd of [0x00, 0x99, 0x98, 0x97]) {
+        const below = boardWith(FIAMMIFERI);
+        below.cpu.memory[0xf9] = bcd;
+        below.cpu.PC = 0x023c;
+        below.cpu.flags.D = 1;
+        fiammiferiUntil(below, [0x0208, 0x0272], 200);
+        assert.equal(fiammiferiBytes(below), '5afe00', bcd.toString(16));
+    }
+});
+
+test('21 fiammiferi is won by one game of the 297 the keys can play, 2 1 3 3 3 3; every other ends DEAD 01, and we never face fewer than four', () => {
+    const answers = new Map();
+    for (let count = 0; count <= 20; count++) answers.set(count, fiammiferiAnswer(count));
+    const won = [];
+    const faced = new Set();
+    let games = 0;
+    const play = (left, keys) => {
+        faced.add(left);
+        for (const take of [1, 2, 3]) {
+            const count = left - take;
+            const { take: board, end } = answers.get(count);
+            if (end) {
+                games++;
+                if (end === 'SAFE') won.push(keys + take);
+            } else {
+                play(count - board, keys + take);
+            }
+        }
+    };
+    play(21, '');
+    assert.equal(games, 297);
+    assert.deepEqual(won, ['213333']);
+    assert.deepEqual([...faced].sort((a, b) => a - b), [4, 5, 8, 9, 12, 13, 16, 17, 18, 21]);
+    // The two played on the board with the keys.
+    const m = fiammiferi();
+    for (const key of '213333') fiammiferiMove(m, key);
+    tick(m, 100000);
+    assert.equal(shown(m), '5AFE00');
+    const lost = fiammiferi();
+    for (const key of '13333') fiammiferiMove(lost, key);
+    tick(lost, 100000);
+    assert.equal(shown(lost), 'DEAD01');
+    // The end goes on for ever, in decimal mode, which the first move set.
+    tick(lost, 1e7);
+    assert.equal(shown(lost), 'DEAD01');
+    assert.equal(lost.cpu.flags.D, 1);
+});
+
+test('21 fiammiferi does not wait for a key to be let go: one held past the board\'s answer is a second move; with two down it takes the lower', () => {
+    const m = fiammiferi();
+    m.keyDown('1');
+    fiammiferiUntil(m, [0x0216], 5000);
+    fiammiferiUntil(m, [0x0259]);
+    fiammiferiUntil(m, [0x0216], 5000);
+    m.keyUp('1');
+    fiammiferiUntil(m, [0x0208]);
+    assert.equal(fiammiferiBytes(m), '010313', '21 less 1, 3, 1 and 3');
+    // Let go before the answer, a key is one move.
+    const once = fiammiferi();
+    fiammiferiMove(once, '3');
+    tick(once, 5e6);
+    assert.equal(fiammiferiBytes(once), '030117');
+    const two = fiammiferi();
+    two.keyDown('3');
+    two.keyDown('1');
+    fiammiferiUntil(two, [0x0218], 5000);
+    assert.equal(fiammiferiBytes(two), '010021');
+});
+
+test('21 fiammiferi reads $EAEA, where nothing answers: the emulator gives FF, a board most likely EA, and either keeps the board\'s answers; below A0 it would take 2 every time', () => {
+    // LDX $EAEA, CPX #$A0, BCS: 2 in place of the move worked out when X
+    // is below A0. No chip is selected at $EA00-$EAFF; an NMOS 6502 reads
+    // there what the bus last held, the address's high byte, EA. The
+    // emulator has FF everywhere above its 2 KB of RAM but where a chip is.
+    assert.equal(boardWith(FIAMMIFERI).cpu.memory[0xeaea], 0xff);
+    for (let count = 0; count <= 20; count++) {
+        const [take, end] = FIAMMIFERI_ANSWERS[count];
+        assert.equal(fiammiferiAnswer(count).x, 0xff);
+        for (const bus of [0xea, 0xa0]) {
+            const answer = fiammiferiAnswer(count, bus);
+            assert.deepEqual([answer.x, answer.take, answer.end], [bus, take, end], `count ${count}, ${bus.toString(16)}`);
+        }
+        for (const bus of [0x9f, 0x00]) {
+            const answer = fiammiferiAnswer(count, bus);
+            assert.equal(answer.take, 2, `count ${count}, ${bus.toString(16)}`);
+            assert.equal(answer.end, count <= 2 ? 'SAFE' : count === 3 ? 'DEAD' : undefined, `count ${count}`);
+        }
+    }
+});
+
+test('21 fiammiferi stops at HLT, and the RUN that takes it up again finds the count lost: the monitor has put the halted address and its byte in the three display bytes, and from 88 the board\'s answer is SAFE', () => {
+    const m = fiammiferi();
+    fiammiferiMove(m, '2');
+    m.keyDown('1');
+    fiammiferiUntil(m, [0x0216], 5000);
+    tick(m, 1e6 - 60000);
+    m.keyUp('1');
+    tick(m, 60000);
+    assert.equal(fiammiferiBytes(m), '010117', 'in the wait');
+    m.hlt();
+    tick(m, 200000);
+    // The halt is in the monitor's showing, in its delay loop; the status
+    // it keeps at $FD has decimal mode set, for the next RUN of anything.
+    assert.equal(shown(m), 'FF4888');
+    assert.equal(m.cpu.memory[0xfd] & 0x08, 0x08);
+    press(m, 'Enter');
+    fiammiferiUntil(m, [0x0272]);
+    tick(m, 100000);
+    assert.equal(shown(m), '5AFE00');
 });
