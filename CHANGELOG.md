@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-09
+
 ### Added
 - La tombola elettronica of the supplement as an example of Amico,
   `compiler/examples/tombola.amico`, on the Amico page's menu as "The
@@ -827,119 +829,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binary ROM/program formats, file routing, and cassette LOAD/SAVE. The home
   page now explains the accepted formats beside the loader, and the file
   picker includes `.ic9` and `.ic10` PROM dumps.
-- Added a visually checked text transcription of the May 1979 clock program,
-  including its hex bytes, assembly, loading steps, use, and a note on the
-  printed calibration-address discrepancy.
-- Added the May 1979 Sperimentare AMICO 2000 article scan under `docs/` so
-  its clock program and operating instructions have a stable, reviewable source.
-- Added `tests/cpu6502-cycles.test.js`, the timing contract from #5 (#17). It
-  checks all 151 documented opcodes against a reference table of NMOS base
-  cycles and asserts the instruction table holds that set and nothing more, so
-  a typo or an accidentally added undocumented opcode fails the run. Dynamic
-  penalties are then measured through `step()` rather than read off the table:
-  indexed reads pay one extra cycle only when the page changes; stores and
-  read-modify-write never pay it, because their extra address cycle is already
-  in the base cost; branches cost 2, 3 or 4 by outcome, with the page test
-  taken against the address after the operand. A sweep over all eight
-  addressing modes confirms decimal `ADC`/`SBC` costs exactly what binary does,
-  since the extra decimal cycle is 65C02 behaviour and the AMICO 2000 is NMOS.
-- Added `tests/cpu6502-decimal-flags.test.js`, which checks decimal-mode
-  `ADC`/`SBC` against an independent restatement of the documented NMOS
-  algorithm (#4, #22, #17). It sweeps all 20,000 valid-BCD operand pairs with
-  both carry inputs per instruction — 40,000 comparisons of result, `N`, `V`,
-  `Z` and `C`, in about 3ms — and the core agrees on every one. Because the
-  emulator reaches those answers by a visibly different route, agreement is a
-  real cross-check rather than a restatement of the implementation. Named
-  vectors then pin the specific regressions #4 and #22 fixed: `N`/`V` taken
-  from before the high-nibble correction, `Z` taken from the binary sum rather
-  than the wrapped BCD accumulator, and `N` taken from the binary difference
-  rather than the adjusted result. A final check marks the boundary: invalid
-  BCD operands diverge from real silicon here, and that is asserted explicitly
-  so it cannot be mistaken for coverage.
-- Added `tests/cpu6502-stack-frames.test.js`, nine checks that pin the physical
-  layout of every 6502 stack frame (#3, #17). They assert the individual bytes
-  in page one rather than only the round trip, because a core that pushes the
-  two halves in the wrong order still returns to the right place — its own pull
-  is wrong in the same way — and the defect only surfaces when a program reads
-  the frame, as the AMICO monitor does when it displays the interrupted PC.
-  Covered: `JSR` return-address order and `RTS` resumption, nested frames,
-  `BRK` pushing the address past its padding byte with `B` set, `RTI` returning
-  without the `RTS` increment, `IRQ` and `NMI` frames with `B` clear and the
-  correct vector, `IRQ` masking, and a frame that wraps within page one.
-- Added `docs/6502-conformance.md`, the reference for the conformance workflow
-  (#18): the current result, the single-suite command and its relationship to
-  `node --test tests/`, provenance, how a pass is decided and why it is
-  trustworthy, how to diagnose a failure against the upstream listing, and an
-  explicit table of what the suite does **not** cover — external interrupts,
-  NMOS decimal flags, instruction timing, undocumented opcodes, and AMICO 2000
-  hardware integration.
-- Added `tests/conformance-runner.test.js`, 18 checks that the conformance
-  runner itself reports correctly (#18). They drive it with small synthetic
-  programs whose outcome is known by construction and assert that only a
-  self-loop at the verified success address is ever a pass: a failure trap, an
-  illegal-opcode halt, an exception, and a multi-instruction loop that exhausts
-  the budget must all report as failures. Also covers rejection of a missing,
-  truncated or corrupted fixture, the entry-without-reset behaviour, and the
-  contents of the diagnostic report and instruction trace.
-- Added `tests/helpers/6502-conformance.js` and
-  `tests/cpu6502-functional.test.js`, which run the pinned Klaus Dormann 6502
-  functional suite against the CPU core (#18). **The core passes**, reaching the
-  suite's success trap at $3469 after 30,646,177 instructions and 96,241,367
-  cycles in about 0.6s. The runner validates the fixture's checksum before
-  executing it, enters at $0400 without vectoring through reset, treats only a
-  self-loop at the verified success address as a pass, and bounds execution with
-  an instruction budget independent of the CPU's own cycle counter. On failure it
-  reports the address, opcode, registers, decoded status flags, instruction and
-  cycle counts, and a trace of the last 16 instructions. Run it alone with
-  `node --test tests/cpu6502-functional.test.js`.
-- Added `tests/fixtures/6502-functional/`, the Klaus Dormann 6502 functional
-  test suite pinned at upstream revision `7954e2d` (2020-01-05) as a vendored,
-  offline fixture: the 64KB test image, its corresponding assembler source, the
-  upstream GPL-3.0 license, and a `manifest.json` recording the revision,
-  download URLs, SHA-256 checksums, load and trap addresses, assembly-time
-  configuration, and coverage limits. The suite itself is not wired up yet;
-  this commit only pins and documents the fixture (#18).
-- Added `Amico2000.res()`, the board's RES key as a distinct operation from the
-  power-on reset (#30). `reset()` keeps its existing cold-start behavior and
-  now delegates the CPU/PIA/display half to `res()`.
-- Added `tests/res-reset.test.js`, dependency-free regression coverage for
-  issue #30: Escape, Backspace, the on-screen RES button and `res()` each break
-  a tight loop and clear an illegal-opcode halt, RES preserves RAM while the
-  power-on reset clears it, and no reset alias leaves a matrix key stuck or
-  types AD or 5.
-- Added `tests/rom-write-protection.test.js`, dependency-free regression
-  coverage for issue #31: guest stores into either PROM region are ignored, the
-  reset vector survives, the monitor still boots and runs afterwards, and RAM,
-  the PIA, and the explicit ROM loaders all keep working.
-- Added `tests/helpers/machine.js`, shared dependency-free test scaffolding so
-  the monitor ROM image is scraped out of `main.js` in one place instead of
-  once per test file.
-- Added `tests/cassette-trap-stack.test.js`, a regression check for issue #24
-  confirming the cassette ROM traps leave no stack residue: the monitor's
-  reset entry at $FE22 reinitialises SP with `TXS`, so 300 consecutive
-  `JSR $FC54` traps never drift the stack pointer.
-- Added preservation notes for the archived ComputerHistory.it AMICO 2000
-  reconstruction article under `docs/`.
-- Added the December 1978 Sperimentare AMICO 2000 Archive.org source link to
-  `original-documentation.html`.
-- Added the MePC page 44 Archive.org source link to
-  `original-documentation.html`.
-- Added file-backed mock cassette tape support for issue #2, including IC10 ROM
-  entry-point traps for SAVE ($FBBC) and LOAD ($FC54), `.amtape` import, and
-  `debug.saveTape()` export.
-- Added `AGENTS.md` to direct Codex and other agents to the existing
-  repository guidance in `CLAUDE.md`.
-- Added `.gitignore` entries for the local scanned manual PDF and generated
-  manual-extraction artifacts in `docs/`.
-- Added initial manual extraction process notes and a first-pass content catalog
-  for the Sperimentare AMICO 2000 supplement.
-- Added a Markdown extraction of the Sperimentare supplement text in the
-  original Italian for local search and future verification work.
-- Added an initial manual code-listing workspace with candidate transcriptions
-  for short tutorial programs and the first Appendix 2 game from the
-  Sperimentare supplement.
-- Added candidate transcriptions for the two page 62 listings and marked the
-  page 59 clear-range listing as verified from project-owner review.
 
 ### Changed
 - What the documents said of the displays now says what they show since
@@ -1446,111 +1335,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clarified that GitHub Pages runs a managed Jekyll build; the footer's
   committed date still needs to be maintained because that build does not
   generate the stamp.
-- Reconciled the guidance that recorded #17 as open and unsatisfied. `AGENTS.md`,
-  `README.md`, `NextSession.md` and `docs/6502-conformance.md` now state that
-  the per-fix harness is done and, more usefully, draw the line the two pieces
-  of work fall on either side of: the conformance suite proves the instruction
-  set, while the #17 checks cover what it structurally cannot see — cycles, and
-  the layout of a stack frame in memory. The remaining CPU gaps are narrowed to
-  external interrupt *delivery*, invalid BCD operands and undocumented opcodes,
-  and the machine layer is named as the clearest gap overall.
-- Reconciled guidance that predated the conformance suite (#18). `README.md`
-  gains a Testing section and records that the CPU core passes the functional
-  suite; `AGENTS.md` documents the command, rewrites Known Limitations #5, and
-  narrows Pending Verification Work to what the suite genuinely settles;
-  `NextSession.md` no longer defers the suite as future work. All three now
-  state the same remaining gaps — external interrupts, NMOS decimal flags,
-  instruction timing, undocumented opcodes, and the machine layer — so that a
-  passing run is not read as broader assurance than it is.
-- Tightened the `AGENTS.md` commit guidance to require small commits: one
-  commit per unit of work, each standing on its own with its changelog and
-  engineering-log entries alongside it, and Conventional Commits subject lines.
-  The previous wording allowed "one or more focused logical commits", which did
-  not rule out batching a whole session into a single commit.
-- Recorded completed re-verification and closure of #30 and #31 on
-  `develop` at `8f1fa3d`, matching the remote branch. Reviewed all four fix/docs
-  commits, their engineering-log sections, and every issue acceptance criterion
-  against the current code and tests; no additional implementation was needed.
-  `node --test tests/` passed all 32 tests (16 for #30, 11 for #31, five existing
-  regressions); individual syntax checks passed for `amico2000.js`, `main.js`,
-  `cpu6502.js`, and `display.js`, and `git diff --check` passed. Git status
-  showed only the pre-existing untracked `docs/.DS_Store`, left untouched.
-  Chrome checks against a local Python server confirmed Escape, Backspace, and
-  mouse RES recover a running loop, and Escape recovers an illegal-opcode halt;
-  Backspace prevents browser navigation, reset aliases inject no matrix input,
-  and Escape/Backspace/Arrow Up/Arrow Down/Enter depress and release the correct
-  keycaps. Screenshot and computed-style checks confirmed the rendered 3px
-  depression and its release. Keypad-entered `$AB` survived RES and Backspace,
-  then **Cold reset** cleared it; the control label and both reset tooltips were
-  checked. ROM write attempts preserved `$FE00 = $85`, `$FFFC = $22`, and the
-  `$FE22` reset vector. Loading a 513-byte monitor file through the native picker
-  produced the expected size-error alert without changing any monitor byte or
-  `$0000`; a normal eight-byte `.bin` loaded at `$0000` and executed, storing
-  `$42` at `$0300` and looping at `$0005` without halting. Both issues were
-  closed with item-by-item evidence and browser results. Browser coverage was
-  limited to Chrome on this machine; touch input and other browsers were not
-  exercised. See [the complete verification record](docs/logs/2026-09-06.md#verification-and-closure-of-30-and-31).
-- Renamed the bench **Reset** control to **Cold reset** and described both
-  resets in the on-page help (#30). Two controls named "Reset" with different
-  RAM behavior was the confusion the issue reported; the bench control is the
-  emulator's power-on reset, the board's RES key is the reset line.
-- Documented in `amico2000.js`, `AGENTS.md`, and `README.md` why the IC10
-  cassette traps redirect to $FE22 without unwinding the JSR frame (issue #24).
-  $FE22 is the monitor reset entry ($FFFC vector target) and its `TXS` restores
-  SP to $FF, so no stack leak is possible; pulling the frame would instead
-  corrupt the stack on the ROM's own `JMP $FC54` re-entry path. No behavioural
-  change.
-- Corrected the `AGENTS.md` testing instructions, which named only the single
-  decimal-SBC test file; the committed checks now run with `node --test tests/`.
-- Recorded the resolution of #24 and the newly filed #35 (`CASSETTE_ROM` is not
-  a valid `prom.ic10` dump) in `NextSession.md`.
-- Let the bottom "About this board" text use the full panel width and added
-  a GitHub repository link alongside the page credits.
-- Reworked the emulator front end in `index.html` so the interface recreates the
-  appearance of the real ASEL board instead of presenting generic display and
-  keypad panels. The layout, silkscreen legends, keycap colours, and component
-  placement follow the board photographs archived on ComputerHistory.it.
-- Renamed the on-screen `GO` and `PC` keys to `RUN` and `HLT` to match the
-  legends silkscreened on the original board. The keyboard shortcuts and the
-  underlying key matrix positions are unchanged, so only the labels differ.
-- Replaced the glyph-prefixed run/stop button labels in `main.js` with plain
-  text to match the reworked control panel.
-- Updated the manual-extraction checklist to reference the active `AGENTS.md`
-  guidance file instead of the removed `CLAUDE.md`.
-- Clarified that all changes must be fully documented, logged, and committed
-  in one or more focused logical commits.
-- Reworked `AGENTS.md` into an agent-first repository contract with explicit
-  source-of-truth, scope, verification, changelog, and external-state rules.
-- Consolidated the repository guidance from `CLAUDE.md` into `AGENTS.md` so
-  agents use a single active guidance file.
-- Corrected the README project-structure diagram to match the repository's
-  root-level JavaScript files and test directory.
-- Renamed the original documentation mounting-instructions link label to
-  "Istruzioni per il montaggio".
-- Documented Sperimentare-derived cassette operation details, including IC10
-  entry points, zero-page LOAD/SAVE parameters, tape record layout, approximate
-  300 bit/s rate, and recorder wiring (#2).
-- Documented that the 8255 PIA uses partial address decoding, with
-  $FD00-$FDFF aliasing to the four PIA registers ($FD00-$FD03) (#1).
-- Documented CPU cycle-counting behavior: base instruction cycles are added in
-  `step()`, dynamic penalties are added by handlers, and NMOS 6502 decimal
-  ADC/SBC does not incur a 65C02-style extra cycle (#5).
-- Added a Codex first-pass project review to `archived/REVIEW.md` with architecture
-  impressions, verification gaps, and concrete cleanup findings.
-- Appended Codex freshness notes to `CLAUDE.md` so a future Claude pass can
-  reconcile stale agent guidance without losing the original text.
-- Expanded the pending cleanup guidance in `CLAUDE.md` with agreed findings
-  from the Gemini and Opus review notes, including documentation drift,
-  keyboard-matrix caveats, and CPU verification work.
-- Moved the Gemini and Opus review notes into `archived/` so root-level
-  documentation stays focused on active project guidance.
-- Clarified that loading a raw `.bin` program at $0000 via the file loader
-  preserves machine state and intentionally does not call `amico.reset()`,
-  because `Amico2000.reset()` clears all 2KB of RAM ($0000-$07FF) and would
-  erase the program just loaded. The other load paths (monitor ROM, cassette
-  ROM, 512-byte fallback) write to ROM regions unaffected by reset, so they
-  continue to reset after loading. This documents the asymmetry introduced
-  in #21 and resolves #25.
 
 ### Removed
 - Removed `original-documentation.html`, a bare page of Internet Archive links
@@ -2062,6 +1846,249 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the user guide's console example so memory is inspected in a separate
   command after execution. Pasting the original block could report the old
   byte before the first animation frame ran (PR #39).
+
+### Security
+- Added a Content Security Policy to `index.html` and `guide.html` as a
+  `<meta>` tag, since GitHub Pages cannot send response headers. Scripts may
+  load only from the site's own files; plugins, form submissions and `<base>`
+  changes are refused; inline styles stay allowed for the board layout. A security
+  review found no injection bug for it to stop; it is there so a future one
+  could not run code. The emulator runs unchanged from a web server and from
+  a file opened directly.
+- The ROM and tape loader now refuses a file over 128KB before reading it.
+  Every loader already rejected such a file, but only after reading all of it
+  into memory, so a very large file picked by mistake could stall the tab.
+  128KB is twice the 6502's address space, so no file a loader would accept is
+  turned away.
+
+## [1.1.0] - 2026-09-29
+
+This section was written when 2.0.0 was released, from the changelog as it
+stood at the `release-v1.1.0` tag, because 1.1.0 was published without one.
+
+### Added
+- Added a visually checked text transcription of the May 1979 clock program,
+  including its hex bytes, assembly, loading steps, use, and a note on the
+  printed calibration-address discrepancy.
+- Added the May 1979 Sperimentare AMICO 2000 article scan under `docs/` so
+  its clock program and operating instructions have a stable, reviewable source.
+- Added `tests/cpu6502-cycles.test.js`, the timing contract from #5 (#17). It
+  checks all 151 documented opcodes against a reference table of NMOS base
+  cycles and asserts the instruction table holds that set and nothing more, so
+  a typo or an accidentally added undocumented opcode fails the run. Dynamic
+  penalties are then measured through `step()` rather than read off the table:
+  indexed reads pay one extra cycle only when the page changes; stores and
+  read-modify-write never pay it, because their extra address cycle is already
+  in the base cost; branches cost 2, 3 or 4 by outcome, with the page test
+  taken against the address after the operand. A sweep over all eight
+  addressing modes confirms decimal `ADC`/`SBC` costs exactly what binary does,
+  since the extra decimal cycle is 65C02 behaviour and the AMICO 2000 is NMOS.
+- Added `tests/cpu6502-decimal-flags.test.js`, which checks decimal-mode
+  `ADC`/`SBC` against an independent restatement of the documented NMOS
+  algorithm (#4, #22, #17). It sweeps all 20,000 valid-BCD operand pairs with
+  both carry inputs per instruction — 40,000 comparisons of result, `N`, `V`,
+  `Z` and `C`, in about 3ms — and the core agrees on every one. Because the
+  emulator reaches those answers by a visibly different route, agreement is a
+  real cross-check rather than a restatement of the implementation. Named
+  vectors then pin the specific regressions #4 and #22 fixed: `N`/`V` taken
+  from before the high-nibble correction, `Z` taken from the binary sum rather
+  than the wrapped BCD accumulator, and `N` taken from the binary difference
+  rather than the adjusted result. A final check marks the boundary: invalid
+  BCD operands diverge from real silicon here, and that is asserted explicitly
+  so it cannot be mistaken for coverage.
+- Added `tests/cpu6502-stack-frames.test.js`, nine checks that pin the physical
+  layout of every 6502 stack frame (#3, #17). They assert the individual bytes
+  in page one rather than only the round trip, because a core that pushes the
+  two halves in the wrong order still returns to the right place — its own pull
+  is wrong in the same way — and the defect only surfaces when a program reads
+  the frame, as the AMICO monitor does when it displays the interrupted PC.
+  Covered: `JSR` return-address order and `RTS` resumption, nested frames,
+  `BRK` pushing the address past its padding byte with `B` set, `RTI` returning
+  without the `RTS` increment, `IRQ` and `NMI` frames with `B` clear and the
+  correct vector, `IRQ` masking, and a frame that wraps within page one.
+- Added `docs/6502-conformance.md`, the reference for the conformance workflow
+  (#18): the current result, the single-suite command and its relationship to
+  `node --test tests/`, provenance, how a pass is decided and why it is
+  trustworthy, how to diagnose a failure against the upstream listing, and an
+  explicit table of what the suite does **not** cover — external interrupts,
+  NMOS decimal flags, instruction timing, undocumented opcodes, and AMICO 2000
+  hardware integration.
+- Added `tests/conformance-runner.test.js`, 18 checks that the conformance
+  runner itself reports correctly (#18). They drive it with small synthetic
+  programs whose outcome is known by construction and assert that only a
+  self-loop at the verified success address is ever a pass: a failure trap, an
+  illegal-opcode halt, an exception, and a multi-instruction loop that exhausts
+  the budget must all report as failures. Also covers rejection of a missing,
+  truncated or corrupted fixture, the entry-without-reset behaviour, and the
+  contents of the diagnostic report and instruction trace.
+- Added `tests/helpers/6502-conformance.js` and
+  `tests/cpu6502-functional.test.js`, which run the pinned Klaus Dormann 6502
+  functional suite against the CPU core (#18). **The core passes**, reaching the
+  suite's success trap at $3469 after 30,646,177 instructions and 96,241,367
+  cycles in about 0.6s. The runner validates the fixture's checksum before
+  executing it, enters at $0400 without vectoring through reset, treats only a
+  self-loop at the verified success address as a pass, and bounds execution with
+  an instruction budget independent of the CPU's own cycle counter. On failure it
+  reports the address, opcode, registers, decoded status flags, instruction and
+  cycle counts, and a trace of the last 16 instructions. Run it alone with
+  `node --test tests/cpu6502-functional.test.js`.
+- Added `tests/fixtures/6502-functional/`, the Klaus Dormann 6502 functional
+  test suite pinned at upstream revision `7954e2d` (2020-01-05) as a vendored,
+  offline fixture: the 64KB test image, its corresponding assembler source, the
+  upstream GPL-3.0 license, and a `manifest.json` recording the revision,
+  download URLs, SHA-256 checksums, load and trap addresses, assembly-time
+  configuration, and coverage limits. The suite itself is not wired up yet;
+  this commit only pins and documents the fixture (#18).
+- Added `Amico2000.res()`, the board's RES key as a distinct operation from the
+  power-on reset (#30). `reset()` keeps its existing cold-start behavior and
+  now delegates the CPU/PIA/display half to `res()`.
+- Added `tests/res-reset.test.js`, dependency-free regression coverage for
+  issue #30: Escape, Backspace, the on-screen RES button and `res()` each break
+  a tight loop and clear an illegal-opcode halt, RES preserves RAM while the
+  power-on reset clears it, and no reset alias leaves a matrix key stuck or
+  types AD or 5.
+- Added `tests/rom-write-protection.test.js`, dependency-free regression
+  coverage for issue #31: guest stores into either PROM region are ignored, the
+  reset vector survives, the monitor still boots and runs afterwards, and RAM,
+  the PIA, and the explicit ROM loaders all keep working.
+- Added `tests/helpers/machine.js`, shared dependency-free test scaffolding so
+  the monitor ROM image is scraped out of `main.js` in one place instead of
+  once per test file.
+- Added `tests/cassette-trap-stack.test.js`, a regression check for issue #24
+  confirming the cassette ROM traps leave no stack residue: the monitor's
+  reset entry at $FE22 reinitialises SP with `TXS`, so 300 consecutive
+  `JSR $FC54` traps never drift the stack pointer.
+- Added preservation notes for the archived ComputerHistory.it AMICO 2000
+  reconstruction article under `docs/`.
+- Added the December 1978 Sperimentare AMICO 2000 Archive.org source link to
+  `original-documentation.html`.
+- Added the MePC page 44 Archive.org source link to
+  `original-documentation.html`.
+- Added file-backed mock cassette tape support for issue #2, including IC10 ROM
+  entry-point traps for SAVE ($FBBC) and LOAD ($FC54), `.amtape` import, and
+  `debug.saveTape()` export.
+- Added `AGENTS.md` to direct Codex and other agents to the existing
+  repository guidance in `CLAUDE.md`.
+- Added `.gitignore` entries for the local scanned manual PDF and generated
+  manual-extraction artifacts in `docs/`.
+- Added initial manual extraction process notes and a first-pass content catalog
+  for the Sperimentare AMICO 2000 supplement.
+- Added a Markdown extraction of the Sperimentare supplement text in the
+  original Italian for local search and future verification work.
+- Added an initial manual code-listing workspace with candidate transcriptions
+  for short tutorial programs and the first Appendix 2 game from the
+  Sperimentare supplement.
+- Added candidate transcriptions for the two page 62 listings and marked the
+  page 59 clear-range listing as verified from project-owner review.
+
+### Changed
+- Reconciled the guidance that recorded #17 as open and unsatisfied. `AGENTS.md`,
+  `README.md`, `NextSession.md` and `docs/6502-conformance.md` now state that
+  the per-fix harness is done and, more usefully, draw the line the two pieces
+  of work fall on either side of: the conformance suite proves the instruction
+  set, while the #17 checks cover what it structurally cannot see — cycles, and
+  the layout of a stack frame in memory. The remaining CPU gaps are narrowed to
+  external interrupt *delivery*, invalid BCD operands and undocumented opcodes,
+  and the machine layer is named as the clearest gap overall.
+- Reconciled guidance that predated the conformance suite (#18). `README.md`
+  gains a Testing section and records that the CPU core passes the functional
+  suite; `AGENTS.md` documents the command, rewrites Known Limitations #5, and
+  narrows Pending Verification Work to what the suite genuinely settles;
+  `NextSession.md` no longer defers the suite as future work. All three now
+  state the same remaining gaps — external interrupts, NMOS decimal flags,
+  instruction timing, undocumented opcodes, and the machine layer — so that a
+  passing run is not read as broader assurance than it is.
+- Tightened the `AGENTS.md` commit guidance to require small commits: one
+  commit per unit of work, each standing on its own with its changelog and
+  engineering-log entries alongside it, and Conventional Commits subject lines.
+  The previous wording allowed "one or more focused logical commits", which did
+  not rule out batching a whole session into a single commit.
+- Recorded completed re-verification and closure of #30 and #31 on
+  `develop` at `8f1fa3d`, matching the remote branch. Reviewed all four fix/docs
+  commits, their engineering-log sections, and every issue acceptance criterion
+  against the current code and tests; no additional implementation was needed.
+  `node --test tests/` passed all 32 tests (16 for #30, 11 for #31, five existing
+  regressions); individual syntax checks passed for `amico2000.js`, `main.js`,
+  `cpu6502.js`, and `display.js`, and `git diff --check` passed. Git status
+  showed only the pre-existing untracked `docs/.DS_Store`, left untouched.
+  Chrome checks against a local Python server confirmed Escape, Backspace, and
+  mouse RES recover a running loop, and Escape recovers an illegal-opcode halt;
+  Backspace prevents browser navigation, reset aliases inject no matrix input,
+  and Escape/Backspace/Arrow Up/Arrow Down/Enter depress and release the correct
+  keycaps. Screenshot and computed-style checks confirmed the rendered 3px
+  depression and its release. Keypad-entered `$AB` survived RES and Backspace,
+  then **Cold reset** cleared it; the control label and both reset tooltips were
+  checked. ROM write attempts preserved `$FE00 = $85`, `$FFFC = $22`, and the
+  `$FE22` reset vector. Loading a 513-byte monitor file through the native picker
+  produced the expected size-error alert without changing any monitor byte or
+  `$0000`; a normal eight-byte `.bin` loaded at `$0000` and executed, storing
+  `$42` at `$0300` and looping at `$0005` without halting. Both issues were
+  closed with item-by-item evidence and browser results. Browser coverage was
+  limited to Chrome on this machine; touch input and other browsers were not
+  exercised. See [the complete verification record](docs/logs/2026-09-06.md#verification-and-closure-of-30-and-31).
+- Renamed the bench **Reset** control to **Cold reset** and described both
+  resets in the on-page help (#30). Two controls named "Reset" with different
+  RAM behavior was the confusion the issue reported; the bench control is the
+  emulator's power-on reset, the board's RES key is the reset line.
+- Documented in `amico2000.js`, `AGENTS.md`, and `README.md` why the IC10
+  cassette traps redirect to $FE22 without unwinding the JSR frame (issue #24).
+  $FE22 is the monitor reset entry ($FFFC vector target) and its `TXS` restores
+  SP to $FF, so no stack leak is possible; pulling the frame would instead
+  corrupt the stack on the ROM's own `JMP $FC54` re-entry path. No behavioural
+  change.
+- Corrected the `AGENTS.md` testing instructions, which named only the single
+  decimal-SBC test file; the committed checks now run with `node --test tests/`.
+- Recorded the resolution of #24 and the newly filed #35 (`CASSETTE_ROM` is not
+  a valid `prom.ic10` dump) in `NextSession.md`.
+- Let the bottom "About this board" text use the full panel width and added
+  a GitHub repository link alongside the page credits.
+- Reworked the emulator front end in `index.html` so the interface recreates the
+  appearance of the real ASEL board instead of presenting generic display and
+  keypad panels. The layout, silkscreen legends, keycap colours, and component
+  placement follow the board photographs archived on ComputerHistory.it.
+- Renamed the on-screen `GO` and `PC` keys to `RUN` and `HLT` to match the
+  legends silkscreened on the original board. The keyboard shortcuts and the
+  underlying key matrix positions are unchanged, so only the labels differ.
+- Replaced the glyph-prefixed run/stop button labels in `main.js` with plain
+  text to match the reworked control panel.
+- Updated the manual-extraction checklist to reference the active `AGENTS.md`
+  guidance file instead of the removed `CLAUDE.md`.
+- Clarified that all changes must be fully documented, logged, and committed
+  in one or more focused logical commits.
+- Reworked `AGENTS.md` into an agent-first repository contract with explicit
+  source-of-truth, scope, verification, changelog, and external-state rules.
+- Consolidated the repository guidance from `CLAUDE.md` into `AGENTS.md` so
+  agents use a single active guidance file.
+- Corrected the README project-structure diagram to match the repository's
+  root-level JavaScript files and test directory.
+- Renamed the original documentation mounting-instructions link label to
+  "Istruzioni per il montaggio".
+- Documented Sperimentare-derived cassette operation details, including IC10
+  entry points, zero-page LOAD/SAVE parameters, tape record layout, approximate
+  300 bit/s rate, and recorder wiring (#2).
+- Documented that the 8255 PIA uses partial address decoding, with
+  $FD00-$FDFF aliasing to the four PIA registers ($FD00-$FD03) (#1).
+- Documented CPU cycle-counting behavior: base instruction cycles are added in
+  `step()`, dynamic penalties are added by handlers, and NMOS 6502 decimal
+  ADC/SBC does not incur a 65C02-style extra cycle (#5).
+- Added a Codex first-pass project review to `archived/REVIEW.md` with architecture
+  impressions, verification gaps, and concrete cleanup findings.
+- Appended Codex freshness notes to `CLAUDE.md` so a future Claude pass can
+  reconcile stale agent guidance without losing the original text.
+- Expanded the pending cleanup guidance in `CLAUDE.md` with agreed findings
+  from the Gemini and Opus review notes, including documentation drift,
+  keyboard-matrix caveats, and CPU verification work.
+- Moved the Gemini and Opus review notes into `archived/` so root-level
+  documentation stays focused on active project guidance.
+- Clarified that loading a raw `.bin` program at $0000 via the file loader
+  preserves machine state and intentionally does not call `amico.reset()`,
+  because `Amico2000.reset()` clears all 2KB of RAM ($0000-$07FF) and would
+  erase the program just loaded. The other load paths (monitor ROM, cassette
+  ROM, 512-byte fallback) write to ROM regions unaffected by reset, so they
+  continue to reset after loading. This documents the asymmetry introduced
+  in #21 and resolves #25.
+
+### Fixed
 - Corrected the clock transcription and reset documentation's calibration
   guidance: the May 1979 article prints `$0312`, which is an opcode, while
   `$030E` is the adjustment byte that matches its stated speed direction.
@@ -2121,20 +2148,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adjustment are handled consistently with NMOS 6502 behavior (#4).
 - Fixed 6502 16-bit stack byte order so JSR, BRK, IRQ, and NMI stack frames
   match real hardware while preserving RTS/RTI behavior (#3).
-
-### Security
-- Added a Content Security Policy to `index.html` and `guide.html` as a
-  `<meta>` tag, since GitHub Pages cannot send response headers. Scripts may
-  load only from the site's own files; plugins, form submissions and `<base>`
-  changes are refused; inline styles stay allowed for the board layout. A security
-  review found no injection bug for it to stop; it is there so a future one
-  could not run code. The emulator runs unchanged from a web server and from
-  a file opened directly.
-- The ROM and tape loader now refuses a file over 128KB before reading it.
-  Every loader already rejected such a file, but only after reading all of it
-  into memory, so a very large file picked by mistake could stall the tab.
-  128KB is twice the 6502's address space, so no file a loader would accept is
-  turned away.
 
 ## [1.0.0] - 2026-01-12
 
