@@ -71,12 +71,13 @@ Among the games the supplement prints in machine code are, in Appendice
 Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
 fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
-elettronica. Each written again here keeps as close to the original as
+elettronica, and at the end of Capitolo VI, the master mind. Each written
+again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
-two sevens, the number hunt, the maze, the 21, the tombola and the 21
-matchsticks against the
+two sevens, the number hunt, the maze, the 21, the tombola, the 21
+matchsticks and the master mind against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -270,6 +271,33 @@ What reading and running the originals found, faults included, is in the
   sets decimal mode at our first move and leaves it set, and answers
   three thousandths later. 187 bytes, where the original is 148.
   [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
+- [mastermind.amico](examples/mastermind.amico) is the master mind,
+  Programma 2 of Capitolo VI, on page 62, the chapter's last, and not one
+  of Appendice 2's games either. AD 0200 RUN chooses a number of four
+  digits, the six digits flashing `0000 00`, until C is pressed. Key four
+  digits, which come in on the address digits from the right, and F
+  scores them: the right data digit says how many of them are in the
+  number, the left how many are in their place, and `44` is the number
+  found. It plays as the original, pass for pass, with the original's
+  number, guess and counts in the same bytes, `$00-$0D`, and chooses the
+  same number at the same pass. It keeps the original's faults as part of
+  the game: a number with a digit twice, chosen 2.6% of the time, which
+  the page says never happens; a score that counts every pair alike, so
+  that such a number keyed scores `46` or `4A`; a key let go between the
+  look at the keys and the read, which is taken for F; and HLT and RUN, which go
+  on with the address the monitor showed as the guess. It starts at
+  `0200`, where the original starts at `02A0` and has its game at `0200`.
+  Amico takes nothing back from a call, so where the original asks the
+  monitor's quick test whether a key is down it calls the key routine,
+  which takes longer, and reads the key with decimal mode clear, where the
+  original stays in decimal mode, which the monitor hands on after HLT.
+  It has no shift, so it moves the digits keyed and splits the guess by
+  counting sixteens. Its passes are the original's within 0.8% while it
+  chooses, and in the game 79 cycles longer, 4,411 against 4,332, with
+  no key down; the gap in which a key let go is taken for F is 116 to 277
+  cycles, by the key, where the original's is 105 to 169. 436 bytes, where
+  the original is 251: it fits below the vectors, as the original does.
+  [Original listing](../docs/manual-extraction/listings/master-mind-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

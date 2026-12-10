@@ -32,8 +32,9 @@ software. Among its examples are eleven games of the 1980 Sperimentare
 supplement written again in it: the lunar lander, Filetto (tic-tac-toe),
 Battaglia navale, Asteroidi, a slot machine, Duesette, Caccia al numero,
 Il labirinto (a maze), Il gioco del 21 (twenty-one), 21 fiammiferi (a game
-of matches) and La tombola
-elettronica, the program on the kit's cassette. Each says at its top what
+of matches), La tombola
+elettronica, the program on the kit's cassette, and the master mind that
+ends Capitolo VI. Each says at its top what
 it does differently from the original. A program longer than 508 bytes
 goes on past the interrupt vectors at `$03FC` into the second kilobyte, as
 Il gioco del 21 does, and needs the RAM expansion on a real board.

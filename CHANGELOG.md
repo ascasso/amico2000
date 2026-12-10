@@ -48,6 +48,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   taken for F; and HLT and RUN make the address it stopped at the guess.
   `tests/manual-games.test.js` gains seven tests and pins the bytes. Asked
   for by the owner.
+- The master mind as an example of Amico, `compiler/examples/mastermind.amico`,
+  on the Amico page's menu as "Master Mind" and "Il master mind" (#92). It
+  plays as its original, the same keys to both, pass for pass: the same
+  number, guess and counts in the same bytes, `$00-$0D`, and the same six
+  digits, through the choice, a whole game and every key, keys pressed at
+  random over several games, and a second game after RES; it chooses the
+  same number at the same pass, a digit twice among them. It keeps the
+  original's faults, starts at `0200` where the original starts at `02A0`,
+  and reads the keys with decimal mode clear, so that HLT leaves it clear.
+  Its passes are within 0.8% of the original's while it chooses, 79 cycles
+  longer in the game, and a key let go is taken for F over 116 to 277
+  cycles where the original's are 105 to 169. 436 bytes, below the vectors,
+  against the original's 251. Asked for by the owner.
 
 ## [2.0.0] - 2026-12-09
 

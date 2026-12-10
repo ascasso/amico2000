@@ -531,6 +531,21 @@ original's is a `DEC`. The faithful version is eleven bytes longer than
 `matches`, the project's own game after it, and plays the original's
 game, slip and all.
 
+The master mind of Capitolo VI is 436 bytes against the original's 251,
+and like the original it fits below the vectors. The original's 237
+bytes of instructions do much with few: its routine that turns the eight
+digits round one place is a loop of indexed loads and stores, called from
+the choice and from the score, and its four shifts move a digit into the
+guess. The Amico version turns the digits with ten assignments written
+out, since as a loop of eight it made the choice's long passes 44%
+longer, where the choice has to keep the original's time, and adds a wait
+of three times round after them, so that a look and a turn take what the original's do. It moves a
+digit in, and splits the guess in two for the score, by counting
+sixteens, with a table of sixteens to put a digit back in the high half.
+And it asks the key routine twice a pass, to look and to read, where the
+original asks the monitor's quick test, which answers in a register.
+Subroutines (issue #78) and a shift would bring it near its original.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

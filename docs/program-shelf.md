@@ -106,8 +106,7 @@ easier than it was.
   already runs as printed; the 1979 clock, whose transcription is
   verified, with the values it takes at `$0000-$0002` and the calibration
   address the article appears to misprint; and the listings in
-  `docs/manual-extraction/listings/` still marked `candidate`, among them
-  Master Mind and the matchstick game 21 fiammiferi. A candidate has to be
+  `docs/manual-extraction/listings/` still marked `candidate`. A candidate has to be
   checked byte by byte against the rendered page before it goes on the
   shelf (the README there has the statuses), and every program needs its
   test.
@@ -156,8 +155,8 @@ easier than it was.
   - **What an old hand would recognise.** Appendix 2 has thirteen programs
     a reader of the supplement may have keyed in, among them Asteroidi,
     Atterraggio lunare, Labirinto and Slot machine
-    (`docs/manual-extraction/catalog.md`). Only 21 fiammiferi is
-    transcribed, as a candidate, and the order above reaches them last.
+    (`docs/manual-extraction/catalog.md`). Ten of them are now verified
+    and run, 21 fiammiferi the last, on 2026-12-09 (the listings' README).
     One of them early may matter more to that visitor than a program
     written for this site. The cost is the checking: those listings are
     the worst of the scan, and each byte has to be read off the page.

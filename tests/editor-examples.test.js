@@ -97,7 +97,8 @@ test('every title is given in both languages, none twice, in the menu\'s order',
     assert.deepEqual(AmicoExamples.map((entry) => entry.file),
         ['sum.amico', 'squares.amico', 'word.amico', 'slide.amico', 'matches.amico', 'clock.amico', 'leds.amico',
             'lander.amico', 'tictactoe.amico', 'battleship.amico', 'asteroids.amico', 'slot.amico',
-            'sevens.amico', 'hunt.amico', 'maze.amico', 'blackjack.amico', 'tombola.amico', 'matchsticks.amico']);
+            'sevens.amico', 'hunt.amico', 'maze.amico', 'blackjack.amico', 'tombola.amico', 'matchsticks.amico',
+            'mastermind.amico']);
 });
 
 test('the generated file is plain ASCII with no tab, no trailing space and one final newline', () => {
@@ -147,7 +148,8 @@ test('the titles are the ones the page shows', () => {
         ['The maze', 'Il labirinto'],
         ['Twenty-one', 'Il gioco del 21'],
         ['The electronic tombola', 'La tombola elettronica'],
-        ['21 matchsticks', '21 fiammiferi']
+        ['21 matchsticks', '21 fiammiferi'],
+        ['Master Mind', 'Il master mind']
     ]);
 });
 

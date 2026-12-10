@@ -831,3 +831,7 @@ emulator's arithmetic has not been checked against the chip
 of 10 to 12 can come of it, for that one pass, after which every digit is
 a decimal digit. Nothing was tried on a board. Of the program's NOPs,
 `$0237-$0239` and `$0299-$029F` are never reached.
+
+It was written again in Amico as `mastermind.amico` (`compiler/examples/`).
+It keeps the original's rules, the faults above included, and says at
+its top what it does otherwise.
