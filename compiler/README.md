@@ -42,9 +42,12 @@ The square-table program occupies 40 bytes, 16 of them its table. Open the
 [example](examples/squares.amico) next to the assembly. The source variable
 `key` stays in A for the comparison and moves to X for the lookup.
 
-## Play 21 fiammiferi
+## Play a game of matches
 
-Compile [matches.amico](examples/matches.amico) using the same commands
+[matches.amico](examples/matches.amico) is a simple game of matches written
+for this project, not the supplement's 21 fiammiferi: for that, see
+[matchsticks.amico](examples/matchsticks.amico) under the supplement's games
+below. Compile matches.amico using the same commands
 and keypad sequence, substituting `matches` for `squares`. If `squares` is
 still running, press RES first: until then the keys go to it and not to the
 monitor. Start with 21
@@ -60,18 +63,24 @@ modulo four. It responds as soon as a press is confirmed. Its 176-byte image
 includes debouncing, and it uses five more bytes in zero page. The manual's
 transcribed assembly listing occupies 148 bytes and has different timing and
 opponent logic. [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
+The original written again as closely as Amico allows is
+[matchsticks.amico](examples/matchsticks.amico), under Games from the
+supplement.
 
 ## Games from the supplement
 
 Among the games the supplement prints in machine code are, in Appendice
 2, a lunar lander, Filetto, Battaglia navale, Asteroidi, a slot machine,
-Duesette, Caccia al numero, Il labirinto and Il gioco del 21, and at the
+Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
+fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
-elettronica. Each written again here keeps as close to the original as
+elettronica, and at the end of Capitolo VI, the master mind. Each written
+again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
-two sevens, the number hunt, the maze, the 21 and the tombola against the
+two sevens, the number hunt, the maze, the 21, the tombola, the 21
+matchsticks and the master mind against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -248,6 +257,50 @@ What reading and running the originals found, faults included, is in the
   hundredths. 498 bytes, where the original is 512, 68 of them NOPs: it
   fits below the vectors, as the original does.
   [Original listing](../docs/manual-extraction/listings/tombola-0200.hex)
+- [matchsticks.amico](examples/matchsticks.amico) is 21 fiammiferi, of
+  Appendice 2, page 103, where `matches.amico` above is a game of our own
+  after it. 21 matches; we go first, and each side takes 1, 2 or 3 with
+  the keys; whoever is left with the last loses. The digits show our
+  move, the board's and how many are left, and the board answers 3.27 s
+  after us; `DEAD 01` when it leaves us the last, `5AFE 00` when it takes
+  it. It plays as the original, showing for showing, with the same
+  numbers in the same bytes, through each of the 297 games the keys can
+  play, and keeps its faults: the board leaves a count of 4n + 1 wherever
+  it can but at 19, so that opening with 2 is the one way to win; it
+  reads `$EAEA`, where nothing answers, and takes 2 when the byte there is
+  below `A0`, which on the emulator and most likely on a board it is not;
+  a key held past its answer is our next move; and HLT and RUN lose the
+  count. It counts in decimal only for its three sums, where the original
+  sets decimal mode at our first move and leaves it set, and answers
+  three thousandths later. 187 bytes, where the original is 148.
+  [Original listing](../docs/manual-extraction/listings/21-fiammiferi-0200.hex)
+- [mastermind.amico](examples/mastermind.amico) is the master mind,
+  Programma 2 of Capitolo VI, on page 62, the chapter's last, and not one
+  of Appendice 2's games either. AD 0200 RUN chooses a number of four
+  digits, the six digits flashing `0000 00`, until C is pressed. Key four
+  digits, which come in on the address digits from the right, and F
+  scores them: the right data digit says how many of them are in the
+  number, the left how many are in their place, and `44` is the number
+  found. It plays as the original, pass for pass, with the original's
+  number, guess and counts in the same bytes, `$00-$0D`, and chooses the
+  same number at the same pass. It keeps the original's faults as part of
+  the game: a number with a digit twice, chosen 2.6% of the time, which
+  the page says never happens; a score that counts every pair alike, so
+  that such a number keyed scores `46` or `4A`; a key let go between the
+  look at the keys and the read, which is taken for F; and HLT and RUN, which go
+  on with the address the monitor showed as the guess. It starts at
+  `0200`, where the original starts at `02A0` and has its game at `0200`.
+  Amico takes nothing back from a call, so where the original asks the
+  monitor's quick test whether a key is down it calls the key routine,
+  which takes longer, and reads the key with decimal mode clear, where the
+  original stays in decimal mode, which the monitor hands on after HLT.
+  It has no shift, so it moves the digits keyed and splits the guess by
+  counting sixteens. Its passes are the original's within 0.8% while it
+  chooses, and in the game 79 cycles longer, 4,411 against 4,332, with
+  no key down; the gap in which a key let go is taken for F is 116 to 277
+  cycles, by the key, where the original's is 105 to 169. 436 bytes, where
+  the original is 251: it fits below the vectors, as the original does.
+  [Original listing](../docs/manual-extraction/listings/master-mind-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

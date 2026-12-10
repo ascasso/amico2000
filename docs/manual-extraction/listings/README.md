@@ -48,8 +48,8 @@ They establish the workflow and are easier to check:
 | `somma-carry-0201.hex` | candidate | PDF page 36 | `0201` | Add two zero-page bytes with configurable carry input. |
 | `clear-page-zero-range-0200.hex` | verified | PDF page 59 | `0200` | Clear zero-page locations `0020` through `002F`. |
 | `trasformazione-complemento-due-0200.hex` | candidate | PDF page 62, Programma 1 | `0230` | Convert positive/negative decimal numbers to two's complement. |
-| `master-mind-0200.hex` | candidate | PDF page 62, Programma 2 | `02A0` | Master Mind game. |
-| `21-fiammiferi-0200.hex` | candidate | PDF page 103, Appendix 2 | `0200` | Matchstick game against AMICO 2000. |
+| `master-mind-0200.hex` | verified | PDF page 62, Programma 2 | `02A0` | Master Mind: the board chooses a number of four digits and scores each guess; it can choose one with a digit twice, see below. |
+| `21-fiammiferi-0200.hex` | verified | PDF page 103, Appendix 2 | `0200` | Matchstick game against AMICO 2000; won only by opening with 2, see below. |
 | `orologio-1979-05.txt` | verified transcription | May 1979 article, printed pages 436-438 | `0300` | Clock code, manual entry, use, and a flagged calibration-address discrepancy. |
 | `atterraggio-lunare-0200.hex` | verified | PDF page 108, Appendix 2 | `0200` | Lunar lander. |
 | `filetto-0100.hex` | verified | PDF page 109, Appendix 2 | `0100` | Tic-tac-toe against the board; crashes as printed, see below. |
@@ -79,10 +79,8 @@ check:
   the project owner.
 - `trasformazione-complemento-due-0200.hex`: syntax-only checked so far. Entry
   point is inferred as `0230`.
-- `master-mind-0200.hex`: syntax-only checked so far. The manual says to load at
-  `0200` and RUN from `02A0`.
-- `21-fiammiferi-0200.hex`: syntax-only checked so far. Runtime behavior depends
-  on monitor routines and still needs visual verification.
+- `master-mind-0200.hex`: verified and run since; see Master Mind below.
+- `21-fiammiferi-0200.hex`: verified and run since; see 21 fiammiferi below.
 
 These checks only prove that the transcribed bytes are internally plausible.
 They do not replace visual verification against the scanned manual.
@@ -646,5 +644,194 @@ Nothing was tried on a board. The bytes at `$03F5-$03FB`, `99 09 69 A2
 run; what the seven bytes were is not known.
 
 It was written again in Amico as `tombola.amico` (`compiler/examples/`).
+It keeps the original's rules, the faults above included, and says at
+its top what it does otherwise.
+
+## 21 fiammiferi
+
+The owner asked on 2026-12-09 for 21 fiammiferi to be taken on next, with
+Master Mind (#91). It is in Appendice 2, page 103: 148 bytes,
+`$0200-$0293`, loaded and started at `0200`. This is what reading and
+running it found; `tests/manual-games.test.js` holds it.
+
+**How it was read.** Cut from the scan at its own 400 dpi and read four
+times, on Claude Opus, Claude Sonnet, Claude Haiku and Claude Fable, none
+seeing another's reading. An assisted transcription of the magazine's
+printing, kept outside the repository, is a fifth reading. All five agree
+on all 148 bytes, and no reader doubted a glyph. The candidate the file
+held before, from the OCR, had `0F` at `$0233` and `AD` at `$0254`; the
+page has `01`, with a speck of ink beside the 1, and `A0`, whose second
+glyph is round at all four corners as every 0 is, where a D is square on
+the left. Neither changes the game in the emulator: `$0233` is the operand
+of a `BIT` whose flags are not used, and `$0254` is compared with the byte
+read at `$EAEA`, below, which is `FF` there.
+
+**The game.** AD 0200 RUN: `0000 21`. "Ci sono 21 fiammiferi. Ogni
+giocatore può coglierne, al suo turno, 1 - 2 o 3. Chi rimane con l'ultimo
+fiammifero perde." We move first, with 1, 2 or 3; every other key does
+nothing. The keys are read at every showing of the displays, a pass of
+4.4 ms, and a key is taken at once, with no wait for it to settle. The
+displays show, from the left, our move, the board's last move and how
+many are left, in decimal. The board moves 3.27 s after us, eight times
+96 showings, "dopo qualche secondo". When it leaves 1 the displays say
+`DEAD 01`, and when it takes the last, `5AFE 00`; either stays until RES.
+
+**How the board plays.** The program runs in decimal mode from our first
+move to its end. From the count our move leaves, less one, it adds 2 if
+the tens digit is odd, in decimal, and takes the low two bits, 1 for 0.
+That is the move that leaves a count of 4n + 1, from which the side to
+move cannot win, wherever there is one; at a count of 4n + 1 it takes 1.
+21 is 4n + 1, so the game is the board's from the start, but for one
+slip: at 19 the sum is `$18 + 2`, `$20` in decimal, and the board takes 1
+and leaves 18. Opening with 2 and then leaving 4n + 1 each time, 2 1 3 3
+3 3, is the one way to win: of the 297 games the keys can play, it is the
+one won. The page does not say whether the slip was meant. At 20 and 10
+the count less one is `$1F` and `$0F`, which the 6502 adds in decimal all
+the same, and the moves come out right: 3 and 1.
+
+**What else running it found.**
+
+- **It reads `$EAEA`, where nothing answers.** Between working out the
+  move and making it, the program loads X from `$EAEA`, and if that is
+  below `A0` it takes 2, whatever it worked out (`$0250`: `LDX $EAEA`,
+  `CPX #$A0`, `BCS`). No chip on the board is selected at `$EA00-$EAFF`:
+  the decoding PROMs select one only on pages `$00-$07` and `$FB-$FF`
+  (`docs/computerhistory-amico2000.md`). An NMOS 6502 that reads where
+  nothing drives the bus most likely gets the last byte that was on it,
+  the high byte of the address, `EA`, fetched the cycle before; with
+  pull-ups on the bus it would be `FF`. The emulator reads `FF`, which its
+  CPU fills the address space with and nothing above the RAM changes.
+  Each is `A0` or more, so the board's move stands, on the emulator as on
+  a board with nothing on its expansion connector. Below `A0` the board
+  would take 2 every time, and lose easily. The bytes round it look like
+  code taken out by writing NOPs over it: `AE EA EA` where three NOPs
+  would be `EA EA EA`, and in the wait five NOPs, a `BIT $0100` and two
+  more. What was there is not known.
+- **A key held is a second move.** Nothing waits for the key to be let
+  go: held past the board's answer, it is taken again at once. After our
+  move the program calls the monitor's START (`$FF7E`), which lights the
+  digits from the six bytes at `$8F-$94`, and branches back to the call
+  while Z is clear; START returns with Z set, from its last `CPY #$06`, so
+  the branch is never taken and the call is one showing of those bytes,
+  4 ms of dark digits with RAM cleared, too short to see. With two keys
+  down it takes the lower, as the monitor's key routine gives it.
+- **Our move is not checked against what is left.** A count of 0 or less
+  after our move ends SAFE, whatever the board takes. Play cannot reach
+  it: the board always leaves 1, or 4 or more.
+- **HLT and RUN lose the count.** The monitor's NMI routine puts the
+  address of the halt at `$FA-$FB` and the byte there at `$F9`, which are
+  the program's moves and count. The halt is nearly always in the
+  monitor's showing, in its delay loop at `$FF48`, so the count becomes
+  88 or `D0`; the program takes such a count for a negative one, and the
+  board's next answer ends SAFE. The status the monitor keeps for RUN has
+  decimal mode set, which the next program RUN starts with, after RES too
+  (the [monitor review](../../monitor-rom-review.md), bug 1).
+
+Nothing was tried on a board.
+
+It was written again in Amico as `matchsticks.amico` (`compiler/examples/`),
+beside `matches.amico`, the project's own earlier game after it.
+
+## Master Mind
+
+The owner asked on 2026-12-09 for Master Mind next, with 21 fiammiferi
+(#92). "Un gioco: il 'master mind'" ends Capitolo VI, on page 62, the
+chapter's last: the game in the text, and its 251 bytes, `$0200-$02FA`,
+in the box "Programma 2", beside Programma 1. "Il programma deve essere
+fatto partire (RUN) una volta caricato dalla locazione 02A0." This is
+what reading and running it found; `tests/manual-games.test.js` holds it.
+
+**How it was read.** Read four times off the scan, on Claude Opus, Claude
+Sonnet, Claude Haiku and Claude Fable, none seeing another's reading.
+They agree on all 251 bytes. The candidate this file replaces, made from
+the rendered page and never checked, differed in five: `$0264` `0C` for
+`02`, and `85` for `B5` at `$0287`, `$0290`, `$0294` and `$02C3`. Each was
+settled on the scan enlarged, where this face's B has a straight left
+side and its 8 a waist, and by the code: `D0 0C` would branch into an
+operand, and `85` would store where the turning of the digits and their
+check load. No errata corrige is printed on the page.
+
+**It starts at `02A0`**, as the page says, where the program chooses the
+number; `$0200` is the game. AD 0200 RUN plays against whatever is at
+`$05-$08`: on a board the emulator has just cleared, 0000, which 0000 and
+F find with `50` (below).
+
+**The game.** While it chooses, the six digits show `0000 00` once a
+pass, and a pass is mostly 57 ms, so they flash, "con una frequenza
+abbastanza elevata". C ends the choice: `0000 00`, "tutte le cifre sono
+zeri". The digits keyed come in on the address digits from the right,
+the last four kept, and F scores the four shown: the right data digit
+says how many of them are in the number, the left how many are in their
+place, and `44` is the number found. A key counts once a press, F again
+scores again, and C, A, B, D, E, AD, DA, +, RUN and REG do nothing.
+Nothing ends a game: `44` stays until the next guess, and RES and AD
+02A0 RUN start another, the choice going on from where it stopped.
+
+**How it chooses.** The number is four bytes, `$05-$08`, a decimal digit
+each. A pass adds to each digit, in decimal, keeping the units, the low
+three bits of a count at `$0C`, which goes down one at each digit. Then
+it looks for a digit twice: it compares the first digit with the other
+three, and a digit alike is made one more than the first and the look
+begins again; after a clean look it turns the four round by one place,
+the guess's four at `$01-$04` with them, and looks at the new first. A
+count at `$0B`, up one for each digit put right and down one for each
+clean look, ends the check when a clean look brings it to 0. Then the
+pass shows the digits and reads the keys, and C is seen there. So the
+number chosen is the one the pass ended on, and nothing but the moment
+of the press enters it: the numbers follow one another in a fixed order.
+The program runs in decimal mode from its first pass and never leaves it,
+so the monitor's key routine gives it decimal codes (the [monitor
+review](../../monitor-rom-review.md), bug 2): F 15, C 12, which it
+compares with, A to E 10 to 14 and the function keys 16 to 20, which
+it passes over.
+
+- **It can choose a number with a digit twice**, which the page says it
+  never does: "il numero generato dal micro ha sempre tutte le cifre
+  diverse". With nothing to put right the check looks 256 times and turns
+  the digits 255 times, 57 ms, and the number has four different digits.
+  But when the first look puts a digit right, the next clean look ends
+  it, a look at the first digit alone, and the other three are never
+  compared among themselves: 1122 becomes 1222. From RAM as the emulator clears it the choice comes round
+  every 120 passes, 3.7 s, by way of 120 numbers, 20 of them with a digit
+  two or three times: `0111`, `0171`, `1222`, `1282`, `2333`, `2393`,
+  `3404`, `3444`, `4515`, `4555`, `5626`, `5666`, `6737`, `6777`, `7848`,
+  `7888`, `8959`, `8999`, `9000` and `9060`. Their passes are short, 4.6
+  to 4.9 ms, so a C pressed at a moment taken at random finds one 2.6% of
+  the time. Of the 5,040 numbers with four different digits that round
+  has 100; RES keeps RAM, so a board keeps to its round game after game.
+- **The score counts every pair alike.** For each digit of the guess it
+  counts each digit of the number equal to it, so a digit twice counts
+  twice, and lays the count in place over the other with an `ORA`. With
+  four different digits on both sides that is the page's score. Against
+  `1222`, `1234` scores `24`, and the number itself, keyed, `4A`: no guess
+  of four different digits, as the page asks for ("inserite sempre NUMERI
+  CON CIFRE UNA DIVERSA DALLA ALTRA"), ever scores `44`. Against 0000,
+  0000 has 16 pairs, which over the 4 in place is `50`.
+- **A key let go between the program's look and its read is F.** It asks
+  the monitor whether a key is down and then which; a key up by then reads
+  as no key, 15 in decimal mode, which is F: the guess is scored again and
+  the digit is lost. The gap is 105, 137 or 169 cycles, by the row of the
+  key, in a pass of 4,332.
+- **HLT and RUN go on with the address as the guess.** HLT stops the
+  program mostly in the monitor's showing of the digits, and the monitor
+  puts the address it stopped at on the address digits, `FF49` and the
+  like. RUN goes on with the game, and those four are now the guess: F
+  scores them, the F a 15 that no digit of the number is. The program is
+  in decimal mode, which the monitor keeps and gives to the next program
+  RUN, after RES too (the monitor review, bug 1).
+
+**What may not be as on a board.** Every read of the keys comes after
+the monitor has made Port A an input, at `$FF2D` or with the mode word
+`$99` at `$0213` and `$02E9`, so #88 does not touch it; and nothing in it
+depends on time but the flashing and the gap above. From RAM that holds
+other bytes, as a board's does when it is switched on, the first pass
+adds in decimal to bytes that are not decimal digits, where the
+emulator's arithmetic has not been checked against the chip
+([6502 conformance](../../6502-conformance.md)); in the emulator a digit
+of 10 to 12 can come of it, for that one pass, after which every digit is
+a decimal digit. Nothing was tried on a board. Of the program's NOPs,
+`$0237-$0239` and `$0299-$029F` are never reached.
+
+It was written again in Amico as `mastermind.amico` (`compiler/examples/`).
 It keeps the original's rules, the faults above included, and says at
 its top what it does otherwise.

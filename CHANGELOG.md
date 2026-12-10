@@ -7,6 +7,71 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
+### Added
+- 21 fiammiferi of the supplement as an example of Amico,
+  `compiler/examples/matchsticks.amico`, on the Amico page's menu as "21
+  matchsticks" and "21 fiammiferi" (#91), beside `matches.amico`, the
+  project's own earlier game after it. It plays as its original, the same
+  keys to both, showing for showing of the monitor's display routine: the
+  same moves and count in the same bytes, through each of the 297 games
+  the keys can play, every other key, a key held past the board's answer,
+  and HLT. It keeps the original's faults, the board's slip at 19 among
+  them, and its read of `$EAEA`. It counts in decimal only for its three
+  sums, so that HLT leaves decimal mode clear, and the board answers
+  three thousandths later than the original's 3.27 s. 187 bytes against
+  the original's 148, below the vectors. Asked for by the owner.
+- 21 fiammiferi, of the supplement's Appendice 2 (page 103), read off the
+  scan and run on the emulated board (#91). Five readings, four on Claude
+  models and an assisted transcription of the magazine's printing kept
+  outside the repository, agree on all 148 bytes; the candidate it
+  replaces had two wrong, from the OCR. The board answers 3.27 s after
+  our move and leaves a count of 4n + 1 wherever it can, so the game is
+  its from the start but for one slip: at 19 a sum in decimal mode makes
+  it take 1, and opening with 2 is the one way to win, one game of the
+  297 the keys can play. It reads `$EAEA`, where nothing on the board
+  answers, and takes 2 if the byte is below `A0`; the emulator reads `FF`
+  there and a board most likely `EA`, so its move stands on both. A key
+  held past its answer is a second move, and HLT and RUN lose the count,
+  which the monitor writes over. `tests/manual-games.test.js` gains six
+  tests and pins the bytes; of 32 defects planted in the listing, the one
+  that passes changes nothing the game can show.
+- The supplement's master mind, Programma 2 on page 62, read off the scan
+  and run on the emulated board (#92). Four readings, on four models,
+  agree on its 251 bytes; the candidate in `docs/manual-extraction/listings/`
+  had five of them wrong, and is replaced. It plays as the page says,
+  started at `02A0`: the digits flash while it chooses, C starts the game,
+  and F scores four digits keyed, the right data digit those found and the
+  left those in their place. Its faults are in the listings' README: it
+  can choose a number with a digit twice, which the page says it never
+  does, and then no guess of four different digits scores 44; its choice
+  goes round 120 numbers; a key let go between its look and its read is
+  taken for F; and HLT and RUN make the address it stopped at the guess.
+  `tests/manual-games.test.js` gains seven tests and pins the bytes. Asked
+  for by the owner.
+- The master mind as an example of Amico, `compiler/examples/mastermind.amico`,
+  on the Amico page's menu as "Master Mind" and "Il master mind" (#92). It
+  plays as its original, the same keys to both, pass for pass: the same
+  number, guess and counts in the same bytes, `$00-$0D`, and the same six
+  digits, through the choice, a whole game and every key, keys pressed at
+  random over several games, and a second game after RES; it chooses the
+  same number at the same pass, a digit twice among them. It keeps the
+  original's faults, starts at `0200` where the original starts at `02A0`,
+  and reads the keys with decimal mode clear, so that HLT leaves it clear.
+  Its passes are within 0.8% of the original's while it chooses, 79 cycles
+  longer in the game, and a key let go is taken for F over 116 to 277
+  cycles where the original's are 105 to 169. 436 bytes, below the vectors,
+  against the original's 251. Asked for by the owner.
+
+### Changed
+- The Amico page's menu calls `matches.amico` "Matches, a simple version"
+  and "Fiammiferi, versione semplice", where it was "The game of matches"
+  and "Il gioco dei fiammiferi". Beside "21 fiammiferi", the supplement's
+  game written again (#91), the old Italian title read as the same game.
+  `compiler/README.md` titles its section on it "Play a game of matches",
+  not "Play 21 fiammiferi", and says which of the two is the original's.
+
 ## [2.0.0] - 2026-12-09
 
 ### Added

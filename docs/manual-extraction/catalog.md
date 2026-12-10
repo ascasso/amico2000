@@ -13,7 +13,7 @@ section matters to the emulator project.
 | `CAPITOLO III - Montaggio e collaudo del microelaboratore` | 21 | Hardware architecture, assembly, first programs, key descriptions. |
 | `CAPITOLO IV - Il sistema di indirizzamento` | 35 | Addressing, zero page, memory map, early AMICO exercises. |
 | `CAPITOLO V - L'uso del registratore a cassette` | 43 | Cassette interface and software behavior: IC10 at $FB00-$FCFF, LOAD at $FC54, SAVE at $FBBC, zero-page parameters, 300 bit/s tape rate, GND/IN/OUT wiring, and the tape record layout. Pages 47 and 48 describe La tombola elettronica, program 02 on side 2 of the kit's cassette, before the chapter's Software and Esercitazione, and page 51, its last printed page, prints its bytes; transcribed in `listings/`. |
-| `CAPITOLO VI - I numeri negativi` | 53 | Arithmetic, status flags, branching, indexed addressing, games. |
+| `CAPITOLO VI - I numeri negativi` | 53 | Arithmetic, status flags, branching, indexed addressing, games. Page 62, its last, prints Programma 2, the master mind, and how to play it; transcribed in `listings/`. |
 | `CAPITOLO VII - Registro indice Y e Stack Pointer` | 63 | Y register, stack pointer, subroutines, shift/rotate, multiplication. |
 | `CAPITOLO VIII - Uso della porta utente` | 75 | 8255 usage, display and keyboard monitor routines, interrupts, single step. |
 | `CAPITOLO IX - Ultime istruzioni di indirizzamento` | 87 | Remaining addressing modes and target-practice example. |
@@ -32,7 +32,7 @@ creating runnable program assets.
 | `Operazioni aritmetico-logiche` | 100 | `0200` | Drill program for `add`, `sott`, `and`, `or`, `eor` operations. |
 | `Traduzione da notazione binaria in esadecimale e viceversa` | 101 | `0200` | Binary/hex conversion exercise; OCR is noisy in the listing. |
 | `Asteroidi` | 102 | `0200` | Game using display segments for an asteroid field. |
-| `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. |
+| `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. Transcribed in `listings/`. |
 | `Il gioco del 21` | 104 | `0200` | Blackjack against the board, with tokens; Butterfield's Blackjack for the KIM-1. Title confirmed on the scan; transcribed in `listings/`. |
 | `Il labirinto` | 105 | `0200` | A maze seen a column at a time; Butterfield's Multi-Maze for the KIM-1. Transcribed in `listings/`. |
 | `Duesette` | 106 | `0200` | Make the right data digit's segments the left's, key by key. Title confirmed on the scan; transcribed in `listings/`. |
@@ -63,8 +63,8 @@ rendered page images.
 | `somma-carry-0201.hex` | 36 | candidate |
 | `clear-page-zero-range-0200.hex` | 59 | verified |
 | `trasformazione-complemento-due-0200.hex` | 62 | candidate |
-| `master-mind-0200.hex` | 62 | candidate |
-| `21-fiammiferi-0200.hex` | 103 | candidate |
+| `master-mind-0200.hex` | 62 | verified; starts at 02A0, and can choose a number with a digit twice |
+| `21-fiammiferi-0200.hex` | 103 | verified; won only by opening with 2 |
 | `atterraggio-lunare-0200.hex` | 108 | verified |
 | `filetto-0100.hex` | 109 | verified; crashes as printed |
 | `battaglia-navale-0200.hex` | 110 | verified |

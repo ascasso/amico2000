@@ -23,7 +23,7 @@ const EXAMPLES = [
     { file: 'squares.amico', title: { en: 'Squares from a table', it: 'Quadrati da una tabella' } },
     { file: 'word.amico', title: { en: 'A word on the displays', it: 'Una parola sui display' } },
     { file: 'slide.amico', title: { en: 'A sliding text', it: 'Un testo che scorre' } },
-    { file: 'matches.amico', title: { en: 'The game of matches', it: 'Il gioco dei fiammiferi' } },
+    { file: 'matches.amico', title: { en: 'Matches, a simple version', it: 'Fiammiferi, versione semplice' } },
     { file: 'clock.amico', title: { en: 'A clock', it: 'Un orologio' } },
     { file: 'leds.amico', title: { en: 'The four LEDs count in binary', it: 'I quattro LED contano in binario' } },
     { file: 'lander.amico', title: { en: 'Lunar lander', it: 'Atterraggio lunare' } },
@@ -35,7 +35,9 @@ const EXAMPLES = [
     { file: 'hunt.amico', title: { en: 'Number hunt', it: 'Caccia al numero' } },
     { file: 'maze.amico', title: { en: 'The maze', it: 'Il labirinto' } },
     { file: 'blackjack.amico', title: { en: 'Twenty-one', it: 'Il gioco del 21' } },
-    { file: 'tombola.amico', title: { en: 'The electronic tombola', it: 'La tombola elettronica' } }
+    { file: 'tombola.amico', title: { en: 'The electronic tombola', it: 'La tombola elettronica' } },
+    { file: 'matchsticks.amico', title: { en: '21 matchsticks', it: '21 fiammiferi' } },
+    { file: 'mastermind.amico', title: { en: 'Master Mind', it: 'Il master mind' } }
 ];
 
 // A JSON string is also a JavaScript string literal, and JSON.stringify

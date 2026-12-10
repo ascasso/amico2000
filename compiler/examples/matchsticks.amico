@@ -1,0 +1,122 @@
+# 21 matchsticks, after "21 fiammiferi" in the Sperimentare supplement
+# (Appendice 2, page 103). There are 21 matches; each side in turn takes
+# 1, 2 or 3, and whoever is left with the last one loses. We go first,
+# with the keys 1, 2 and 3. The displays show, from the left, our move,
+# the board's and how many are left. The board answers a few seconds
+# after us. When it leaves us the last match the displays say DEAD 01,
+# and when it takes the last itself, 5AFE 00, SAFE. RES and AD 0200 RUN
+# play again.
+#
+# The original's game at the original's places: the moves and the count
+# in the monitor's three display bytes, the wait's two counts at $EE and
+# $0100, and the board's move worked out step for step as there, in
+# decimal where the original adds in decimal. Amico's own two variables,
+# our key and the board's move, are at $20 and $21. So it plays as the
+# original, faults and all:
+# - The board leaves a count of 4n + 1 wherever it can, but at 19, where
+#   its sum in decimal, $18 + 2, comes to $20, and it takes 1. Opening
+#   with 2 is the one way to win.
+# - Before it moves it reads $EAEA, where nothing on the board answers,
+#   and takes 2 if the byte is below $A0. The emulator reads $FF there,
+#   and a board most likely $EA, the last byte on the bus; either keeps
+#   the move worked out. The read is kept, so that the program does what
+#   the original does on any board, and on the emulator.
+# - A key is taken as soon as it is down, and one held past the board's
+#   answer is our next move.
+# - Our move is not checked against what is left; play never comes to it.
+# - HLT and RUN lose the count, which the monitor writes over, and the
+#   board's next answer is SAFE.
+# Two things are not as there:
+# - The original sets decimal mode at our first move and never clears it.
+#   Here it is set only for the three sums, so that HLT leaves it clear
+#   for the monitor to hand on to the next RUN. The keys are read the
+#   same either way.
+# - The time. The count of the wait's showings is at $0100, above page
+#   zero, where Amico writes a byte with four instructions and the
+#   original with one; and the original's seven NOPs and its BIT in the
+#   wait, which do nothing, are not here. The board answers some 9,000
+#   cycles later than the original's 3,265,477, three in a thousand. A
+#   pass of the loop that waits for our key is 9 cycles longer, and a
+#   showing at the end 2 shorter.
+# 187 bytes against the original's 148, below the vectors, so that like
+# the original it needs no RAM expansion.
+
+# Eight rounds of the wait, counted down.
+byte rounds at $ee
+# The showings in a round, 96, counted down.
+byte showings at $0100
+# Nothing answers here; see above.
+byte bus at $eaea
+
+display.high = 0
+display.data = $21
+loop
+    # Our move: the keys are read at each showing, and 1, 2 or 3 is taken.
+    loop
+        display.scan()
+        take = keypad.read()
+        if take >= 1 and take <= 3
+            break
+        end
+    end
+    display.high = take
+    decimal
+        display.data = display.data - take
+    end
+    # One showing of the six digits' bytes at $8F-$94, as the original's.
+    call $ff7e
+
+    # A few seconds' thought: eight rounds of 96 showings.
+    rounds = 8
+    loop
+        showings = $60
+        loop
+            display.scan()
+            showings = showings - 1
+            if showings == 0
+                break
+            end
+        end
+        rounds = rounds - 1
+        if rounds == 0
+            break
+        end
+    end
+
+    # The board's move: from the count less one, 2 more if its tens are
+    # odd, added in decimal; the low two bits, and 1 for none.
+    display.data = display.data - 1
+    move = display.data & $10
+    if move != 0
+        move = 2
+    end
+    decimal
+        move = move + display.data
+    end
+    display.data = display.data + 1
+    move = move & 3
+    if move == 0
+        move = 1
+    end
+    if bus < $a0
+        move = 2
+    end
+    display.low = move
+    decimal
+        display.data = display.data - move
+    end
+
+    # One left for us: DEAD. None, or fewer, which in decimal is 81 to
+    # 99: SAFE.
+    if display.data == 1
+        display.high = $de
+        display.low = $ad
+        display.hold()
+    end
+    if display.data == 0 or display.data >= $81
+        display.high = $5a
+        display.low = $fe
+        display.data = 0
+        display.hold()
+    end
+end

@@ -2682,3 +2682,492 @@ test('the electronic tombola takes a key pressed near the end after another is l
     };
     assert.equal(tombolaWords(sameTombola(plain, 'E and then C, one left').at(-1)), '01    ');
 });
+
+// ---- 21 matchsticks -------------------------------------------------------
+
+const MATCHSTICKS = 'matchsticks.amico';
+const FIAMMIFERI = '21-fiammiferi-0200.hex';
+
+/**
+ * A game of 21 fiammiferi, noted at each call of the monitor's showing,
+ * which both programs make in each of their loops: the three display
+ * bytes, our move, the board's and what is left, and the wait's two
+ * counts, at $EE and $0100. `plan` is [from, to, key]: the key is held from
+ * one showing to another. `quick` cuts the wait short in both programs:
+ * at a showing with more than one left in the round, 1 is put in both
+ * counts. `poke` goes into memory first, and `pokeAt`, [showing, poke],
+ * after that showing is noted. The cycles of the writes to $FB and $FA
+ * are noted too: our move and the board's.
+ */
+function matchsticksGame(m, plan, showings, { quick = false, poke = {}, pokeAt = [-1, {}] } = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    const moves = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfb || address === 0xfa) moves.push([address, value, m.cpu.cycles]);
+        return write(address, value);
+    };
+    m.cpu.PC = 0x0200;
+    const seen = [];
+    const at = [];
+    const end = m.cpu.cycles + showings * 5000;
+    while (seen.length < showings && m.cpu.cycles < end) {
+        if (m.cpu.PC === SCAN) {
+            const n = seen.length;
+            for (const [from, to, key] of plan) {
+                if (n === from) m.keyDown(key);
+                if (n === to) m.keyUp(key);
+            }
+            const mem = m.cpu.memory;
+            seen.push(hex([mem[0xfb], mem[0xfa], mem[0xf9], mem[0xee], mem[0x100]]));
+            at.push(m.cpu.cycles);
+            if (quick && mem[0x100] > 1) {
+                mem[0x100] = 1;
+                mem[0xee] = 1;
+            }
+            if (n === pokeAt[0]) for (const [address, value] of Object.entries(pokeAt[1])) mem[Number(address)] = value;
+        }
+        m.cpu.step();
+    }
+    return { m, seen, at, moves };
+}
+
+function matchsticksBoth(plan, showings, options) {
+    return {
+        original: matchsticksGame(boardWith(FIAMMIFERI), plan, showings, options),
+        amico: matchsticksGame(amicoBoard(MATCHSTICKS), plan, showings, options)
+    };
+}
+
+/** Our moves, one every `every` showings from showing 5, each key held two showings. */
+const matchsticksPlan = (keys, every) => [...keys].map((key, i) => [5 + i * every, 7 + i * every, key]);
+
+test('the 21 matchsticks plays as the original, showing for showing: the game won, a game lost, every other key, and a key held past the board\'s answer', () => {
+    // The one game won, and a game lost; full waits, a move every 800
+    // showings, the wait being 768.
+    for (const [keys, last] of [['213333', '5afe00'], ['13333', 'dead01']]) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 800), keys.length * 800 + 200);
+        assert.equal(firstDifference(original.seen, amico.seen), '', keys);
+        assert.equal(amico.seen.at(-1).slice(0, 6), last, keys);
+    }
+    // Every other key, then 2 held 1,000 showings, past the answer: a
+    // second move of 2 at once. Then every other key again, which the
+    // original now reads in decimal mode and the Amico version in binary.
+    const others = ['0', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r'];
+    const plan = [...others.map((key, i) => [5 + i * 4, 7 + i * 4, key]), [100, 1100, '2'], ...others.map((key, i) => [1700 + i * 4, 1702 + i * 4, key])];
+    const { original, amico } = matchsticksBoth(plan, 1900);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    assert.equal(original.m.cpu.flags.D, 1);
+    assert.equal(amico.seen[99].slice(0, 6), '000021');
+    assert.equal(amico.seen[1699].slice(0, 6), '020313');
+    assert.equal(amico.seen[1899].slice(0, 6), '020313', '21 less 2, 1, 2 and 3');
+    // Started with AD 0200 RUN, RUN still down: 0000 21.
+    const m = amicoBoard(MATCHSTICKS);
+    runFrom(m, '0200');
+    tick(m, 100000);
+    assert.equal(shown(m), '000021');
+});
+
+test('the 21 matchsticks plays each of the 297 games the keys can play as the original, the wait cut short in both, and only 2 1 3 3 3 3 is won', () => {
+    const ends = new Map();
+    const play = (keys) => {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 12), keys.length * 12 + 20, { quick: true });
+        assert.equal(firstDifference(original.seen, amico.seen), '', keys);
+        const last = amico.seen.at(-1).slice(0, 6);
+        if (last === 'dead01' || last === '5afe00') {
+            ends.set(keys, last);
+            return;
+        }
+        for (const key of '123') play(keys + key);
+    };
+    for (const key of '123') play(key);
+    assert.equal(ends.size, 297);
+    assert.deepEqual([...ends].filter(([, last]) => last === '5afe00').map(([keys]) => keys), ['213333']);
+});
+
+test('the 21 matchsticks reads $EAEA as the original: with a byte below A0 there both take 2 every time', () => {
+    const keys = '2111111';
+    for (const [bus, takes] of [[0x9f, '2'], [0xa0, null], [0xea, null]]) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan(keys, 12), keys.length * 12 + 20, { quick: true, poke: { 0xeaea: bus } });
+        assert.equal(firstDifference(original.seen, amico.seen), '', bus.toString(16));
+        const board = amico.moves.filter(([address, value]) => address === 0xfa && value < 4).map(([, value]) => value);
+        if (takes) assert.deepEqual([...new Set(board)], [2]);
+        else assert.ok(new Set(board).size > 1);
+    }
+});
+
+test('the 21 matchsticks answers some 9,000 cycles later than the original\'s 3,265,477, three in a thousand; a pass of its loop for our key is 9 cycles longer, and a showing at the end 2 shorter', () => {
+    const { original, amico } = matchsticksBoth(matchsticksPlan('13333', 800), 5 * 800 + 200);
+    assert.equal(firstDifference(original.seen, amico.seen), '');
+    // From the write of our move to the write of the board's.
+    const taken = (moves, at) => moves.filter(([address, value]) => address === at && value >= 1 && value <= 3).map(([, , cycle]) => cycle);
+    const answers = ({ moves }) => taken(moves, 0xfb).map((cycle, i) => taken(moves, 0xfa)[i] - cycle);
+    // The original's answer is the same for every count; the Amico
+    // version's is four cycles longer when the count less one has odd
+    // tens, here at 20 and 14 left.
+    assert.deepEqual(answers(original), Array(5).fill(3265477));
+    const later = answers(amico).map((cycles, i) => cycles - answers(original)[i]);
+    assert.deepEqual(later, [9002, 9002, 8998, 8998, 8998]);
+    const per = ({ at }, from, to) => (at[to] - at[from]) / (to - from);
+    assert.equal(per(original, 1, 4), 4404);
+    assert.equal(per(amico, 1, 4), 4404 + 9);
+    assert.equal(per(original, 4100, 4190), 4242);
+    assert.equal(per(amico, 4100, 4190), 4242 - 2);
+});
+
+test('the 21 matchsticks leaves decimal mode clear at HLT, where the original leaves it set for the monitor to hand on; both lose the count, and the board then answers SAFE', () => {
+    for (const [m, decimal] of [[boardWith(FIAMMIFERI), 0x08], [amicoBoard(MATCHSTICKS), 0x00]]) {
+        runFrom(m, '0200');
+        press(m, '2');
+        tick(m, 4e6);
+        m.keyDown('1');
+        tick(m, 1e6);
+        m.keyUp('1');
+        assert.equal(hex([0xfb, 0xfa, 0xf9].map((a) => m.cpu.memory[a])), '010117');
+        m.hlt();
+        tick(m, 200000);
+        assert.equal(m.cpu.memory[0xfd] & 0x08, decimal);
+        assert.match(shown(m), /^FF4[89](88|D0)$/);
+        press(m, 'Enter');
+        tick(m, 4e6);
+        assert.equal(shown(m), '5AFE00');
+    }
+});
+
+test('the 21 matchsticks answers as the original from any count HLT can leave in $F9, 00 to FF, and ends SAFE as it does when it leaves 00 or 81 and more', () => {
+    // HLT puts the byte at the halted address in the count; here every
+    // byte is put there in the wait, which RUN then goes on with.
+    const ends = { safe: [], dead: [] };
+    for (let count = 0; count < 256; count++) {
+        const { original, amico } = matchsticksBoth(matchsticksPlan('2', 12), 40, { quick: true, pokeAt: [6, { 0xf9: count }] });
+        assert.equal(firstDifference(original.seen, amico.seen), '', count.toString(16));
+        const last = amico.seen.at(-1).slice(0, 6);
+        if (last === '5afe00') ends.safe.push(count);
+        if (last.startsWith('dead')) ends.dead.push(count);
+    }
+    // From 82 up the board takes 1 or more and leaves 81 or more; from 80
+    // and 81 it leaves 79 or 80, and the game goes on.
+    assert.deepEqual(ends.safe, [0x00, 0x01, ...Array.from({ length: 0x7e }, (_, i) => 0x82 + i)]);
+    assert.deepEqual(ends.dead, [0x02, 0x03, 0x04]);
+});
+
+test('the 21 matchsticks is the size its top gives, below the vectors at 03FC', () => {
+    const source = fs.readFileSync(path.join(EXAMPLES, MATCHSTICKS), 'utf8');
+    const { origin, binary } = compile(source);
+    assert.equal(origin, 0x0200);
+    assert.match(source, new RegExp(`^# ${binary.length} bytes against the original's 148,`, 'm'));
+    assert.ok(origin + binary.length <= 0x03fc);
+});
+
+// ---- Master Mind -------------------------------------------------------------
+
+// Where each starts: the original at 02A0, where it chooses, the Amico
+// version at 0200.
+const MIND_ORIGINAL = { file: 'master-mind-0200.hex', start: 0x02a0 };
+const MIND_AMICO = { file: 'mastermind.amico', start: 0x0200 };
+const mindBoard = ({ file }) => (file.endsWith('.hex') ? boardWith(file) : amicoBoard(file));
+// SCAND1, the monitor's showing of the six digits from $F9-$FB. Both call
+// it once a pass, while they choose and in the game, and nothing else calls
+// it while they run, so a pass is from one call of it to the next.
+const SCAND1 = 0xff0c;
+
+/**
+ * A run of the original or of the Amico version, from where each starts,
+ * noted at each pass as it calls SCAND1: the original's bytes $00-$0D, the
+ * guess, the number and the counts, and $F9-$FB, the six digits.
+ * `plan(pass, mem)` names the key held through the pass, or nothing. A
+ * halt fails at the next step, and a pass longer than any of theirs fails.
+ */
+function mindRun(version, plan, passes, m = mindBoard(version)) {
+    const seen = [];
+    const at = [];
+    const mem = m.cpu.memory;
+    let held = null;
+    m.cpu.PC = version.start;
+    let last = m.cpu.cycles;
+    while (seen.length < passes) {
+        assert.ok(m.cpu.cycles - last < 70000, `${version.file}: pass ${seen.length} too long, PC ${m.cpu.PC.toString(16)}`);
+        if (m.cpu.PC === SCAND1) {
+            seen.push(hex(mem.slice(0x00, 0x0e)) + ' ' + hex(mem.slice(0xf9, 0xfc)));
+            at.push(m.cpu.cycles);
+            last = m.cpu.cycles;
+            const key = plan(seen.length - 1, mem) || null;
+            if (key !== held) {
+                if (held) m.keyUp(held);
+                if (key) m.keyDown(key);
+                held = key;
+            }
+        }
+        m.cpu.step();
+    }
+    return { seen, at, m };
+}
+const mindBoth = (plan, passes) => ({
+    original: mindRun(MIND_ORIGINAL, plan(), passes),
+    amico: mindRun(MIND_AMICO, plan(), passes)
+});
+/** Both alike, pass for pass; the original's states. */
+function sameMind({ original, amico }, what) {
+    assert.equal(firstDifference(original.seen, amico.seen), '', what);
+    return original.seen;
+}
+/** The six digits of a state noted by mindRun, as the displays show them. */
+const mindShown = (state) => (state.slice(-2) + state.slice(-4, -2) + state.slice(-6, -4)).toUpperCase();
+/** The number in a state noted by mindRun. */
+const mindNumber = (state) => [5, 6, 7, 8].map((at) => Number(state.slice(2 * at, 2 * at + 2))).join('');
+/**
+ * C held from pass `choose` for three passes; then `keys`, each held three
+ * passes and let go three. A key 'n0' to 'n3' is that digit of the number.
+ */
+const mindPlan = (choose, keys) => () => (pass, mem) => {
+    if (pass < choose) return null;
+    if (pass < choose + 3) return 'c';
+    const i = Math.floor((pass - choose - 6) / 6);
+    if (pass < choose + 6 || i >= keys.length || (pass - choose - 6) % 6 >= 3) return null;
+    const key = keys[i];
+    return key.startsWith('n') ? String(mem[5 + Number(key[1])]) : key;
+};
+/** The passes' lengths of a run, each from its call of SCAND1 to the next. */
+const mindPasses = (run) => run.at.slice(1).map((t, i) => t - run.at[i]);
+
+test('Master Mind plays as the original, pass for pass: the choice, C, guesses scored, every key, and the number found with 44', () => {
+    const keys = ['1', '2', '3', '4', 'f', 'a', 'b', 'c', 'd', 'e', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r',
+        '5', '6', '7', '8', '9', '0', 'f', 'f', 'n3', 'n2', 'n1', 'n0', 'f', 'n0', 'n1', 'n2', 'n3', 'f'];
+    const seen = sameMind(mindBoth(mindPlan(200, keys), 200 + 6 + 6 * keys.length + 6), 'a game');
+    // The choice, with 0000 00 on the digits; the number C found; the
+    // guesses on the address digits; and the number, which scores 44.
+    assert.equal(mindShown(seen[199]), '000000');
+    const number = mindNumber(seen[210]);
+    assert.equal(mindNumber(seen.at(-1)), number);
+    assert.equal(new Set(number).size, 4);
+    assert.equal(mindShown(seen.at(-1)), number + '44');
+    // 1234 keyed and scored; the letters and function keys nothing; 567890
+    // keyed, of which 7890 stays; and the number backwards, all four found
+    // and none in its place.
+    const shownAll = seen.map(mindShown);
+    assert.ok(shownAll.includes('123400'));
+    assert.ok(shownAll.some((word) => word.startsWith('7890')));
+    assert.ok(shownAll.includes([...number].reverse().join('') + '04'));
+});
+
+test('Master Mind plays as the original under keys pressed at random, over games chosen at different moments', () => {
+    const KEYS = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r'];
+    let seed = 92;
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    for (let game = 0; game < 6; game++) {
+        const choose = 5 + random(240);
+        // Each pass no key, or the key of the pass before, or a new one: a
+        // digit, F, or any key.
+        const presses = [null];
+        for (let i = 1; i < 600; i++) {
+            const r = random(10);
+            presses.push(r < 4 ? null : r < 6 ? presses[i - 1] : r < 8 ? KEYS[random(10)] : r < 9 ? 'f' : KEYS[random(KEYS.length)]);
+        }
+        const plan = () => (pass) => (pass < choose ? null : pass < choose + 3 ? 'c' : presses[pass - choose - 3]);
+        const seen = sameMind(mindBoth(plan, choose + 3 + presses.length), `game ${game}, C at pass ${choose}`);
+        // Scored often, not always alike.
+        assert.ok(new Set(seen.slice(choose + 3).map((state) => state.slice(-6, -4))).size >= 4, `game ${game}`);
+    }
+});
+
+test('Master Mind chooses the original\'s number at every pass, a digit twice among them, and keeps its faults', () => {
+    // Two rounds of the choice, 240 passes, each number at the same pass.
+    const both = mindBoth(() => () => null, 360);
+    const seen = sameMind(both, 'the choice');
+    const numbers = seen.map(mindNumber);
+    assert.deepEqual(numbers.slice(120, 240), numbers.slice(240, 360));
+    // C at a pass that ends on 1222: no guess of four different digits
+    // scores 44, and the number keyed scores 4A, as the original's do.
+    const at = numbers.indexOf('1222');
+    assert.ok(at > 0);
+    const keys = ['1', '2', '3', '4', 'f', '1', '2', '2', '2', 'f', '2', '2', '2', '2', 'f'];
+    const game = sameMind(mindBoth(() => (pass) => (pass < at ? null : mindPlan(0, keys)()(pass - at)), at + 6 + 6 * keys.length + 6), 'against 1222');
+    const shownAll = game.map(mindShown);
+    for (const word of ['123424', '12224A', '22223C']) assert.ok(shownAll.includes(word), word);
+});
+
+test('Master Mind takes a key let go for F in 116 to 277 cycles after its look, by the key, where the original\'s gap is 105 to 169', () => {
+    // The look is the first read of the keys after SCAND1: the original's
+    // JSR $FF2D at $0203, and here the second JSR $FF57 after a JSR $FF0C,
+    // the game's, the first being the choice's. A pass that scores writes
+    // the count of pairs alike at $0A.
+    const { binary, origin } = compile(fs.readFileSync(path.join(EXAMPLES, 'mastermind.amico'), 'utf8'));
+    const looks = [];
+    for (let i = 0; i + 5 < binary.length; i++) {
+        if (hex(binary.slice(i, i + 6)) === '200cff2057ff') looks.push(origin + i + 3);
+    }
+    assert.equal(looks.length, 2);
+    const versions = [[MIND_ORIGINAL, 0x0203, [['1', 30, 134], ['9', 47, 183], ['e', 64, 232], ['r', 64, 232]]],
+        [MIND_AMICO, looks[1], [['1', 27, 142], ['9', 76, 258], ['e', 125, 347], ['r', 125, 401]]]];
+    for (const [version, look, gaps] of versions) {
+        for (const [key, first, last] of gaps) {
+            for (const [after, scores] of [[first - 1, false], [first, true], [last, true], [last + 1, false]]) {
+                const { m } = mindRun(version, mindPlan(3, [])(), 12);
+                stepUntil(m, () => m.cpu.PC === SCAND1);
+                m.keyDown(key);
+                stepUntil(m, () => m.cpu.PC === look);
+                const start = m.cpu.cycles;
+                while (m.cpu.cycles - start < after) m.cpu.step();
+                m.keyUp(key);
+                m.cpu.memory[0x0a] = 0xee;
+                stepUntil(m, () => m.cpu.PC === SCAND1);
+                assert.equal(m.cpu.memory[0x0a] !== 0xee, scores, `${version.file}: ${key} let go ${after} cycles after the look`);
+            }
+        }
+    }
+});
+
+test('Master Mind starts at 0200, where the original starts at 02A0 and has its game at 0200; it is 436 bytes, below the vectors', () => {
+    const { binary } = compile(fs.readFileSync(path.join(EXAMPLES, 'mastermind.amico'), 'utf8'));
+    assert.equal(binary.length, 436);
+    // AD 0200 RUN: here the choice, its digits flashing, from 0000 00; the
+    // original's game, steady, with what the monitor left on the digits,
+    // 0200 and its byte, as the first guess, and the number RAM holds,
+    // 0000 on a board just cleared.
+    const frames = {};
+    const boards = { original: boardWith(MIND_ORIGINAL.file), amico: amicoBoard(MIND_AMICO.file) };
+    for (const [name, m] of Object.entries(boards)) {
+        runFrom(m, '0200');
+        frames[name] = new Set();
+        for (let i = 0; i < 30; i++) {
+            tick(m, 16667);
+            frames[name].add(shown(m));
+        }
+    }
+    assert.deepEqual([...frames.original], ['020020']);
+    assert.equal([...boards.original.cpu.memory.slice(5, 9)].join(''), '0000');
+    assert.ok(frames.amico.has('      ') && frames.amico.has('000000'), [...frames.amico].join('|'));
+});
+
+test('Master Mind keeps the original\'s time while it chooses, within 431 cycles a pass and a round 0.9% longer; a pass of the game 79 cycles longer, 7 to 177 with a key held', () => {
+    const both = mindBoth(() => () => null, 361);
+    const original = mindPasses(both.original);
+    const amico = mindPasses(both.amico);
+    const more = amico.map((t, i) => t - original[i]);
+    assert.ok(more.every((d) => d >= 153 && d <= 431), `${Math.min(...more)} to ${Math.max(...more)}`);
+    assert.ok(original.every((t, i) => t < 40000 || amico[i] / t < 1.008));
+    const round = (passes) => passes.slice(120, 240).reduce((sum, t) => sum + t, 0);
+    assert.equal(round(original), 3714340);
+    assert.equal(round(amico), 3747840);
+    // C is read after each showing, so the number a showing holds is
+    // chosen by a press in the pass before it: in both a digit twice 2.6%
+    // of the time.
+    for (const [run, passes] of [[both.original, original], [both.amico, amico]]) {
+        const numbers = run.seen.map(mindNumber);
+        let all = 0;
+        let doubled = 0;
+        for (let k = 121; k <= 240; k++) {
+            all += passes[k - 1];
+            if (new Set(numbers[k]).size < 4) doubled += passes[k - 1];
+        }
+        assert.ok(doubled / all > 0.0255 && doubled / all < 0.0265, String(doubled / all));
+    }
+    // In the game: with no key, with each key held and acted on, and held on.
+    const KEYS = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r'];
+    const keys = KEYS.flatMap((key) => ['1', '2', '3', '4', key]);
+    const game = mindBoth(mindPlan(3, keys), 3 + 6 + 6 * keys.length);
+    const passes = { original: mindPasses(game.original), amico: mindPasses(game.amico) };
+    assert.equal(passes.original[12], 4332);
+    assert.equal(passes.amico[12], 4411);
+    const held = [];
+    const acts = [];
+    for (let k = 0; k < KEYS.length; k++) {
+        const down = 3 + 6 + 6 * (5 * k + 4);
+        acts.push(passes.amico[down] - passes.original[down]);
+        held.push(passes.amico[down + 1] - passes.original[down + 1]);
+    }
+    assert.deepEqual([Math.min(...held), Math.max(...held)], [7, 177]);
+    // With 1234 on the address digits: a digit 54 to 130 longer, a key
+    // that does nothing 89 to 174, F 634.
+    assert.deepEqual([Math.min(...acts.slice(0, 10)), Math.max(...acts.slice(0, 10))], [54, 130]);
+    assert.deepEqual([Math.min(...acts.slice(10, 15), ...acts.slice(16)), Math.max(...acts.slice(10, 15), ...acts.slice(16))], [89, 174]);
+    assert.equal(acts[15], 634);
+    // Over every guess of four decimal digits F, and over every two digits
+    // on the right every digit, as each guess is put on the address digits:
+    // F 546 to 942 longer, a digit from 12 shorter to 262 longer.
+    const acting = {};
+    for (const version of [MIND_ORIGINAL, MIND_AMICO]) {
+        const { m } = mindRun(version, mindPlan(3, [])(), 12);
+        const act = (high, low, key) => {
+            stepUntil(m, () => m.cpu.PC === SCAND1);
+            m.cpu.memory[0xfb] = high;
+            m.cpu.memory[0xfa] = low;
+            m.keyDown(key);
+            const start = m.cpu.cycles;
+            m.cpu.step();
+            stepUntil(m, () => m.cpu.PC === SCAND1);
+            m.keyUp(key);
+            const took = m.cpu.cycles - start;
+            m.cpu.step();
+            return took;
+        };
+        const two = (n) => parseInt(String(n).padStart(2, '0'), 16);
+        acting[version.file] = { f: [], digit: [] };
+        for (let n = 0; n < 10000; n++) acting[version.file].f.push(act(two(Math.floor(n / 100)), two(n % 100), 'f'));
+        for (let n = 0; n < 100; n++) for (const key of '0123456789') acting[version.file].digit.push(act(0x12, two(n), key));
+    }
+    const span = (what) => {
+        const more = acting['mastermind.amico'][what].map((t, i) => t - acting['master-mind-0200.hex'][what][i]);
+        return [Math.min(...more), Math.max(...more)];
+    };
+    assert.deepEqual(span('f'), [546, 942]);
+    assert.deepEqual(span('digit'), [-12, 262]);
+});
+
+test('Master Mind reads the keys with decimal mode clear and leaves it clear at HLT, where the original reads them in decimal and leaves it set for the monitor to hand on', () => {
+    const results = {};
+    for (const version of [MIND_ORIGINAL, MIND_AMICO]) {
+        const { m } = mindRun(version, mindPlan(3, ['1', '2', '3', '4'])(), 3 + 6 + 24 + 3);
+        // F as the key routine gives it to each: the original calls it
+        // once, after its quick look; this one twice, to look and to read.
+        m.keyDown('f');
+        for (let calls = version === MIND_ORIGINAL ? 1 : 2; calls > 0; calls--) stepUntil(m, () => m.cpu.PC === 0xff57);
+        const back = m.cpu.memory[0x100 + m.cpu.SP + 1] | (m.cpu.memory[0x100 + m.cpu.SP + 2] << 8);
+        stepUntil(m, () => m.cpu.PC === back + 1);
+        const f = m.cpu.A;
+        m.keyUp('f');
+        stepUntil(m, () => m.cpu.PC === SCAND1);
+        // HLT in the showing of the digits, and RUN: the address it stopped
+        // at is the guess in both, and F scores it, its F a digit that no
+        // digit of the number is.
+        stepUntil(m, () => m.cpu.PC === 0xff48);
+        press(m, 'h');
+        const stopped = shown(m).slice(0, 4);
+        const status = m.cpu.memory[0xfd];
+        press(m, 'Enter');
+        m.cpu.memory[0xf9] = 0xee;
+        press(m, 'f');
+        const number = [...m.cpu.memory.slice(5, 9)];
+        const guess = [0xf, 0xf, 4, 8];
+        const score = (guess.filter((d, i) => d === number[i]).length << 4)
+            | guess.reduce((pairs, d) => pairs + number.filter((n) => n === d).length, 0);
+        const scored = m.cpu.memory[0xf9] === 0xee ? 'not' : 'scored';
+        const right = shown(m).slice(4) === score.toString(16).padStart(2, '0').toUpperCase();
+        // HLT where the address ends in F, RUN, and a digit: the F moves
+        // along as a digit does.
+        stepUntil(m, () => m.cpu.PC === 0xff4f);
+        press(m, 'h');
+        press(m, 'Enter');
+        press(m, '5');
+        results[version.file] = { f, decimal: status & 0x08, stopped, scored, score: right, moved: shown(m).slice(0, 4) };
+    }
+    assert.deepEqual(results, {
+        'master-mind-0200.hex': { f: 0x15, decimal: 0x08, stopped: 'FF48', scored: 'scored', score: true, moved: 'F4F5' },
+        'mastermind.amico': { f: 0x0f, decimal: 0, stopped: 'FF48', scored: 'scored', score: true, moved: 'F4F5' }
+    });
+});
+
+test('Master Mind goes on as the original after RES, choosing again with the last guess turned round with the number', () => {
+    // A game, 1234 scored; RES, and each started again where it starts:
+    // the choice goes on from where the game left $00-$0D.
+    const runs = {};
+    for (const version of [MIND_ORIGINAL, MIND_AMICO]) {
+        const { m } = mindRun(version, mindPlan(150, ['1', '2', '3', '4', 'f', '9', '8', 'f'])(), 150 + 6 + 48 + 6);
+        m.res();
+        tick(m, 50000);
+        runs[version.file] = mindRun(version, mindPlan(100, ['5', '6', '7', '8', 'f'])(), 100 + 6 + 30 + 6, m);
+    }
+    const seen = sameMind({ original: runs['master-mind-0200.hex'], amico: runs['mastermind.amico'] }, 'after RES');
+    // The guess's digits, $01-$04, turn with the number's while it chooses.
+    assert.ok(new Set(seen.slice(0, 100).map((state) => state.slice(2, 10))).size > 1);
+});
