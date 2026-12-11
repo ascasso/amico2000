@@ -5,10 +5,8 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-#91, 21 fiammiferi, and #92, Master Mind, are done on `develop` but for
-step 4 of each issue, reviews on other models, which the owner skipped
-for speed on 2026-12-09. Then the supplement's programs not yet done,
-#93 to #96, in the order the owner chooses.
+The supplement's programs not yet done, #93 to #96, in the order the
+owner chooses.
 
 ## Waiting for the Owner
 
