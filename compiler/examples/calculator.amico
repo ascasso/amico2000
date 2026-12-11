@@ -30,7 +30,8 @@
 # - Digits keyed after =, AM or MM go after the result, 4 x 2 = 43 shows
 #   843 where the page says 438, and a sixth takes the sign's place.
 # - The RUN that starts it is still down, and is AM; so is the RUN after
-#   HLT, which does any pending operation into the memory.
+#   HLT, which does any pending operation into the memory, unless a key
+#   was still down at HLT: then the RUN is passed over as that key.
 # - AM and MM do a pending operation into the memory: 5 + 3 AM shows 3
 #   and adds 8 to the memory.
 # - +/- counts up the sign's byte, and every operation halves it, so +/-
@@ -62,7 +63,10 @@
 #   by the key, 12.9 for a 7, where the original reads any at 12.6, and
 #   its digit shows at 40.5 to 40.9 ms, 40.8 for a 7, where the
 #   original's shows at 40.7 to 40.8, the digits dark between; one that
-#   goes down later in a look is read up to a look sooner, in both. Those
+#   goes down later in a look is read up to a look sooner, in both, and
+#   the two programs' looks fall at different moments, so either may read
+#   a key first, by up to some 2 ms; HLT between the two reads leaves the
+#   key to the one that read it, the other passing over the RUN. Those
 #   times hold for the code as it lies: were the pause's loop to cross a
 #   page, a digit would show 2 ms later. An operation adds its own time,
 #   from the key to the result: a sum up to some 4 ms less than the

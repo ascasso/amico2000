@@ -3952,6 +3952,35 @@ test('the electronic calculator keeps the original\'s faults, as the original sh
     }
 });
 
+test('the electronic calculator shows what the original shows where the random keys seldom go: minus by minus, a sign\'s byte above 1, what OVR and Error leave, numbers of six digits, and the edges of the faults', () => {
+    for (const [keys, last] of [
+        // Minus by minus is plus, in a product, a quotient and MM.
+        ['+/- x +/- =', '     0'], ['3 +/- x 2 +/- =', '     6'], ['6 +/- : 2 +/- =', '     3'], ['3 +/- SM CL 2 +/- MM RM', '     6'],
+        // Less counts up the sign's byte of the number taken away, and the
+        // result's sign goes into the byte the halving left.
+        ['1 - +/- + =', '     0'], ['1 + +/- +/- = + =', '     0'], ['5 +/- + 0 =', '-    5'],
+        // What OVR leaves: the number keyed last without its minus, and the
+        // memory's sign's byte halved by an AM that is OVR. Error leaves the
+        // sign's byte of the 0 keyed, so a 5 added after it is -251.
+        ['99999 +/- - 1 = + 0 =', '     1'], ['99999 +/- SM CL 1 +/- AM RM', ' 99999'], [': +/- = + 5 =', '-  251'],
+        ['99999 + 1 = 7', 'vr   7'], ['5 : 0 + 3 =', '     3'],
+        // Six digits: a negative sum past a million, and one 256 out; a
+        // multiple of 256 at each power of ten; a product past ten
+        // million; a divisor of 100000; SM and RM of six digits; a product
+        // by a number of six digits.
+        ['9 x 1 = 99999 +/- - 2 =', '-    1'], ['9 x 1 = 99999 +/- - 193 =', '-99936'],
+        ['1024 +/- + 1 =', '- 1279'], ['10240 +/- + 1 =', '-10495'], ['2 x 1 = 56000 +/- + 1 =', '-56255'],
+        ['2 x 1 = 00000 x 50 =', 'ovr   '], ['1 x 1 = 00000 SM : RM =', '     1'], ['1 x 1 = 00000 SM CL RM', ' 00000'],
+        ['99999 + 99999 = SM CL RM - 99999 =', ' 99999'], ['1 x 1 = 00001 SM CL 2 x RM =', 'ovr   '],
+        // = with nothing pending leaves the count of digits as it was, and
+        // CL twice keeps the memory.
+        ['12345 = 6', ' 12345'], ['5 SM CL CL RM', '     5'],
+    ]) {
+        const { seen } = sameCalc('CL SM ' + keys);
+        assert.equal(seen[seen.length - 1], last, keys);
+    }
+});
+
 test('the electronic calculator shows what the original shows under keys pressed at random, but where the original divides again a quotient over 99999 with something left over', () => {
     let seed = 95;
     const random = (n) => {
@@ -4078,6 +4107,24 @@ test('the electronic calculator starts at 0200, where the original starts at 04D
     tick(amico, 100000);
     assert.equal(original.cpu.memory[0x1d], 1);
     assert.equal(amico.cpu.memory[0x1d], 1);
+    // The RUN taken for AM leaves the count of digits at 6, as AM does, so
+    // a first 7 goes after the 0.
+    for (const version of [CALCOLATRICE, CALCULATOR]) assert.equal(calcPress(calcBoard(version), '7'), '    07', version);
+});
+
+test('the electronic calculator shows what the original shows when started on RAM that is not zeros, as a board has it at power-on or after another program', () => {
+    const keys = 'CL SM 5 + 3 = CL 6 : 3 = CL 12 x 12 = CL 7 - 9 = SM CL RM';
+    const want = calcKeys(calcBoard(CALCOLATRICE), keys);
+    const filled = {};
+    for (let at = 0x1e; at <= 0xef; at++) if (at < 0xb5 || at > 0xbb) filled[at] = 0xa7;
+    // The millions of the first number and of the quotient, which nothing
+    // else clears, and all of page zero from $1E but the memory.
+    for (const bytes of [{ 0xc3: 9 }, { 0xd9: 9 }, filled]) {
+        const amico = amicoBoard(CALCULATOR);
+        for (const [at, value] of Object.entries(bytes)) amico.cpu.memory[Number(at)] = value;
+        runFrom(amico, '0200');
+        assert.deepEqual(calcKeys(amico, keys), want, Object.keys(bytes).join(' '));
+    }
 });
 
 /** Where the Amico version shows the displays before a look, and reads the key it has seen. */
@@ -4179,6 +4226,37 @@ test('the electronic calculator loses a key let go before its third look and tak
     assert.equal(taken[CALCULATOR][4], 15);
 });
 
+test('the electronic calculator takes a key that bounces, down, up and down again, as the original does, at nearly the same moments: two short presses are lost, one let go for about a look and held is mostly passed over as still down, and one let go for two looks is taken', () => {
+    // [down, up, down] in cycles, at fifteen moments of a look, and how
+    // many of the fifteen end with a 7 shown.
+    const patterns = [[8000, 100000, 8000], [8000, 4500, 100000], [6000, 3000, 100000], [8000, 9000, 100000]];
+    const taken = {};
+    for (const version of [CALCOLATRICE, CALCULATOR]) {
+        taken[version] = patterns.map(([down, up, again]) => {
+            let count = 0;
+            for (let when = 0; when < 4300; when += 300) {
+                const m = calcBoard(version);
+                calcKeys(m, 'CL');
+                tick(m, when);
+                m.keyDown('7');
+                tick(m, down);
+                m.keyUp('7');
+                tick(m, up);
+                m.keyDown('7');
+                tick(m, again);
+                m.keyUp('7');
+                tick(m, 200000);
+                const seen = calcSeen(m);
+                assert.ok(seen === '     0' || seen === '     7', `${version} ${down} ${up} ${again} ${when}: ${seen}`);
+                if (seen === '     7') count++;
+            }
+            return count;
+        });
+    }
+    assert.deepEqual(taken[CALCOLATRICE], [0, 1, 4, 15]);
+    patterns.forEach((pattern, i) => assert.ok(Math.abs(taken[CALCULATOR][i] - taken[CALCOLATRICE][i]) <= 1, `${pattern}: ${taken[CALCULATOR]}`));
+});
+
 test('the electronic calculator takes a sum up to some 4 ms less than the original and AM up to 17 ms less, but a sum that is OVR up to 4 ms more; a product, a quotient and AM or MM with an operation pending up to 0.10 s, 0.11 s and 0.17 s, against 0.07, 0.06 and 0.09; and 0.02 to 0.06 s for each further round of a quotient over 99999, against 4 ms', () => {
     // The times are from the key going down to the result shown, and are
     // held to the figures the top gives, not to the cycle: a byte more or
@@ -4241,8 +4319,12 @@ test('the electronic calculator stops at HLT and goes on at RUN as the original,
         seed = (seed * 1103515245 + 12345) % 2147483648;
         return Math.floor((seed / 2147483648) * n);
     };
-    for (let trial = 0; trial < 12; trial++) {
-        const when = random(120000);
+    // The two moments after the twelve are the ones at which a review
+    // found a planted defect seen by one trial alone: the signs kept where
+    // the monitor saves the registers, and a RUN in the middle of another
+    // key's looks passed over.
+    const moments = Array.from({ length: 12 }, () => random(120000)).concat([8947, 71646, 9000, 71000]);
+    for (const when of moments) {
         const after = [];
         for (const version of [CALCOLATRICE, CALCULATOR]) {
             const m = calcBoard(version);
@@ -4258,6 +4340,75 @@ test('the electronic calculator stops at HLT and goes on at RUN as the original,
             after.push([calcSeen(m), ...calcKeys(m, '= RM')].join(','));
         }
         assert.equal(after[1], after[0], `HLT ${when} cycles after 5 went down`);
+    }
+    // The count of digits is kept through HLT and RUN: the 5 held at HLT,
+    // the RUN passed over, and five digits more stop at the fifth.
+    const counted = [CALCOLATRICE, CALCULATOR].map((version) => {
+        const m = calcBoard(version);
+        calcKeys(m, 'CL SM 12 + 3');
+        m.keyDown('5');
+        tick(m, 60000);
+        m.hlt();
+        tick(m, 100000);
+        m.keyUp('5');
+        tick(m, 100000);
+        press(m, 'Enter');
+        tick(m, 300000);
+        return [calcSeen(m), ...calcKeys(m, '1 2 3 4 5 =')];
+    });
+    assert.deepEqual(counted[1], counted[0]);
+    assert.deepEqual(counted[0], ['    35', '   351', '  3512', ' 35123', ' 35123', ' 35123', ' 35135']);
+});
+
+test('the electronic calculator reads a key up to some 2 ms sooner or later than the original, by the moment it goes down, so HLT between the two reads leaves the key to one and not the other; and both pass over the RUN after HLT when a key was still down at HLT', () => {
+    // A 1 down some cycles after CL SM, HLT some cycles after that, the 1
+    // let go under the monitor, RUN: the one that had read the 1 shows it;
+    // the other had not, and passes over the RUN as the 1 still down.
+    for (const [wait, halt, reader] of [[0, 10500, CALCOLATRICE], [1000, 11000, CALCULATOR]]) {
+        const shown = [CALCOLATRICE, CALCULATOR].map((version) => {
+            const m = calcBoard(version);
+            calcKeys(m, 'CL SM');
+            tick(m, wait);
+            const { read } = calcPlacesOf(version);
+            m.keyDown('1');
+            const down = m.cpu.cycles;
+            let readAt = null;
+            while (m.cpu.cycles - down < halt) {
+                m.cpu.step();
+                if (m.cpu.PC === read && readAt === null) readAt = m.cpu.cycles - down;
+            }
+            assert.equal(readAt !== null, version === reader, `${version}: read at ${readAt}`);
+            m.hlt();
+            tick(m, 100000);
+            m.keyUp('1');
+            tick(m, 100000);
+            press(m, 'Enter');
+            tick(m, 300000);
+            return [calcSeen(m), ...calcKeys(m, 'RM')];
+        });
+        assert.deepEqual(shown, [CALCOLATRICE, CALCULATOR].map((version) => [version === reader ? '     1' : '     0', '     0']), `${wait} ${halt}`);
+    }
+    // The same 1 held until it is shown: at RUN both show it, and RM
+    // shows that the RUN was passed over, not taken for AM. Let go before
+    // HLT, it is AM in both.
+    for (const [before, memory] of [[false, '     0'], [true, '     1']]) {
+        for (const version of [CALCOLATRICE, CALCULATOR]) {
+            const m = calcBoard(version);
+            calcKeys(m, 'CL SM');
+            m.keyDown('1');
+            tick(m, 200000);
+            if (before) {
+                m.keyUp('1');
+                tick(m, 100000);
+            }
+            m.hlt();
+            tick(m, 100000);
+            m.keyUp('1');
+            tick(m, 100000);
+            press(m, 'Enter');
+            tick(m, 300000);
+            assert.deepEqual([calcSeen(m), calcPress(m, 'RM')], ['     1', memory], `${version}, let go ${before ? 'before' : 'after'} HLT`);
+        }
     }
 });
 

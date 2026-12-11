@@ -184,6 +184,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gains eleven tests.
 
 ### Fixed
+- The calculator's tests gain what a review that planted defects found
+  missing (#95): minus by minus, a sign's byte above 1, what OVR and
+  Error leave behind, numbers of six digits at the edges of the faults,
+  the cases only one random sequence caught, a key that bounces, RAM that
+  is not zeros at RUN, the RUN that starts it seen as AM by the next
+  digit, the count of digits kept through HLT and RUN, and HLT at the two
+  moments where one trial alone caught a defect. A new test shows that
+  the Amico version reads a key up to some 2 ms sooner or later than the
+  original, by the moment it goes down, so HLT between the two reads
+  leaves the key to one and not the other, and that both pass over the
+  RUN after HLT when a key was still down at HLT; the top says both.
 - The calculator's tests of time hold it to the figures at its top, not to
   the cycle (#95). They pinned cycle counts that any harmless byte moved,
   as a review found by adding two that nothing reads; they now hold each
