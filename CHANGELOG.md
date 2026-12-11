@@ -135,6 +135,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as the instruction's at PC when the read was made, which for the `RTS`
   at `$02CB` is already past the program; reads are now the instruction's
   that began the step, and the stack shows among them.
+- A race of `horses.amico` against the original with a horse on the
+  second digit at a lap (#94). The lap moves every digit's pattern on,
+  the second's too; no race the tests ran had a horse there at a lap, so
+  a lap that left the second digit as it was passed them all. The race
+  with the top and middle horses whipped from the random bytes of 1 has
+  one, and the test now counts it.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

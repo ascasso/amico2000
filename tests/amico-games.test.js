@@ -3281,13 +3281,23 @@ test('La corsa dei cavalli plays as the original, step for step and on the displ
         [1, (n) => (n > 40 && n < 120 ? ['r', 'Enter', '+'] : [])],
         [3, () => ['6']],
         [1, () => ['6', '5', '4']],
-        [2, () => ['d', 'c', 'b']]
+        [2, () => ['d', 'c', 'b']],
+        // Two whipped and one left alone, which falls behind: at a lap it
+        // is on the second digit, which the lap moves on too.
+        [1, () => ['6', '5']]
     ];
     let broke = 0;
     let mended = 0;
+    let lappedOnSecond = 0;
     plans.forEach(([seed, keys]) => {
         const { original } = horsesBoth({ seed: horsesSeed(seed), keys });
         let last = [0, 0, 0];
+        // A step whose laps differ from the one before is a lap; the
+        // track before it, its digits' patterns, shows who was where.
+        original.steps.forEach((step, i) => {
+            const [before, after] = [original.steps[i - 1], step].map((s) => s && s.split(' '));
+            if (before && before[5] !== after[5] && before[4].slice(2, 4) !== '80') lappedOnSecond++;
+        });
         for (const step of original.steps) {
             const [h, , , broken] = step.split(' ').map(Number);
             if (broken && !last[h]) broke++;
@@ -3296,6 +3306,7 @@ test('La corsa dei cavalli plays as the original, step for step and on the displ
         }
     });
     assert.ok(broke >= 8 && mended >= 8, `${broke} broken, ${mended} mended`);
+    assert.ok(lappedOnSecond > 0, 'no lap with a horse on the second digit');
     // Started as the page has it, AD 0200 RUN: three horses on the left.
     const m = amicoBoard(HORSES_AMICO.file);
     runFrom(m, '0200');
