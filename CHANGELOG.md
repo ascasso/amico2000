@@ -184,6 +184,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gains eleven tests.
 
 ### Fixed
+- The calculator's tests of time hold it to the figures at its top, not to
+  the cycle (#95). They pinned cycle counts that any harmless byte moved,
+  as a review found by adding two that nothing reads; they now hold each
+  figure to the precision the top gives it, for every digit, not the 7
+  alone. The top pairs each figure with the keys that reach it, gives the
+  key's and the digit's times by the key, says that a sum that is OVR is
+  slower than the original's, and that the times hold for the code as it
+  lies: a page crossed by the pause's loop would add 2 ms.
 - Tests of the three supplement programs read on 2026-12-10 that could
   run for ever no longer do (#93, #94, #95). Six loops over the processor
   in `tests/manual-games.test.js` and `tests/amico-games.test.js` had no

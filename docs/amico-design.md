@@ -651,7 +651,7 @@ beyond its seven digits. The steps a
 key takes are a table, read by one loop, since Amico has no routines to
 call. It is up to twice as slow as the original in a product, a quotient
 and AM or MM, 0.17 s at most and more for a quotient divided again, and
-as quick as the original in a key and a sum.
+within a few milliseconds of it in a key and a sum.
 
 ## How a Step Is Done
 

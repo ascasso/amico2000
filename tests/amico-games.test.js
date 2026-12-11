@@ -4126,16 +4126,32 @@ function calcTimes(version, keys, key) {
     return times;
 }
 
-test('the electronic calculator looks at the keys every 4,312 cycles where the original looks every 4,217, takes a key 12.9 ms after it goes down where the original takes it at 12.6, and shows a digit at 40.8 ms as the original does, the digits dark between', () => {
-    const original = calcTimes(CALCOLATRICE, 'CL', '7');
-    const amico = calcTimes(CALCULATOR, 'CL', '7');
-    assert.equal(original.pass, 4217);
-    assert.equal(amico.pass, 4312);
-    assert.ok(original.read > 12500 && original.read < 12700, String(original.read));
-    assert.ok(amico.read > 12800 && amico.read < 13000, String(amico.read));
-    assert.ok(original.shown > 40700 && original.shown < 40900, String(original.shown));
-    assert.ok(amico.shown > 40700 && amico.shown < 40900, String(amico.shown));
-    assert.ok(original.dark && amico.dark);
+test('the electronic calculator looks at the keys every 4,312 cycles where the original looks every 4,217, reads a key that goes down as a look begins 12.7 to 13.0 ms after, by the key, where the original reads it at 12.6, and shows its digit at 40.5 to 40.9 ms, where the original shows it at 40.7 to 40.8, the digits dark between', () => {
+    const reads = { [CALCOLATRICE]: [], [CALCULATOR]: [] };
+    const shows = { [CALCOLATRICE]: [], [CALCULATOR]: [] };
+    for (let digit = 0; digit < 10; digit++) {
+        for (const version of [CALCOLATRICE, CALCULATOR]) {
+            const times = calcTimes(version, 'CL', String(digit));
+            assert.equal(times.pass, version === CALCOLATRICE ? 4217 : 4312, version);
+            reads[version].push(times.read);
+            shows[version].push(times.shown);
+            // From the read to the showing the digits are dark, the
+            // original's pause; the original lights an 8 or a 9 a little
+            // before the showing this measures.
+            if (version === CALCULATOR || digit < 8) assert.ok(times.dark, `${version} ${digit}`);
+        }
+    }
+    // Within the figures the top gives, to a twentieth of a millisecond:
+    // a byte more or less in the program moves them by a few cycles.
+    const within = (list, least, most) => list.forEach((cycles) => assert.ok(cycles > least - 50 && cycles < most + 50, `${list}`));
+    within(reads[CALCOLATRICE], 12600, 12650);
+    within(reads[CALCULATOR], 12700, 13000);
+    within(shows[CALCOLATRICE], 40700, 40850);
+    within(shows[CALCULATOR], 40500, 40900);
+    // The 7, as the top gives it: read at 12.9 ms against 12.6, and shown
+    // at 40.8 ms in both.
+    within([reads[CALCULATOR][7]], 12900, 12900);
+    within([shows[CALCULATOR][7], shows[CALCOLATRICE][7]], 40800, 40800);
 });
 
 test('the electronic calculator loses a key let go before its third look and takes one held as one press, as the original, at nearly the same moments: a key down for 10,000 to 13,000 cycles is taken as often in both, give or take one moment in fifteen', () => {
@@ -4163,30 +4179,46 @@ test('the electronic calculator loses a key let go before its third look and tak
     assert.equal(taken[CALCULATOR][4], 15);
 });
 
-test('the electronic calculator takes a sum a little quicker than the original, and a product, a quotient and AM or MM up to twice as long: 0.10 s, 0.11 s and 0.17 s at most against 0.07, 0.06 and 0.09, and some 0.06 s more for each round a quotient over 99999 is divided again', () => {
+test('the electronic calculator takes a sum up to some 4 ms less than the original and AM up to 17 ms less, but a sum that is OVR up to 4 ms more; a product, a quotient and AM or MM with an operation pending up to 0.10 s, 0.11 s and 0.17 s, against 0.07, 0.06 and 0.09; and 0.02 to 0.06 s for each further round of a quotient over 99999, against 4 ms', () => {
+    // The times are from the key going down to the result shown, and are
+    // held to the figures the top gives, not to the cycle: a byte more or
+    // less in the program moves them by a few cycles. The longest cases
+    // were found by search; this holds them, not that none is longer.
     const shown = (version, keys, key) => calcTimes(version, 'CL SM ' + keys, key).shown;
-    for (const [keys, key] of [['9 + 9', '='], ['9 - 9', '='], ['99999 +/- + 99999 +/-', '='], ['99744 +/- SM CL 99744 +/- +', 'AM']]) {
-        const original = shown(CALCOLATRICE, keys, key);
-        const amico = shown(CALCULATOR, keys, key);
-        assert.ok(amico < original && amico > original - 17000, `${keys} ${key}: ${original} against ${amico}`);
+    const sums = [
+        ['9 + 9', '=', 0, 4500], ['9 - 9', '=', 0, 4500], ['99999 +/- + 99999 +/-', '=', 0, 4500], ['0 + 99986', '=', 3000, 4500],
+        ['99744 +/- SM CL 99744 +/- +', 'AM', 15000, 18000],
+        // OVR, which the original finds sooner.
+        ['99915 - 842 +/-', '=', -4500, -3000], ['50000 +', '=', -4500, 0],
+    ];
+    for (const [keys, key, least, most] of sums) {
+        const less = shown(CALCOLATRICE, keys, key) - shown(CALCULATOR, keys, key);
+        assert.ok(less > least && less < most, `${keys} ${key}: ${less} cycles less`);
     }
-    // The longest: a product by the memory's 999999, a product and a
-    // quotient of 99999, and MM with such a quotient pending.
+    // The longest, in seconds to the hundredth, the original's then the
+    // Amico version's: products, the second the memory's 999999 by the
+    // display's under MM; quotients; AM and MM with an operation pending,
+    // a quotient the longest; and a quotient over 99999 divided again,
+    // four rounds, the longest, and under MM.
+    const seconds = (cycles) => (cycles / 1e6).toFixed(2);
     for (const [keys, key, original, amico] of [
-        ['1 x 1 = 999999 SM', 'MM', 66844, 104433], ['CL 99999 x 99999', '=', 49674, 91761],
-        ['CL 99999 : 1', '=', 54609, 105935], ['1 x 1 = 999999 SM CL 99999 : 1', 'MM', 81118, 169491],
-        ['CL 99999 SM CL 99999 :', 'MM', 85911, 111797],
-        // A quotient over 99999 divided again: four rounds, and four under
-        // MM, the longest.
-        ['9 x 1 = 99936 : 2', '=', 65455, 249426], ['1 x 1 = 999999 SM CL 9 x 1 = 99936 : 2', 'MM', 90554, 311794],
+        ['CL 99999 x 99999', '=', '0.05', '0.09'], ['1 x 1 = 999999 SM', 'MM', '0.07', '0.10'],
+        ['CL 99999 : 1', '=', '0.05', '0.11'], ['1 x 1 = 999999 : 99999', '=', '0.06', '0.06'],
+        ['1 x 1 = 999999 SM CL 99999 x 9', 'MM', '0.07', '0.12'],
+        ['1 x 1 = 999999 SM CL 99999 : 1', 'MM', '0.08', '0.17'], ['CL 99999 SM CL 99999 :', 'MM', '0.09', '0.11'],
+        ['9 x 1 = 99936 : 2', '=', '0.07', '0.25'], ['1 x 1 = 999999 SM CL 9 x 1 = 99936 : 2', 'MM', '0.09', '0.31'],
     ]) {
-        assert.equal(shown(CALCOLATRICE, keys, key), original, keys);
-        assert.equal(shown(CALCULATOR, keys, key), amico, keys);
+        assert.equal(seconds(shown(CALCOLATRICE, keys, key)), original, `${keys} ${key}, the original`);
+        assert.equal(seconds(shown(CALCULATOR, keys, key)), amico, `${keys} ${key}`);
     }
+    // A round more: 800000 : 2 is four rounds, 200000 : 2 two.
+    const rounds = (version) => (shown(version, '8 x 1 = 00000 : 2', '=') - shown(version, '2 x 1 = 00000 : 2', '=')) / 2;
+    assert.ok(Math.abs(rounds(CALCOLATRICE) - 3700) < 500, String(rounds(CALCOLATRICE)));
+    assert.ok(rounds(CALCULATOR) > 15000 && rounds(CALCULATOR) < 25000, String(rounds(CALCULATOR)));
     // A quotient over 99999 with something left over, which the original
-    // does not end: by 2, and by 2 under MM.
-    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 : 2', '='), 109856);
-    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 SM : 2', 'MM'), 170558);
+    // does not end: OVR in one round, by 2, and by 2 under MM.
+    assert.equal(seconds(shown(CALCULATOR, '1 x 1 = 999999 : 2', '=')), '0.11');
+    assert.equal(seconds(shown(CALCULATOR, '1 x 1 = 999999 SM : 2', 'MM')), '0.17');
 });
 
 test('the electronic calculator stops at HLT and goes on at RUN as the original, the RUN still down taken for AM, which does the pending operation into the memory', () => {
