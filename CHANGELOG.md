@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A specification of Amico, `compiler/specification.md`, beside its README
+  (#104). It says which texts are programs: the grammar, in the W3C's EBNF
+  from its characters to its blocks, and the rules a program keeps beyond
+  it, each with the compiler's words, with the limits of size and memory
+  apart, the refusals of shape and the one warning. It is normative on
+  which programs are valid, and the README stays normative on what a valid
+  program does, as the owner decided on 2026-12-10; the two link to each
+  other, and `docs/amico-design.md` records the three decisions. It writes
+  down what the compiler did and the README never said: a lone carriage
+  return and Unicode's line and paragraph separators end a line,
+  indentation means nothing, and `at` and `segments` are names outside a
+  declaration. The README no longer says that a constant may stand
+  wherever a literal may: `call` and `byte ... at` take an address only as
+  a number, and the README now lists where a constant does stand. The
+  limit on page zero is stated on the compiled program, as the limit on
+  size is: 96 bytes, the two that the routine of `keypad.press()` works in
+  among them, and none for a variable that no instruction takes from
+  memory; the README says of those 96 that the routine's two are among
+  them. The compiler is unchanged.
+- `tests/amico-specification.test.js`, which reads the specification's
+  grammar and tables out of the document, through a recogniser and a maker
+  of random texts in `tests/helpers/amico-grammar.js`, and holds the
+  compiler to its one sentence: `amicoc` accepts a program if and only if
+  it derives from the grammar and breaks none of the rules and limits
+  listed (#104). Every example, the README's programs, the strings of the
+  compiler's tests and 300 of the differential test's programs derive;
+  each of the 147 mistakes of the corpus is in a table and is refused for
+  its shape, or by a rule or a limit, as the grammar has it, and so is
+  each of the 70 lines that are nearly statements; random derivations of
+  thirteen kinds of statement and declaration compile or are refused by a
+  rule or a limit; over 3,555 code units the grammar's spaces, line ends, comments,
+  names, numbers and alphabet are the compiler's; its words are the
+  compiler's; and the programs above, their pieces spread apart or
+  squeezed together, are still programs to both. The limit on page zero is
+  held at its edge, from both sides, by the bytes the compiled program
+  keeps: 96 variables fit and 97 do not, 94 and a `keypad.press()` fit and
+  95 do not, and 200 that no instruction takes from memory fit. No copy of
+  the grammar is kept in the test. AGENTS.md adds the specification and
+  its test to what a new construct changes.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added

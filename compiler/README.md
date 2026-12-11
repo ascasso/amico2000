@@ -9,6 +9,12 @@ Amico is new. It was written for this project in 2026; it is not ASEL's
 software and was never part of the machine. What was decided for it, and
 what is planned, is in [docs/amico-design.md](../docs/amico-design.md).
 
+This is the reference: what a program does, with examples. Which texts are
+programs at all is in [the specification](specification.md), the language's
+grammar and the rules a program keeps beyond it, each with the compiler's
+words. Where the two differ about whether a program is valid the
+specification is right; about what a valid program does, this README is.
+
 The same compiler also runs in a browser, on the site's
 [page for Amico](https://ascasso.github.io/amico2000/amico.html), which
 shows a program line by line beside its instructions and hands it to the
@@ -360,7 +366,7 @@ one value. A literal above 255 is refused. Arithmetic wraps modulo 256.
 | `next` | Go round the `loop` or `for` the statement is in again, at once. See Loops. |
 | `decimal` | Count in decimal: in the enclosed statements `+` and `-` take a byte as two decimal digits, so that `$59 + 1` is `$60`. Close with `end`. See Decimal. |
 | `stop` | Jump to the monitor's reset entry. Reaching the end of a program does the same. The monitor then puts its own address and data on the displays, `0000` and the byte there, so whatever the program was showing is gone. To end with a result showing, end with `display.hold()`. |
-| `const start = 21` | Name a byte. The name may then stand wherever a literal may: as an operand, on the right of a comparison, as a table's index or last index, and in a table's formula. Another constant may be given in place of the literal. Declare it before executable statements. A constant cannot be assigned to. |
+| `const start = 21` | Name a byte. The name may then stand in place of a literal: as an operand, on the right of a comparison, as a table's index or last index, among a table's bytes, in a table's formula, as a row's count and at either end of a `for`. It cannot stand for an address: `call` and `byte ... at` take an address only as a number. Another constant may be given in place of the literal. Declare it before executable statements. A constant cannot be assigned to. |
 | `byte sum at $04` | Give a memory location a name. Reading the name reads that byte and assigning to it writes it, each time. Declare it before executable statements. See Memory and ports. |
 | `byte segment[6] at $8f` | Give a row of bytes a name: here six, from `$8F`. `segment[2]` is the third of them, to read or to assign to. A literal index is checked and costs what a single byte costs; a variable index is not checked, and goes through X. A row has 1 to 256 bytes, and the count may be a constant. |
 | `call $ff7e` | Call the routine at an address. When it comes back nothing is taken to be known: not what is in A, and not which way the routine has left Port A, so the next key read sets that again. Decimal mode is cleared, in case the routine set it; inside a `decimal` block it is cleared for the call and set again after it. See Memory and ports. |
@@ -816,7 +822,9 @@ its end: the cassette PROM's
 routines lose the last byte of a block one byte longer than a whole number of
 pages, and their checksum does not notice. The emulator's Instant cassette
 hides that; its Real time cassette and a board do not. Program variables
-that require storage occupy `$20-$7F` in zero page. The 6502 hardware stack,
-monitor and cassette workspaces, and interrupt vectors keep their own locations.
+that require storage occupy `$20-$7F` in zero page: 96 bytes, the two that
+the routine of `keypad.press()` works in among them, in a program that calls
+it. The 6502 hardware stack, monitor and cassette workspaces, and interrupt
+vectors keep their own locations.
 The first compiler targets the original 1 KB configuration. Its types and
 control flow cover byte calculations, tables, and keypad programs.

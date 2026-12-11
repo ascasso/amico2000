@@ -395,6 +395,13 @@ const MISTAKES = [
     {
         source: lines(...Array.from({ length: 97 }, (_, i) => `v${i} = ${i}`), ...Array.from({ length: 97 }, (_, i) => `display.data = v${i}`)),
         message: 'Program exceeds 96 bytes of variable storage.'
+    },
+    // 95 names, the first a key waited for: refused with a byte to spare by
+    // the count of names, because the routine of keypad.press() works in two
+    // bytes of its own, and they are among the 96.
+    {
+        source: lines('v0 = keypad.press()', ...Array.from({ length: 94 }, (_, i) => `v${i + 1} = ${i + 1}`), ...Array.from({ length: 95 }, (_, i) => `display.data = v${i}`)),
+        message: 'Program exceeds 96 bytes of variable storage.'
     }
 ];
 
