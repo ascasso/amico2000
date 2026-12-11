@@ -69,9 +69,13 @@ Quoted as printed, with the page of the data book.
   bit 7 and Port B bits 0, 5, 6 and 7. See Cassette Sound Format in
   `AGENTS.md`.
 - **A mode word clears the outputs.** A mode-set write to `$FD03` clears
-  the output latches of Ports A, B and C, including when the same mode is
-  selected again. A bit set/reset word does not clear them. Neither ROM
-  depends on the clearing: each writes the ports afresh after every mode word.
+  the output latches of Ports A, B and C (#75). A bit set/reset word does
+  not clear them. The sheet says only "whenever the mode is changed"; the
+  emulator clears them at every mode-set word, the same mode written again
+  included. That is a reading of the sheet, taking any mode-set word to
+  set the mode afresh, and has not been seen on a chip. Neither ROM
+  depends on the clearing: each writes the ports afresh after every mode
+  word.
 - **The control register cannot be read.** `$FD03` returns `$FF` as a
   placeholder; the value on the undriven bus remains to be modelled (#99).
   Nothing in the ROMs reads it.

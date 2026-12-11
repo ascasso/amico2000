@@ -42,6 +42,10 @@ test('a reset leaves Port B an input, and its floating lines select no digit and
     assert.notEqual(amico.cpu.read(PORT_A) & 0x7F, 0x7F, 'now the 5 is heard');
 });
 
+// The data sheet says the output registers are reset "whenever the mode is
+// changed" (page 3-104). The emulator takes every mode-set word to set the
+// mode afresh, the same word again included; that is its reading of the
+// sheet, not seen on a chip (docs/8255-data-sheet.md).
 test('even rewriting the same mode word clears every output latch (#75)', () => {
     const amico = bootedMachine();
     const aliasedControl = 0xFDFF;

@@ -7,13 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- The 8255 emulation now clears the Port A, B and C output latches whenever
-  a mode-set word is written, including when the selected mode is unchanged;
-  a Port C bit set/reset command leaves them alone. Reads of the write-only
-  control register now return `$FF` as a placeholder until open-bus behavior
-  is modelled (#99). Port A output reads remain unresolved in #88 (#75).
-
 ### Added
 - A specification of Amico, `compiler/specification.md`, beside its README
   (#104). It says which texts are programs: the grammar, in the W3C's EBNF
@@ -56,6 +49,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its test to what a new construct changes.
 
 ### Fixed
+- The 8255 emulation now clears the Port A, B and C output latches whenever
+  a mode-set word is written; a Port C bit set/reset command leaves them
+  alone. The data sheet says the output registers are reset "whenever the
+  mode is changed"; the emulator clears them at every mode-set word, the
+  same mode written again included, which is a reading of the sheet and has
+  not been seen on a chip. Reads of the write-only control register now
+  return `$FF` as a placeholder until open-bus behavior is modelled (#99).
+  Port A output reads remain unresolved in #88 (#75).
 - A program sent from the Amico page, reached by way of a guide, no longer
   opens a second emulator (#69). The home page opened the two guides
   without their opener, so the guide's window could not keep the emulator
