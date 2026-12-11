@@ -3418,3 +3418,208 @@ test('La corsa dei cavalli is the size its top gives, below the vectors at 03FC'
     assert.match(source, new RegExp(`^# ${binary.length} bytes, where the original is 243:`, 'm'));
     assert.ok(origin + binary.length <= 0x03fc);
 });
+
+// ---- Target shooting -------------------------------------------------------
+
+const TARGET = 'target.amico';
+const TIRO = 'tiro-al-bersaglio-0200.hex';
+
+/**
+ * A game from $0200, noted pass by pass: both write the 8255's mode word
+ * $89 once a pass, before they light the six digits, and the monitor's
+ * SCAND1 does at each showing of the hits at the end. At each, the six
+ * patterns written to Port A since the last, $D0-$D7 and the hits at $F9
+ * are noted, and the cycle. `plan` is [from, to, key]: the key is held
+ * from one pass to another. `poke` goes into memory first.
+ */
+function targetGame(m, plan, passes, poke = {}) {
+    for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
+    const seen = [];
+    const at = [];
+    let patterns = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfd03 && value === 0x89) {
+            const n = seen.length;
+            for (const [from, to, key] of plan) {
+                if (n === from) m.keyDown(key);
+                if (n === to) m.keyUp(key);
+            }
+            const mem = m.cpu.memory;
+            seen.push(`${hex(patterns)} ${hex(mem.slice(0xd0, 0xd8))} ${hex([mem[0xf9]])}`);
+            at.push(m.cpu.cycles);
+            patterns = [];
+        }
+        if (address === 0xfd00) patterns.push(value);
+        return write(address, value);
+    };
+    m.cpu.PC = 0x0200;
+    const end = m.cpu.cycles + passes * 14000;
+    while (seen.length < passes && m.cpu.cycles < end) m.cpu.step();
+    m.cpu.write = write;
+    return { m, seen, at };
+}
+
+function targetBoth(plan, passes, poke) {
+    return {
+        original: targetGame(boardWith(TIRO), plan, passes, poke),
+        amico: targetGame(amicoBoard(TARGET), plan, passes, poke)
+    };
+}
+
+function sameTarget({ original, amico }, what = '') {
+    assert.equal(amico.seen.length, original.seen.length, what);
+    assert.equal(firstDifference(original.seen, amico.seen), '', what);
+}
+
+/** Twenty shots, one every `every` passes from pass 311. */
+const targetShots = (every = 64) => Array.from({ length: 20 }, (_, i) => [311 + every * i, 314 + every * i, i % 2 ? '7' : '5']);
+
+test('target shooting plays as the original, pass for pass: a game of twenty shots, three of them hits, the end, and RUN again', () => {
+    const plan = [...targetShots(), [1700, 1704, '5'], [1720, 1724, 'Enter']];
+    const both = targetBoth(plan, 2000);
+    sameTarget(both);
+    const { m, seen } = both.amico;
+    // The hits on the leftmost digit, all its segments lit, which is lit
+    // last: a pass's patterns are noted at the next.
+    const hits = seen.filter((pass) => pass.startsWith('0000000000ff')).length;
+    assert.ok(hits >= 3 * 12, String(hits));
+    assert.equal(seen[1699].slice(-2), '03');
+    assert.equal(seen[1999].slice(-2), '00', 'RUN plays again');
+    assert.match(seen[1999], / 13ff/, 'twenty shots again, none in flight');
+    // Started with AD 0200 RUN, RUN still down: the digits dark, and the
+    // end as the original's, 0000 and the hits.
+    const keyed = amicoBoard(TARGET);
+    runFrom(keyed, '0200');
+    tick(keyed, 100000);
+    assert.deepEqual(keyed.getDisplay(), [0, 0, 0, 0, 0, 0]);
+    // Twenty shots, each when the last has gone.
+    for (let shot = 0; shot < 20; shot++) {
+        while (keyed.cpu.memory[0xd1] < 0x80) tick(keyed, 12763);
+        press(keyed, shot % 2 ? '7' : '5', 30000);
+    }
+    tick(keyed, 2e6);
+    assert.match(shown(keyed), /^0000[0-9]{2}$/);
+    assert.equal(m.cpu.memory[0xd0], 0x13);
+});
+
+test('target shooting keeps the original\'s faults: no shot for a function key, none for a key pressed while a shot flies, and a hit\'s shot stays with the target', () => {
+    const plan = [
+        // Each function key, then 5 held through a shot and long after.
+        [20, 22, 'ArrowUp'], [30, 32, 'ArrowDown'], [40, 42, '+'], [50, 52, 'Enter'], [60, 62, 'r'],
+        [100, 300, '5'],
+        // 7 pressed while the shot flies and held until it is gone: no shot.
+        [120, 200, '7'],
+        // The hit: 5 again, and 7 while the shot goes on with the target.
+        [311, 314, '5'], [362, 365, '7']
+    ];
+    const both = targetBoth(plan, 420);
+    sameTarget(both);
+    const { seen } = both.amico;
+    const shotsLeft = (n) => seen[n].split(' ')[1].slice(0, 2);
+    assert.equal(shotsLeft(99), '13', 'no function key fired');
+    assert.equal(shotsLeft(299), '12', 'one shot for 5 held, none for 7');
+    assert.equal(shotsLeft(419), '11', 'the hit; 7 during it did not fire');
+    assert.equal(seen[419].slice(-2), '01');
+});
+
+test('target shooting plays as the original under keys pressed at random, every key, game after game', () => {
+    let seed = 20261210;
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    const keys = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'r', 'Enter'];
+    for (let game = 0; game < 4; game++) {
+        const plan = [];
+        for (let pass = 5; pass < 2900;) {
+            const hold = 1 + random(30);
+            plan.push([pass, pass + hold, keys[random(keys.length)]]);
+            pass += hold + 1 + random(50);
+        }
+        sameTarget(targetBoth(plan, 3000), `game ${game}`);
+    }
+});
+
+test('target shooting makes the original\'s targets from any bytes at $91-$96 and $D3-$D8 when RUN starts it, the carries of the sum among them', () => {
+    let seed = 1980;
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    const pokes = [];
+    // The sum $92 + $95 + 1 + $96 at its edges: no carry, a carry from the
+    // first sum, one from the 1, and $FF and $FF.
+    for (const [r92, r95, r96] of [[0, 0, 0], [0x80, 0x80, 0x01], [0x7f, 0x80, 0x00], [0xff, 0xff, 0xff], [0x01, 0xfe, 0x40]]) {
+        pokes.push({ 0x92: r92, 0x95: r95, 0x96: r96 });
+    }
+    for (let i = 0; i < 20; i++) {
+        const poke = {};
+        for (const at of [0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8]) poke[at] = random(256);
+        pokes.push(poke);
+    }
+    const paces = new Set();
+    for (const poke of pokes) {
+        const both = targetBoth([], 700, poke);
+        sameTarget(both, JSON.stringify(poke));
+        for (const pass of both.amico.seen) paces.add(pass.split(' ')[1].slice(6, 8));
+    }
+    assert.ok(paces.size >= 12, [...paces].join(' '));
+});
+
+test('target shooting takes 12 to 40 cycles more than the original for a pass of the game, 105 to 116 more for one that makes a target, and 2 more for a showing of the hits', () => {
+    const more = { make: new Set(), other: new Set(), end: new Set() };
+    let seed = 3;
+    const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
+    const keys = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'r'];
+    const atRandom = [];
+    for (let pass = 5; pass < 2400;) {
+        const hold = 1 + random(40);
+        atRandom.push([pass, pass + hold, keys[random(keys.length)]]);
+        pass += hold + 1 + random(60);
+    }
+    for (const plan of [targetShots(), targetShots(70), atRandom]) {
+        const { original, amico } = targetBoth(plan, 2500);
+        sameTarget({ original, amico });
+        for (let i = 0; i + 1 < original.at.length; i++) {
+            const extra = (amico.at[i + 1] - amico.at[i]) - (original.at[i + 1] - original.at[i]);
+            const state = original.seen[i].split(' ')[1];
+            const [shots, shot, target] = [0, 2, 4].map((at) => parseInt(state.slice(at, at + 2), 16));
+            // From the pass whose shot leaves with none left, it is the end.
+            if (shots >= 0x80 && shot >= 0x80) {
+                if (original.seen[i + 1] && original.seen[i + 1].split(' ')[0].length !== 12) more.end.add(extra);
+            } else {
+                more[target === 0xff ? 'make' : 'other'].add(extra);
+            }
+        }
+    }
+    const range = (set) => [Math.min(...set), Math.max(...set)];
+    // 40 is a hit with a key held, which keys at random do not always make.
+    assert.equal(range(more.other)[0], 12);
+    assert.ok(range(more.other)[1] >= 36 && range(more.other)[1] <= 40, String(range(more.other)));
+    assert.deepEqual(range(more.make), [105, 116]);
+    assert.deepEqual([...more.end], [2]);
+    // The original's passes, for the top's numbers.
+    const { original } = targetBoth([], 380);
+    assert.equal(original.at[2] - original.at[1], 12751);
+});
+
+test('target shooting leaves decimal mode clear at HLT after a hit, where the original leaves it set for the monitor to hand on; both lose the hits, each to a byte of its own wait', () => {
+    for (const [version, decimal, stops] of [[TIRO, 0x08, /^(028BD0|0289C6)$/], [TARGET, 0x00, /^(030CD0|030AA5|0308C6)$/]]) {
+        const m = version === TIRO ? boardWith(TIRO) : amicoBoard(TARGET);
+        targetGame(m, [[311, 314, '5']], 361);
+        // The hit is at the last digit lit; then the wait while it is lit.
+        while (m.cpu.memory[0xf9] === 0) m.cpu.step();
+        tick(m, 600);
+        assert.equal(m.cpu.flags.D << 3, decimal, version);
+        m.hlt();
+        tick(m, 200000);
+        assert.equal(m.cpu.memory[0xfd] & 0x08, decimal, version);
+        assert.match(shown(m), stops, version);
+        press(m, 'Enter');
+        tick(m, 100000);
+        assert.notEqual(m.cpu.memory[0xf9], 0x01, version);
+    }
+});
+
+test('target shooting is the size its top gives, below the vectors at 03FC', () => {
+    const source = fs.readFileSync(path.join(EXAMPLES, TARGET), 'utf8');
+    const { origin, binary } = compile(source);
+    assert.equal(origin, 0x0200);
+    assert.match(source, new RegExp(`^# ${binary.length} bytes against the original's 204,`, 'm'));
+    assert.ok(origin + binary.length <= 0x03fc);
+});

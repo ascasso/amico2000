@@ -606,6 +606,21 @@ and first `ADC` made by a comparison. And the original walks
 its twenty bytes with X and Y, which in Amico is a variable loaded at
 every use. Subroutines (issue #78) would bring it near its original.
 
+The tiro al bersaglio of Capitolo IX is 330 bytes against the original's
+204, below the vectors as the original is. It does what the original
+does in the same order, and the bytes go to three things. Amico has no
+carry, so the random number, the sum of three bytes and one with the
+carries going on, is worked out a byte at a time with the carry kept in
+a variable, 45 bytes where the original's are 9; and since a byte of a
+row cannot be an operand (#81), the three bytes are named one by one
+beside the row. Amico takes nothing it knows from the flags, so each
+`DEC` is followed by a load, and each test of a byte's sign is a `CMP
+#$80` where the original has `BPL` or `BMI`. And the digit and its
+pattern are variables in memory, where the original keeps them in X and
+A, and the digit's Port B value comes from a table, where the original
+counts Y down by two. None of it changes what a pass shows, and the time
+it costs is 12 to 40 cycles in a pass of 12,751.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to

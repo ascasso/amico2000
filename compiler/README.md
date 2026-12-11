@@ -81,13 +81,14 @@ Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
 fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
 elettronica, at the end of Capitolo VI, the master mind, and at the end
-of Capitolo VII, La corsa dei cavalli. Each written
+of Capitolo VII, La corsa dei cavalli, and at the end of Capitolo IX,
+the tiro al bersaglio. Each written
 again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
 two sevens, the number hunt, the maze, the 21, the tombola, the 21
-matchsticks, the master mind and the horse race against the
+matchsticks, the master mind, the horse race and the target shooting against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -335,6 +336,24 @@ What reading and running the originals found, faults included, is in the
   507 bytes, where the original is 243: it fits below the vectors, as the
   original does.
   [Original listing](../docs/manual-extraction/listings/corsa-dei-cavalli-0200.hex)
+- [target.amico](examples/target.amico) is the tiro al bersaglio, on page
+  89, the last of Capitolo IX. AD 0200 RUN: a target, the top bar and the
+  upper left one, crosses the displays from the right, and a hex key fires
+  a shot, which rises from the bottom bars to the top bar of the leftmost
+  digit. It hits only there, with the target, and lights all the digit's
+  segments. After twenty shots the displays show `0000` and the hits, in
+  decimal, until RUN plays again. It plays as the original, pass for pass,
+  with the original's numbers in the same bytes, `$D0-$D8`, `$91-$96` and
+  `$F9`, and makes the same targets from any bytes there. It keeps the
+  original's faults as part of the game: the function keys do not fire,
+  though the page says any key does; a key pressed while a shot flies is
+  lost; and HLT and RUN lose the hits. Amico has no carry, so the random
+  number is summed a byte at a time and a pass that makes a target is 105
+  to 116 cycles longer than the original's; any other pass of the game is
+  12 to 40 longer than its 12,751. Decimal mode is set only for the sum of
+  a hit, so HLT leaves it clear. 330 bytes, where the original is 204,
+  below the vectors.
+  [Original listing](../docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

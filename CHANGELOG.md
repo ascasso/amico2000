@@ -110,6 +110,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pressed while a shot flies is lost; and HLT and RUN lose the score. The
   listings' README has the whole, and `tests/manual-games.test.js` holds
   it in eight tests and pins its bytes.
+- Target shooting, the supplement's tiro al bersaglio written again in
+  Amico (#93): `compiler/examples/target.amico`, on the Amico page's menu
+  as "Target shooting" and "Il tiro al bersaglio". It plays as the
+  original, pass for pass, with the original's numbers in the same bytes,
+  makes the same targets from any bytes there, and keeps the original's
+  faults. What it does otherwise is at its top: its passes are 12 to 40
+  cycles longer, 105 to 116 where it makes a target, since Amico has no
+  carry for the random sum; and decimal mode is set for a hit's sum only,
+  so HLT leaves it clear. 330 bytes, below the vectors, against the
+  original's 204. `tests/amico-games.test.js` gains seven tests.
 
 ### Fixed
 - The 8255 emulation now clears the Port A, B and C output latches whenever

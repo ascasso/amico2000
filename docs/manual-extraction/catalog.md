@@ -77,3 +77,4 @@ rendered page images.
 | `tombola-0200.hex` | 51 | verified; starts at 0230, not at its first byte |
 | `calcolatrice-0200.hex` | 98-99 | verified; starts at 04DC, and a sum can be 256 out or pass 99999 |
 | `corsa-dei-cavalli-0200.hex` | 74 | verified; its keys are not the page's |
+| `tiro-al-bersaglio-0200.hex` | 89 | verified; the function keys do not fire, though the page says any key does |

@@ -1,15 +1,16 @@
 'use strict';
 
-// Twelve games of the Sperimentare supplement, as transcribed in
-// docs/manual-extraction/listings/, run on the emulated board with the
-// real monitor: from Appendice 2, Asteroidi (page 102), 21 fiammiferi
+// Fourteen games of the Sperimentare supplement and its calculator, as
+// transcribed in docs/manual-extraction/listings/, run on the emulated
+// board with the real monitor: from Appendice 2, the Calcolatrice
+// elettronica (pages 98 and 99), Asteroidi (page 102), 21 fiammiferi
 // (103), Il gioco del 21
 // (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
 // machine (111); from Capitolo V, La tombola elettronica (51), the
 // second program on side 2 of the kit's cassette; from Capitolo VI,
-// the master mind (62), its Programma 2; and from Capitolo VII, La corsa
-// dei cavalli (74). The README there says
+// the master mind (62), its Programma 2; from Capitolo VII, La corsa
+// dei cavalli (74); and from Capitolo IX, the tiro al bersaglio (89). The README there says
 // what reading and running them found; this holds the transcriptions to
 // it, so that a finding written wrong shows, and pins their bytes, so that
 // a byte changed by mistake shows.
@@ -22,7 +23,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the twelve listings are as long as the pages print them', () => {
+test('the fifteen listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -41,7 +42,7 @@ test('the twelve listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('tiro-al-bersaglio-0200.hex'), [[0x0200, 204]]);
 });
 
-test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the fifteen listings hold the bytes read off the page, three readings or more agreeing', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.

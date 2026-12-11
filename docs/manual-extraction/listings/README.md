@@ -1222,3 +1222,7 @@ neither #88 nor #99 touches it. Its timing is all its own loops. The first
 target and its speed come from RAM the program never sets, `$91-$96` and
 `$D4`, which a board fills with whatever it powers up with. Nothing was
 tried on a board.
+
+It was written again in Amico as `target.amico` (`compiler/examples/`).
+It keeps the original's rules, the faults above included, and says at
+its top what it does otherwise.
