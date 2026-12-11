@@ -141,6 +141,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a lap that left the second digit as it was passed them all. The race
   with the top and middle horses whipped from the random bytes of 1 has
   one, and the test now counts it.
+- Target shooting's tests now compare what the board shows, not only the
+  patterns the two programs write, and count hits past 9 (#93). A pass's
+  six digits, as the eye sees them over the pass, are compared with the
+  original's in every game the tests play, as the horse race's tests do;
+  a `target.amico` that lit its second and third digits the wrong way
+  round wrote the same patterns and passed. And a game with nine hits
+  before the first target's checks that the tenth makes `10`, not `0A`:
+  every test played three hits at most, so the `decimal` block could go.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

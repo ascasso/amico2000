@@ -3447,22 +3447,26 @@ const TIRO = 'tiro-al-bersaglio-0200.hex';
  * $89 once a pass, before they light the six digits, and the monitor's
  * SCAND1 does at each showing of the hits at the end. At each, the six
  * patterns written to Port A since the last, $D0-$D7 and the hits at $F9
- * are noted, and the cycle. `plan` is [from, to, key]: the key is held
- * from one pass to another. `poke` goes into memory first.
+ * are noted, and the cycle, and what the six digits showed since the
+ * last, as the eye sees them. `plan` is [from, to, key]: the key is held
+ * from one pass to another; a function for the key is called at `from`.
+ * `poke` goes into memory first.
  */
 function targetGame(m, plan, passes, poke = {}) {
     for (const [at, value] of Object.entries(poke)) m.cpu.memory[Number(at)] = value;
     const seen = [];
     const at = [];
+    const shows = [];
     let patterns = [];
     const write = m.cpu.write.bind(m.cpu);
     m.cpu.write = (address, value) => {
         if (address === 0xfd03 && value === 0x89) {
             const n = seen.length;
             for (const [from, to, key] of plan) {
-                if (n === from) m.keyDown(key);
+                if (n === from) typeof key === 'function' ? key(m) : m.keyDown(key);
                 if (n === to) m.keyUp(key);
             }
+            if (at.length) shows.push(hex(m.getDisplay(m.cpu.cycles - at[at.length - 1])));
             const mem = m.cpu.memory;
             seen.push(`${hex(patterns)} ${hex(mem.slice(0xd0, 0xd8))} ${hex([mem[0xf9]])}`);
             at.push(m.cpu.cycles);
@@ -3475,7 +3479,7 @@ function targetGame(m, plan, passes, poke = {}) {
     const end = m.cpu.cycles + passes * 14000;
     while (seen.length < passes && m.cpu.cycles < end) m.cpu.step();
     m.cpu.write = write;
-    return { m, seen, at };
+    return { m, seen, at, shows };
 }
 
 function targetBoth(plan, passes, poke) {
@@ -3488,6 +3492,9 @@ function targetBoth(plan, passes, poke) {
 function sameTarget({ original, amico }, what = '') {
     assert.equal(amico.seen.length, original.seen.length, what);
     assert.equal(firstDifference(original.seen, amico.seen), '', what);
+    // The patterns written are the same; so is what the board shows of
+    // them, digit by digit, a pass at a time.
+    assert.equal(firstDifference(original.shows, amico.shows), '', `${what} on the displays`);
 }
 
 /** Twenty shots, one every `every` passes from pass 311. */
@@ -3543,6 +3550,14 @@ test('target shooting keeps the original\'s faults: no shot for a function key, 
     assert.equal(shotsLeft(299), '12', 'one shot for 5 held, none for 7');
     assert.equal(shotsLeft(419), '11', 'the hit; 7 during it did not fire');
     assert.equal(seen[419].slice(-2), '01');
+});
+
+test('target shooting counts the hits in decimal past 9, as the original does', () => {
+    // Nine hits as a game would leave them, then the first target's hit.
+    const plan = [[311, 314, '5'], [330, null, (m) => { m.cpu.memory[0xf9] = 0x09; }]];
+    const both = targetBoth(plan, 380);
+    sameTarget(both);
+    assert.equal(both.amico.seen[379].slice(-2), '10');
 });
 
 test('target shooting plays as the original under keys pressed at random, every key, game after game', () => {
