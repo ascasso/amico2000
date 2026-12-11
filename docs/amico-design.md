@@ -603,8 +603,7 @@ series' review found; none found wrong code in an ordinary program.
 Not verified by anyone: that 64tass accepts the listing, since it is not
 installed, though Codex reports that a copy it had built assembled three
 listings to the compiler's bytes; and a real board, and with it a real
-8255A, which clears its output latches when a mode word is written, where
-the emulator does not.
+8255A. The emulator now also clears its output latches on a mode word (#75).
 
 ## History
 
@@ -725,9 +724,8 @@ Found sound, by the reviewers' own counts:
 Not verified: that 64tass accepts the listing, since it is not
 installed. Codex reports that a copy it had built assembled three
 listings to the compiler's bytes; the session that ran the check did
-not run it. Nor a real board, and with it a real 8255A, which clears
-its output latches when a mode word is written, where the emulator
-does not.
+not run it. Nor a real board and its 8255A. The emulator now also clears
+its output latches on a mode word (#75).
 
 The owner's decisions on it, the same day: record this; bring the
 random-program tester and the oracle into `tests/`, as a net under

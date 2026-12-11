@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The 8255 emulation now clears the Port A, B and C output latches whenever
+  a mode-set word is written, including when the selected mode is unchanged;
+  a Port C bit set/reset command leaves them alone. Reads of the write-only
+  control register now return `$FF` as a placeholder until open-bus behavior
+  is modelled (#99). Port A output reads remain unresolved in #88 (#75).
+
 ### Added
 - A specification of Amico, `compiler/specification.md`, beside its README
   (#104). It says which texts are programs: the grammar, in the W3C's EBNF

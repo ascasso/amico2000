@@ -36,8 +36,38 @@ test('a reset leaves Port B an input, and its floating lines select no digit and
     assert.equal(amico.cpu.read(PORT_A) & 0x7F, 0x7F, 'no key row is selected');
 
     amico.cpu.write(CONTROL, 0x99);    // the monitor's INIZIO: Port B out
+    assert.equal(amico.cpu.read(PORT_B), 0x00, 'the mode word clears the Port B latch');
+    amico.cpu.write(PORT_B, 0x01);
     assert.equal(amico.cpu.read(PORT_B), 0x01);
     assert.notEqual(amico.cpu.read(PORT_A) & 0x7F, 0x7F, 'now the 5 is heard');
+});
+
+test('even rewriting the same mode word clears every output latch (#75)', () => {
+    const amico = bootedMachine();
+    const aliasedControl = 0xFDFF;
+    amico.cpu.write(CONTROL, 0x80);
+    amico.cpu.write(PORT_A, 0x5A);
+    amico.cpu.write(PORT_B, 0xA1);
+    amico.cpu.write(PORT_C, 0x7E);
+
+    amico.cpu.write(aliasedControl, 0x80);
+    assert.equal(amico.pia.portA, 0);
+    assert.equal(amico.cpu.read(PORT_B), 0);
+    assert.equal(amico.cpu.read(PORT_C), 0);
+    assert.equal(amico.pia.portAInput, false);
+    assert.equal(amico.pia.portBInput, false);
+    assert.equal(amico.pia.portCInputs, 0);
+});
+
+test('the control register leaves the data bus undriven on reads (#75)', () => {
+    const { cpu } = bootedMachine();
+    const aliasedControl = 0xFDFF;
+    cpu.write(CONTROL, 0x80);
+    assert.equal(cpu.read(CONTROL), 0xFF);
+    assert.equal(cpu.read(aliasedControl), 0xFF);
+    cpu.write(aliasedControl, 0x01);           // bit set/reset command
+    assert.equal(cpu.read(CONTROL), 0xFF);
+    assert.equal(cpu.read(aliasedControl), 0xFF);
 });
 
 test('the monitor makes Port B an output and never Port C, and never sounds', () => {
@@ -92,17 +122,20 @@ test('the loudspeaker hears the lines that are outputs and high, and only a chan
     amico.cpu.write(PORT_C, 0xFF);
     assert.deepEqual(levels(), [], 'an input drives nothing');
     amico.cpu.write(CONTROL, 0x88);            // Port C lines 0-3 out, 4-7 in
+    assert.deepEqual(levels(), [], 'the mode word clears the old values');
+    amico.cpu.write(PORT_C, 0xFF);
     assert.deepEqual(levels(), [4]);
     amico.cpu.write(PORT_C, 0x3C);
     assert.deepEqual(levels(), [4, 2]);
     amico.cpu.write(PORT_C, 0x0C);
     assert.deepEqual(levels(), [4, 2], 'the same two lines, so no change');
     amico.cpu.write(CONTROL, 0x80);            // all of Port C out
+    assert.deepEqual(levels(), [4, 2, 0], 'the mode word silences the two lines');
     amico.cpu.write(PORT_C, 0xFF);
-    assert.deepEqual(levels(), [4, 2, 8]);
+    assert.deepEqual(levels(), [4, 2, 0, 8]);
 
     amico.res();
-    assert.deepEqual(levels(), [4, 2, 8, 0], 'RES makes the port an input, and silent');
+    assert.deepEqual(levels(), [4, 2, 0, 8, 0], 'RES makes the port an input, and silent');
     assert.deepEqual(amico.speaker, { device: speaker, level: 0 });
 });
 
@@ -162,6 +195,8 @@ test('a control word with bit 7 clear sets or clears one line of Port C, and cha
     const amico = bootedMachine();
     const speaker = amico.connectSpeaker(listener());
     amico.cpu.write(CONTROL, 0x80);          // every port an output
+    amico.cpu.write(PORT_A, 0x5A);
+    amico.cpu.write(PORT_B, 0xA1);
     amico.cpu.write(CONTROL, 0x0F);          // line 7 set
     amico.cpu.write(CONTROL, 0x01);          // line 0 set
     amico.cpu.write(CONTROL, 0x0E);          // line 7 cleared
@@ -170,4 +205,6 @@ test('a control word with bit 7 clear sets or clears one line of Port C, and cha
     assert.deepEqual(speaker.heard.map(([level]) => level), [1, 2, 1, 2]);
     assert.equal(amico.pia.portCInputs, 0x00, 'still outputs');
     assert.equal(amico.pia.portBInput, false);
+    assert.equal(amico.pia.portA, 0x5A);
+    assert.equal(amico.cpu.read(PORT_B), 0xA1);
 });
