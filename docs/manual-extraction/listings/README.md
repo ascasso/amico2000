@@ -896,8 +896,11 @@ is 0. The page's example with the memory, `- (4 + (8 x 2)) / ((-7 + 4) x
 and MM do as the page says, CL keeps the memory and CL SM clears it. A
 result over 99999 shows `OVR`, the V as a u, and a division by 0 `Error`;
 CL clears either. The memory keys show neither: an AM or MM that would
-pass 99999 leaves the memory as it was, as the page warns ("le
-operazioni sulla memoria non danno segnalazioni di errore").
+pass 99999 leaves the memory's digits as they were, as the page warns
+("le operazioni sulla memoria non danno segnalazioni di errore"), but
+halves its sign's byte, as every operation halves the display's: a
+negative memory, whose byte is 1, comes back positive, and one whose
+byte +/- twice made 2 comes back negative.
 
 **How it computes.** It keeps the display's number at `$20-$23`, the sign
 in bit 0 of `$20` and six BCD digits after it, and the memory the same

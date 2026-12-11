@@ -177,13 +177,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quotient, though one that leaves nothing is divided again as there, for
   ever by 1; it starts at 0200, not 04DC; a product, a quotient, AM or MM
   takes up to twice the original's time, 0.17 s at most, more for a
-  quotient divided again, and a key is taken 0.3 ms later; it never sets
-  decimal mode; its numbers are at `$AE-$BB`, not `$20-$28`; and its
-  image sets the IRQ vector to `FE30`, not `F56F`. 1,443 bytes, over the
-  vectors, against the original's 1,120. `tests/amico-games.test.js`
-  gains eleven tests.
+  quotient divided again, and a key is read up to some 2 ms sooner or
+  later; it never sets decimal mode; its numbers are at `$AE-$BB`, not
+  `$20-$28`; and its image sets the IRQ vector to `FE30`, not `F56F`.
+  1,443 bytes, over the vectors, against the original's 1,120.
+  `tests/amico-games.test.js` gains fifteen tests.
 
 ### Fixed
+- What the documents say of the Calcolatrice elettronica and its Amico
+  version (#95). An AM or MM that would pass 99999 does not leave the
+  memory as it was: it keeps the digits and halves the sign's byte, so a
+  negative memory comes back positive; the listings' README, the log of
+  2026-12-10 and a test's title said otherwise, and the test now holds
+  the halving. The Amico version's top names three more things that are
+  as there, each with its keys in a test: 00 AM shows 0, `12345 = 6`
+  stays 12345, and Error shows no sign. The log of 2026-12-11 gives the
+  keys of `-38469` as they are keyed, counts the defects its author
+  planted consistently, and no longer says that a bound of a negative
+  sum cannot show: one of 9000000 can. The changelog's entry says a key
+  is read up to some 2 ms sooner or later, not 0.3 ms later.
 - The calculator's tests gain what a review that planted defects found
   missing (#95): minus by minus, a sign's byte above 1, what OVR and
   Error leave behind, numbers of six digits at the edges of the faults,

@@ -36,6 +36,13 @@
 #   and adds 8 to the memory.
 # - +/- counts up the sign's byte, and every operation halves it, so +/-
 #   pressed twice can come back: 5 +/- +/- + = gives 0.
+# And some things are as there that the words above might hide: 00 AM
+# and 00 MM show 0, the display drawn again; = with nothing pending
+# leaves the count of digits, so 12345 = 6 stays 12345; an AM or MM that
+# would pass 99999 keeps the memory's digits but halves its sign's byte,
+# so a negative memory comes back positive; and Error shows no sign, its
+# byte left unhalved, so : +/- = +/- shows Error with no minus, and
+# : +/- +/- = +/- with one.
 # What is not as there:
 # - A quotient over 99999 is divided again only where nothing was left
 #   over. The original's check for one sends the division round again,

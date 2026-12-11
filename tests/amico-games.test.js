@@ -3952,7 +3952,7 @@ test('the electronic calculator keeps the original\'s faults, as the original sh
     }
 });
 
-test('the electronic calculator shows what the original shows where the random keys seldom go: minus by minus, a sign\'s byte above 1, what OVR and Error leave, numbers of six digits, and the edges of the faults', () => {
+test('the electronic calculator shows what the original shows where the random keys seldom go: minus by minus, a sign\'s byte above 1, what OVR and Error leave, numbers of six digits, the edges of the faults, and what the top says is as there', () => {
     for (const [keys, last] of [
         // Minus by minus is plus, in a product, a quotient and MM.
         ['+/- x +/- =', '     0'], ['3 +/- x 2 +/- =', '     6'], ['6 +/- : 2 +/- =', '     3'], ['3 +/- SM CL 2 +/- MM RM', '     6'],
@@ -3975,6 +3975,9 @@ test('the electronic calculator shows what the original shows where the random k
         // = with nothing pending leaves the count of digits as it was, and
         // CL twice keeps the memory.
         ['12345 = 6', ' 12345'], ['5 SM CL CL RM', '     5'],
+        // AM and MM draw the display again, so 00 shows 0; Error shows no
+        // sign, and +/- after it counts up the byte the division left.
+        ['00 AM', '     0'], ['00 MM', '     0'], [': +/- = +/-', ' Error'], [': +/- +/- = +/-', '-Error'],
     ]) {
         const { seen } = sameCalc('CL SM ' + keys);
         assert.equal(seen[seen.length - 1], last, keys);

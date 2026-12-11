@@ -2268,7 +2268,7 @@ test('Calcolatrice elettronica works the page\'s example with the memory to 22, 
     assert.equal(calcKeys(m, '3 AM 5'), '    35');
 });
 
-test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a division by 0, and CL clears them; the memory keys say nothing and leave the memory as it was', () => {
+test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a division by 0, and CL clears them; the memory keys say nothing and leave the memory\'s digits as they were, its sign\'s byte halved', () => {
     for (const [keys, result] of [['99999 + 1 =', 'ovr   '], ['99999 +/- - 1 =', 'ovr   '], ['99999 + 0 =', ' 99999'],
         ['316 x 316 =', ' 99856'], ['317 x 316 =', 'ovr   '], ['99999 x 99999 =', 'ovr   '],
         ['5 : 0 =', ' Error'], ['0 : 0 =', ' Error'], ['0 : 7 =', '     0'],
@@ -2291,6 +2291,16 @@ test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a
         calcKeys(m, '99999 SM');
         assert.equal(calcKeys(m, keys), keys === 'CL 1 AM' ? '     1' : '     2');
         assert.equal(calcMemory(m), '00 09 99 99', keys);
+    }
+    // The memory's sign's byte is halved, as every operation halves the
+    // display's: a negative memory comes back positive, and one whose
+    // byte +/- twice made 2 comes back negative.
+    for (const [before, keys, memory] of [['99999 +/- SM', 'CL 1 +/- AM', '00 09 99 99'], ['50000 +/- SM', 'CL 3 MM', '00 05 00 00'],
+        ['99999 SM +/- +/- SM', 'CL 1 AM', '01 09 99 99']]) {
+        const m = calculator();
+        calcKeys(m, before);
+        calcKeys(m, keys);
+        assert.equal(calcMemory(m), memory, keys);
     }
 });
 
