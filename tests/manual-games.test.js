@@ -795,9 +795,11 @@ const onDisplays = (m) => {
     return letters(m.getDisplay());
 };
 
-// What the page lost under the vectors, as the Corsa dei cavalli on page 74
-// has the same routine end: BPL $03F7, RTS. The fourth byte is not known.
-const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+// What the page lost under the vectors, as Tiro al bersaglio on page 89 has
+// the same routine end: BPL $03F7 and LDA $0092, whose last byte and the
+// RTS are the `00 60` printed at $0400. The Corsa dei cavalli's, page 74,
+// ends BPL and RTS, and gives back the same number.
+const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0xad, 0x3ff: 0x92 };
 
 /**
  * Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. A
@@ -888,6 +890,10 @@ test('Il gioco del 21 with the routine\'s end: CArtE-, Pun?20, and a first hand 
     const m = boardWith('gioco-del-21-0200.hex', ROUTINE_END);
     assert.deepEqual([...m.cpu.memory.slice(0x3ec, 0x3fc)],
         [0x38, 0xa5, 0x92, 0x65, 0x95, 0x65, 0x96, 0x85, 0x91, 0xa2, 0x04, 0xb5, 0x91, 0x95, 0x92, 0xca]);
+    // The end put under the vectors and the `00 60` printed at $0400 are
+    // Tiro al bersaglio's, page 89, after its DEX.
+    const tiro = listing('tiro-al-bersaglio-0200.hex')[0].bytes;
+    assert.deepEqual([...m.cpu.memory.slice(0x3fc, 0x402)], tiro.slice(0xc6, 0xcc));
     runFrom(m, '0200');
     assert.notEqual(until(m, [0x0328, 0x0330]), -1);
     assert.equal(words21(m), 'CArtE-');

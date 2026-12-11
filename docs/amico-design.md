@@ -123,7 +123,10 @@ What the supplement has on the matter, each read on the scan:
   on `10 F9 60` where this row has the board's vectors, and the game
   stops at its start (the listings' README, Il gioco del 21 and Il
   labirinto). The Corsa, read off page 74 on 2026-12-10 (#94), has the
-  routine so.
+  routine so. Tiro al bersaglio, read off page 89 the same day (#93), has
+  it end `10 F9 AD 92 00 60`, which in the 21 puts `10 F9 AD 92` under
+  the vectors and makes the `00 60` printed at `$0400` its last two
+  bytes; the 21's tests now use that.
 
 ### The specification
 

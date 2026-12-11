@@ -1626,9 +1626,10 @@ test('the maze counts a third as fast while RUN is down, and AD 0200 RUN starts 
 // ---- Twenty-one ----------------------------------------------------------
 
 // The original as printed runs into the vectors and stops; its tests put
-// `10 F9 60`, the end of the routine it was copied from, where the vectors
-// are, and so do these (the listings' README, Il gioco del 21).
-const ROUTINE_END_21 = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+// `10 F9 AD 92`, the end of the routine as Tiro al bersaglio has it, where
+// the vectors are, the `00 60` at $0400 completing it, and so do these
+// (the listings' README, Il gioco del 21).
+const ROUTINE_END_21 = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0xad, 0x3ff: 0x92 };
 const PUN = 'f39cd4d3';
 
 /**

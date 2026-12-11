@@ -415,10 +415,16 @@ bytes the same to its `DEX`, and there it goes on `10 F9 60`: `BPL` back
 to its loop and `RTS`. As printed, the `DEX` is followed by `BRK`, which
 goes through the IRQ vector the same row sets to `$F56F`, where there is
 nothing, and the game never deals. On the emulator the CPU stops there.
-So `$03FC-$03FD` were surely `10 F9` and `$03FE` very likely `60`.
-`$03FF` cannot be told, and what `00 60` at `$0400` are for, if anything,
-nothing on the page says. The tests use `10 F9 60` as a stand-in. With
-it in place the vectors are gone: HLT, and single step, jump to `$F910`.
+So `$03FC-$03FD` were surely `10 F9`. Tiro al bersaglio, page 89, read on
+2026-12-10 (#93), has the same routine ending `10 F9 AD 92 00 60`, a
+`LDA $0092` before the `RTS`; in the 21 that makes `$03FC-$03FF` `10 F9
+AD 92`, and the `00 60` printed at `$0400` the routine's last two bytes,
+which nothing else on the page accounts for. The page itself prints only
+the vectors there, so that is the likeliest reading, not a reading of the
+scan. The tests put `10 F9 AD 92` at `$03FC` as a stand-in; until
+2026-12-11 they put the Corsa's `10 F9 60`, which gives back the same
+number, since the loop has just stored it at `$92`. With either in place
+the vectors are gone: HLT, and single step, jump to `$F910`.
 
 **Il gioco del 21**, with the routine's end in place. RUN: `CArtE-`
 while the pack is shuffled, 0.66 to 1.06 s, not the page's "circa 2
@@ -1080,18 +1086,15 @@ Keys of two columns held together whip two horses, as three players need.
   (#99), and nothing is done in decimal mode.
 
 **The routine Il gioco del 21 borrows.** The section on Il gioco del 21
-above supposes that the routine at its `$03EC` is this one at `$02C5`,
-sixteen bytes the same to the `DEX`, and that it goes on `10 F9 60`. The
-four readings confirm it for this program: `$02D5-$02D7` are `10 F9 60`,
-`BPL` back to the loop and `RTS`. Tiro al bersaglio, page 89, ends its
-listing with what looks like the same routine and, after the `DEX`,
-`10 F9 AD 92 00 60`, a `LDA $0092` before the `RTS`: so the poorly printed
-page reads at a glance, and so an assisted transcription kept outside the
-repository has it; that listing's own reading will say (#93). In the 21
-that ending would make `$03FC-$03FF` `10 F9 AD 92` and the `00 60` printed
-at `$0400` the routine's last two bytes, which the 21's section leaves
-unexplained. Either way the routine gives back the same number in A,
-since its loop has just stored it at `$92`.
+above has the routine at its `$03EC` as this one at `$02C5`, sixteen
+bytes the same to the `DEX`. The four readings have this program go on
+`10 F9 60`, `BPL` back to the loop and `RTS`, at `$02D5-$02D7`. Tiro al
+bersaglio, page 89, has the same routine and, after the `DEX`, `10 F9 AD
+92 00 60`, a `LDA $0092` before the `RTS`, as its own reading confirms
+(below). In the 21 that ending makes `$03FC-$03FF` `10 F9 AD 92` and the
+`00 60` printed at `$0400` the routine's last two bytes, as the 21's
+section now says. Either way the routine gives back the same number in
+A, since its loop has just stored it at `$92`.
 
 Nothing was tried on a board.
 

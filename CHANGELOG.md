@@ -289,6 +289,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `8A` would be followed by an undocumented opcode. The log of 2026-12-10
   counts nine bytes against the first reading, not six, and a target's
   start from the left.
+- Il gioco del 21's lost bytes at `$03FC-$03FF` are now read as Tiro al
+  bersaglio has the same routine end (#93): `10 F9 AD 92`, a `LDA $0092`
+  before the `RTS`, so that the `00 60` the page prints at `$0400` are
+  the routine's last two bytes. The listings' README said `$03FE` was
+  very likely `60` and the `00 60` unexplained, while its section on the
+  Corsa dei cavalli pointed the other way. The page itself prints the
+  board's vectors there, and the 21's bytes are unchanged; the tests' stand-in,
+  `10 F9 60`, is now `10 F9 AD 92`, which gives back the same number,
+  and a test holds it to Tiro's bytes.
 
 ## [2.1.0] - 2026-12-10
 
