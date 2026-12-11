@@ -1108,12 +1108,14 @@ function setupHandoff() {
         if (program === null) return;
 
         let say;
+        let inMemory = false;
         if (program.error) {
             say = handedProgramSummary(program);
             console.warn(say('en'));
         } else {
             try {
                 loadHandedProgram(amico, program, alreadyOpen);
+                inMemory = true;
                 say = handedProgramSummary(program);
                 console.log(say('en'));
             } catch (err) {
@@ -1137,6 +1139,18 @@ function setupHandoff() {
         } catch (err) {
             location.replace('#');
         }
+
+        // The same words stay on the tape's status line (#69). A browser
+        // may offer to stop a page's dialogs when they come often, and a
+        // visitor who accepts would be left with the program in memory and
+        // no word of what to key. The line is worded when it is read, so a
+        // change of language changes it too; the next note, or a cassette
+        // running, replaces it. The alert's sentence is too long for the
+        // line, so a program that went in has a shorter one (lang.js); a
+        // refusal is rare and keeps all its words.
+        tapeStatusNote = inMemory
+            ? () => AmicoLang.t('load.programLine', { start: hexWord(program.start) })
+            : () => say(AmicoLang.current);
 
         // After the next paint, as after a file is read: at startup the
         // board is drawn before a dialog stops the page. Worded then, in the

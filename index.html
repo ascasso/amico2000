@@ -1694,19 +1694,24 @@
                  sections have the same ids as guide.html's. The Amico page
                  is opened with its opener, so that the programs it sends
                  come back to this window: main.js gives it the name they are
-                 sent to. -->
+                 sent to. The guides are opened with it too (#69): each has a
+                 plain link to the Amico page, which loads in the guide's own
+                 window, and a window opened without its opener would then
+                 hold an Amico page that cannot find this one by name, and a
+                 second emulator would open. The guides are this site's own
+                 pages and run no script, so they do nothing with the opener. -->
             <p class="load-help" id="load-help">
                 <span data-lang="en">Raw binary ROMs/programs (<code>.bin</code>, <code>.rom</code>,
                 <code>.ic9</code>, <code>.ic10</code>), <code>.amtape</code> tape images,
                 or a <code>.wav</code> recording of an AMICO 2000 cassette.
-                <a href="guide.html#file-formats" target="_blank" rel="noopener">File formats</a>
-                &middot; <a href="guide.html" target="_blank" rel="noopener">How to use the AMICO 2000</a>
+                <a href="guide.html#file-formats" target="_blank" rel="opener">File formats</a>
+                &middot; <a href="guide.html" target="_blank" rel="opener">How to use the AMICO 2000</a>
                 &middot; <a href="amico.html" target="_blank" rel="opener">Amico, a language of 2026 for this board</a></span>
                 <span data-lang="it" lang="it">ROM e programmi in binario puro (<code>.bin</code>, <code>.rom</code>,
                 <code>.ic9</code>, <code>.ic10</code>), immagini di nastro <code>.amtape</code>,
                 oppure la registrazione <code>.wav</code> di una cassetta dell&rsquo;AMICO 2000.
-                <a href="guida.html#file-formats" target="_blank" rel="noopener">Formati dei file</a>
-                &middot; <a href="guida.html" target="_blank" rel="noopener">Come si usa l&rsquo;AMICO 2000</a>
+                <a href="guida.html#file-formats" target="_blank" rel="opener">Formati dei file</a>
+                &middot; <a href="guida.html" target="_blank" rel="opener">Come si usa l&rsquo;AMICO 2000</a>
                 &middot; <a href="amico.html?lang=it" target="_blank" rel="opener">Amico, un linguaggio del 2026 per questa scheda</a></span>
             </p>
             <h2><span data-lang="en">Processor state</span><span data-lang="it" lang="it">Stato del processore</span></h2>

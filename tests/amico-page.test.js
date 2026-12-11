@@ -231,6 +231,13 @@ test('the other pages link to this one, each in its own language, and the page i
     const home = read('index.html');
     assert.match(home, /<a href="amico\.html" target="_blank" rel="opener">/);
     assert.match(home, /<a href="amico\.html\?lang=it" target="_blank" rel="opener">/);
+    // The guides' own windows keep the emulator as their opener (#69), so
+    // that the Amico page reached from a guide can find it.
+    for (const guide of ['guide.html', 'guida.html']) {
+        const links = [...home.matchAll(new RegExp(`<a href="${guide}[^"]*"([^>]*)>`, 'g'))];
+        assert.equal(links.length, 2, guide);
+        for (const [, attributes] of links) assert.match(attributes, /\srel="opener"/, guide);
+    }
     assert.match(read('guide.html'), /<a href="amico\.html">Amico<\/a>/);
     assert.match(read('guida.html'), /<a href="amico\.html\?lang=it">Amico<\/a>/);
     for (const file of ['index.html', 'guide.html', 'guida.html']) {

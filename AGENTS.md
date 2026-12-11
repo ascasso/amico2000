@@ -377,7 +377,9 @@ Application initialization and UI:
   written: `index.html#program=0200.<bytes in base64url>`. `setupHandoff()`
   puts the bytes in memory, at startup and whenever such a fragment arrives
   while the page is open, clears the fragment and says in an alert what to
-  key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
+  key, and leaves a shorter form of the same words on the tape's status line
+  (#69), for a browser that stops a page's dialogs. It starts nothing: the
+  visitor keys `AD 0200 RUN`. The fragment is
   text that anyone can write, so `programFromHash()` reads it strictly: one
   shape, a decoder of its own that takes only the canonical text for its
   bytes, and a block that lies inside `$0200-$07FF`, from where a program
@@ -1663,7 +1665,13 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 in the window named `amico2000-emulator`, which `main.js` names its own.
 The home page opens the Amico page with `rel="opener"`, so that the name
 can be found; a page opened without its opener cannot find a window by
-name, and the program would open a second emulator. The emulator puts the
+name, and the program would open a second emulator. It opens the two
+guides with `rel="opener"` too (#69): each links to the Amico page in its
+own window, which would otherwise be a window without its opener. If the
+guide's own link back to the emulator is then followed, a second emulator
+loads in the guide's window and takes the same name; a program sent from
+the Amico page goes to the first one in Chrome, and no window opens. The
+emulator puts the
 bytes at `$0200` and starts nothing (`main.js`, above). The link back to
 the emulator at the top of the page finds the same window by name and
 brings it forward without loading it; only where there is none does it

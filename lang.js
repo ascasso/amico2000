@@ -130,6 +130,15 @@ const AmicoLang = (() => {
                 'Non è stato avviato: per farlo partire non ci resta che indicare l’indirizzo nel quale inizia, ' +
                 'con AD {start}, e premere RUN.'
         },
+        // The same, shortened, for the tape's status line (#69), where the
+        // alert's sentence ran to five lines in English and eight in
+        // Italian at 1400 px. It is what a visitor has left if the browser
+        // stops the page's dialogs. The Italian is the manual's "noi" of
+        // keying a program: "Premiamo quindi i tasti".
+        'load.programLine': {
+            en: 'In memory from ${start}: key AD {start}, then RUN',
+            it: 'In memoria da ${start}: premiamo AD {start} e RUN'
+        },
         'load.linkDamaged': {
             en: 'The link that opened this page should carry a program, and what it carries cannot be read. ' +
                 'Nothing was put in memory.',

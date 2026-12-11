@@ -48,6 +48,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the grammar is kept in the test. AGENTS.md adds the specification and
   its test to what a new construct changes.
 
+### Fixed
+- A program sent from the Amico page, reached by way of a guide, no longer
+  opens a second emulator (#69). The home page opened the two guides
+  without their opener, so the guide's window could not keep the emulator
+  as its own; the Amico page, loaded in that window by the guide's link to
+  it, could not find the window named `amico2000-emulator`. The four links
+  to the guides now keep the opener, as the link to the Amico page does,
+  and the program goes to the emulator the guide was opened from. A guide
+  opened on its own still has no emulator to find, and one opens. Taking
+  the guide's own link back to the emulator loads a second emulator in the
+  guide's window, with the same name; a program sent after that goes to the
+  first one, in Chrome, and no window opens. Each program sent also leaves
+  its words about what to key on the tape's status line, shortened to
+  "In memory from $0200: key AD 0200, then RUN" (in Italian, "In memoria
+  da $0200: premiamo AD 0200 e RUN"), so that they are on the page
+  whatever a browser does with the alert; a browser that stops a page's
+  dialogs when they come often would have left only the program in memory.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added
