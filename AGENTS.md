@@ -245,8 +245,9 @@ The project consists of seven modular JavaScript files, and `index.html`, which
 besides loading them draws the board; see Board Artwork under Important
 Implementation Notes. The guide is two more pages with no script,
 `guide.html` in English and `guida.html` in Italian. `compiler/` is a tool
-beside the emulator's page and no part of it; see Amico under Important
-Implementation Notes. A fourth page, `amico.html`, is where Amico is
+beside the emulator's page and no part of it, with its reference and its
+specification beside the code; see Amico under Important Implementation
+Notes. A fourth page, `amico.html`, is where Amico is
 written: it loads the compiler, the scripts in `editor/`, and three of the
 files above for the tape and the sound; see The Amico Page.
 
@@ -1464,9 +1465,26 @@ produces a listing, a binary or an `.amtape` image for the board:
   writes the listing and the binary from the same records.
 - `amicoc.js` is the command line. Its tape is made by the machine layer's
   own `addTapeRecord()` and `exportTape()`.
-- `compiler/README.md` is the language's reference. `tests/compiler.test.js`
-  runs compiled programs on the real monitor, through
-  `tests/helpers/machine.js`.
+- `compiler/README.md` is the language's reference: what a program does.
+  `tests/compiler.test.js` runs compiled programs on the real monitor,
+  through `tests/helpers/machine.js`.
+- `compiler/specification.md` says which texts are programs: the grammar,
+  in EBNF, and the rules and limits beyond it, each with the compiler's
+  words. It is normative on that, and the README on what a valid program
+  does; the owner split them so on 2026-12-10 (#104). It holds the
+  compiler to one sentence: `amicoc` takes a program if and only if it
+  derives from the grammar and breaks none of the rules and limits listed.
+  `tests/amico-specification.test.js` reads the grammar and the tables out
+  of the document, through `tests/helpers/amico-grammar.js`, and holds the
+  compiler to it: every program the project has derives; every refusal in
+  `tests/helpers/amico-mistakes.js`, and every line of the test of lines
+  that are nearly statements, is in a table and is of shape, or of a rule,
+  as the grammar has it; random derivations from the grammar compile or
+  are refused by a rule or a limit; and, a character at a time, the
+  grammar's spaces, line ends and words are the compiler's. Keep no copy
+  of the grammar anywhere else.
+  A new message from the compiler goes into one of its tables, or the
+  test fails.
 - `tests/compiler-differential.test.js` is the net under the front end. It
   compiles random programs, runs them on the emulated board and compares
   them with `tests/helpers/amico-reference.js`, an interpreter written from
@@ -1474,7 +1492,9 @@ produces a listing, a binary or an `.amtape` image for the board:
   it with `AMICO_PROGRAMS=30000` before and after changing how the compiler
   reads a line or what it takes the accumulator to hold. When the language
   gains a construct, the interpreter and the generator beside it gain it
-  too, or the construct goes untested.
+  too, or the construct goes untested. So do the README and the
+  specification: its lines in the grammar, and its rules with the
+  compiler's words.
 - `tests/compiler-assignment.test.js` tries every small nesting of `if`,
   `else`, `else if`, `loop`, `for`, `decimal`, `break`, `next` and `stop`,
   and again with `display.hold()` for `stop`, against an oracle for the two

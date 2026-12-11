@@ -23,6 +23,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wherever a literal may: `call` and `byte ... at` take an address only as
   a number, and the README now lists where a constant does stand. The
   compiler is unchanged.
+- `tests/amico-specification.test.js`, which reads the specification's
+  grammar and tables out of the document, through a recogniser and a maker
+  of random texts in `tests/helpers/amico-grammar.js`, and holds the
+  compiler to its one sentence: `amicoc` accepts a program if and only if
+  it derives from the grammar and breaks none of the rules and limits
+  listed (#104). Every example, the README's programs, the strings of the
+  compiler's tests and 300 of the differential test's programs derive;
+  each of the 146 mistakes of the corpus is in a table and is refused for
+  its shape, or by a rule or a limit, as the grammar has it, and so is
+  each of the 70 lines that are nearly statements; random derivations of
+  thirteen kinds of statement and declaration compile or are refused by a
+  rule or a limit; over 3,555 code units the grammar's spaces, line ends, comments,
+  names, numbers and alphabet are the compiler's; its words are the
+  compiler's; and the programs above, their pieces spread apart or
+  squeezed together, are still programs to both. No copy of the grammar
+  is kept in the test. AGENTS.md adds the specification and its test to
+  what a new construct changes.
 
 ## [2.1.0] - 2026-12-10
 
