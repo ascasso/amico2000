@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The 512 bytes of Operazioni aritmetico-logiche on page 100 of the
+  Sperimentare supplement (#96), as printed. The listings' README and
+  `tests/manual-games.test.js` show why holding a key can cost a grade
+  and why the drill stops after RIPETI. The proposed repairs are kept
+  separate from the transcription.
 - A specification of Amico, `compiler/specification.md`, beside its README
   (#104). It says which texts are programs: the grammar, in the W3C's EBNF
   from its characters to its blocks, and the rules a program keeps beyond

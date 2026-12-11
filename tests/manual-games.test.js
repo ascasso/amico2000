@@ -1,11 +1,11 @@
 'use strict';
 
-// Fourteen games of the Sperimentare supplement and its calculator, as
+// Fourteen games, a calculator and a drill from the Sperimentare supplement,
 // transcribed in docs/manual-extraction/listings/, run on the emulated
 // board with the real monitor: from Appendice 2, the Calcolatrice
-// elettronica (pages 98 and 99), Asteroidi (page 102), 21 fiammiferi
-// (103), Il gioco del 21
-// (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
+// elettronica (pages 98 and 99), Operazioni aritmetico-logiche (100),
+// Asteroidi (102), 21 fiammiferi (103), Il gioco del 21 (104),
+// Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
 // machine (111); from Capitolo V, La tombola elettronica (51), the
 // second program on side 2 of the kit's cassette; from Capitolo VI,
@@ -23,7 +23,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the fifteen listings are as long as the pages print them', () => {
+test('the sixteen listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -37,12 +37,13 @@ test('the fifteen listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
     assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
     assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
+    assert.deepEqual(lengths(DRILL), [[0x0200, 512]]);
     assert.deepEqual(lengths('calcolatrice-0200.hex'), [[0x0200, 1120]]);
     assert.deepEqual(lengths('corsa-dei-cavalli-0200.hex'), [[0x0200, 243]]);
     assert.deepEqual(lengths('tiro-al-bersaglio-0200.hex'), [[0x0200, 204]]);
 });
 
-test('the fifteen listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the sixteen listings hold the bytes settled on the page after at least three readings', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -63,6 +64,7 @@ test('the fifteen listings hold the bytes read off the page, three readings or m
     assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
     assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
     assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
+    assert.equal(sha256(DRILL), 'cb70c75ac42cd3b8f64a8ce3af8db9fb3f10abd5f150de7067e1c5700297fc63');
     assert.equal(sha256('calcolatrice-0200.hex'), 'a9891481878d16fbbc7c84a4fa49e38de18579357a2fe7de3a403203e60931f2');
     assert.equal(sha256('corsa-dei-cavalli-0200.hex'), '519eb960cc8e95c580bf9ec006dba3d4e0a0f01c7f6d3e0c928baa4c090db535');
     assert.equal(sha256('tiro-al-bersaglio-0200.hex'), '2c788584f8d1c08badf039b3aecdd886d2331332230939ea830d4c433901dfba');
@@ -3206,4 +3208,160 @@ test('Tiro al bersaglio reads only its own bytes, page zero and the stack, and i
     press(d, 'Enter');
     assert.deepEqual(first, [1]);
     assert.deepEqual([d.cpu.memory[0xd2], d.cpu.memory[0xd3]], [0x09, 0x0d]);
+});
+
+// ---- Operazioni aritmetico-logiche --------------------------------------
+
+const DRILL = 'operazioni-aritmetico-logiche-0200.hex';
+// Two different Es, even in the same program. Read the lit bars themselves.
+const drillWords = {
+    PRONTO: [0x73, 0x31, 0x3f, 0x37, 0x78, 0x3f],
+    ESEGUI: [0x79, 0x6d, 0x79, 0x3d, 0x3e, 0x30],
+    add:    [0x5f, 0x5e, 0x5e, 0, 0, 0],
+    sott:   [0x6d, 0x3f, 0x78, 0x78, 0, 0],
+    and:    [0x5f, 0x37, 0x5e, 0, 0, 0],
+    or:     [0x3f, 0x31, 0, 0, 0, 0],
+    eor:    [0x7b, 0x3f, 0x31, 0, 0, 0],
+    ESATTO: [0x7b, 0x6d, 0x5f, 0x78, 0x78, 0x3f],
+    LODE:   [0x38, 0x3f, 0x5e, 0x7b, 0, 0],
+    BENE:   [0x7c, 0x7b, 0x37, 0x7b, 0, 0],
+    ERRATO: [0x7b, 0x31, 0x31, 0x5f, 0x78, 0x3f],
+    RIPETI: [0x31, 0x30, 0x73, 0x7b, 0x78, 0x30]
+};
+
+function drillQuestion(patch, delay = 0, operation = 'or') {
+    const m = boardWith(DRILL, patch);
+    runFrom(m, '0200');
+    assert.deepEqual(m.getDisplay(), drillWords.PRONTO);
+    if (delay) tick(m, delay);
+    press(m, 'r');
+    assert.deepEqual(m.getDisplay(), drillWords.ESEGUI);
+    tombolaUntil(m, [0x02e2], 3e6); // First turn of the clock.
+    assert.deepEqual(m.getDisplay(), drillWords[operation]);
+    return m;
+}
+
+test('Operazioni aritmetico-logiche chooses by the time of REG and sets all five operations', () => {
+    for (const [delay, name, numbers, answer] of [
+        [0, 'or', '111300', 0x13], [5000, 'eor', '161400', 0x02],
+        [10000, 'and', '171500', 0x15], [55000, 'add', '222000', 0x42],
+        [60000, 'sott', '232100', 0x02]
+    ]) {
+        const m = drillQuestion({}, delay, name);
+        tick(m);
+        assert.equal(shown(m), numbers);
+        assert.equal(m.cpu.memory[0x0a], answer);
+    }
+});
+
+test('Operazioni aritmetico-logiche can charge thirteen counts for holding 1 for 60 ms and none for 8', () => {
+    // BNE at $02FF goes to $02E1, the F9 of STA $F9. SBC $06E6,Y
+    // there, Y = 7, takes zero from 1, with carry clear for 1 and set
+    // for 8. A zero result goes on to INC $07. Neither increments $06.
+    for (const [key, ram, charge] of [['1', 0, 13], ['8', 0, 0], ['1', 1, 0], ['8', 1, 13]]) {
+        const m = drillQuestion({ 0x06ed: ram });
+        tick(m);
+        press(m, key);
+        assert.equal(shown(m), '11130' + key);
+        assert.deepEqual([...m.cpu.memory.slice(6, 8)], [30, charge]);
+    }
+    for (const [offset, grade] of [[0xe0, 'BENE'], [0xe1, 'LODE']]) {
+        const m = drillQuestion({ 0x0300: offset }); // E1 branches to INC $06.
+        tick(m);
+        press(m, '1');
+        press(m, '3');
+        assert.deepEqual(m.getDisplay(), drillWords.ESATTO);
+        tick(m, 1100000);
+        assert.deepEqual(m.getDisplay(), drillWords[grade]);
+        tick(m, 1100000);
+        assert.deepEqual(m.getDisplay(), drillWords.PRONTO);
+    }
+});
+
+test('Operazioni aritmetico-logiche shows the operation again at AD, keeps the digit and can charge twice', () => {
+    // AD increments $07 itself. BEQ at $0316 then takes the 05 of
+    // STA $05 for ORA $85 and goes on to the same SBC, this time Y = 6.
+    for (const [offset, ram, charge] of [[0xc7, 0, 2], [0xc7, 1, 1], [0xca, 0, 1]]) {
+        const m = drillQuestion({ 0x0317: offset, 0x06ec: ram });
+        tick(m);
+        press(m, '8');
+        press(m, 'ArrowUp');
+        assert.deepEqual(m.getDisplay(), drillWords.or);
+        tombolaUntil(m, [0x0316], 2e6);
+        tick(m);
+        assert.equal(shown(m), '111308');
+        assert.equal(m.cpu.memory[5], 1);
+        assert.equal(m.cpu.memory[7], charge);
+    }
+});
+
+function drillStop(m) {
+    tombolaUntil(m, [0x03fc], 2e6);
+    assert.deepEqual(m.getDisplay(), drillWords.RIPETI);
+    // BRK goes through the monitor and the printed IRQ vector.
+    for (const pc of [0xfe1f, 0xf56f]) {
+        m.cpu.step();
+        assert.equal(m.cpu.PC, pc);
+    }
+    const warn = console.warn;
+    try {
+        console.warn = () => {};
+        m.cpu.step();
+    } finally {
+        console.warn = warn;
+    }
+    assert.equal(m.cpu.halted, true);
+}
+
+test('Operazioni aritmetico-logiche stops after ERRATO and RIPETI. One RTS gives the same question again', () => {
+    for (const repair of [false, true]) {
+        const m = drillQuestion(repair ? { 0x03fc: 0x60 } : {});
+        tick(m);
+        press(m, 'a');
+        press(m, '0');
+        assert.deepEqual(m.getDisplay(), drillWords.ERRATO);
+        tombolaUntil(m, [0x03e3], 2e6);
+        if (!repair) {
+            drillStop(m);
+            continue;
+        }
+        tombolaUntil(m, [0x03fc], 2e6);
+        assert.deepEqual(m.getDisplay(), drillWords.RIPETI);
+        tick(m);
+        assert.deepEqual(m.getDisplay(), drillWords.ESEGUI);
+        tombolaUntil(m, [0x02e2], 3e6);
+        assert.deepEqual(m.getDisplay(), drillWords.or);
+        tick(m);
+        assert.equal(shown(m), '111300');
+        assert.equal(m.cpu.memory[5], 0);
+    }
+});
+
+test('Operazioni aritmetico-logiche left alone shows RIPETI after 65.445 s and stops there too', () => {
+    const m = drillQuestion();
+    assert.equal(tombolaUntil(m, [0x02e2], 5000), 4261);
+    assert.equal(tombolaUntil(m, [0x03e3], 66e6) + 4261, 65444960);
+    assert.deepEqual([...m.cpu.memory.slice(6, 8)], [0, 60]);
+    assert.equal(shown(m), '111300');
+    drillStop(m);
+});
+
+test('Operazioni aritmetico-logiche can stop even after ESATTO, one count past POCO', () => {
+    // The third caller of RIPETI, at $0383. Five more milliseconds on
+    // the first digit take the count from 50 to 51 on a cleared board.
+    for (const [hold, count] of [[220000, 50], [225000, 51]]) {
+        const m = drillQuestion();
+        tick(m);
+        press(m, '1', hold);
+        press(m, '3');
+        assert.equal(m.cpu.memory[7], count);
+        assert.deepEqual(m.getDisplay(), drillWords.ESATTO);
+        if (count === 50) {
+            tick(m, 1100000);
+            assert.deepEqual(m.getDisplay(), [0x73, 0x3f, 0x39, 0x3f, 0, 0]); // POCO
+        } else {
+            tombolaUntil(m, [0x0383], 2e6);
+            drillStop(m);
+        }
+    }
 });

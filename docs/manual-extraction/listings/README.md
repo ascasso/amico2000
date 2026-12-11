@@ -62,6 +62,7 @@ They establish the workflow and are easier to check:
 | `labirinto-0200.hex` | verified | PDF page 105, Appendix 2 | `0200` | Butterfield's Multi-Maze, seen a column at a time; every maze can be left, see below. |
 | `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
 | `calcolatrice-0200.hex` | verified | PDF pages 97-99, Appendix 2 | `04DC` | A calculator of five decimal digits and a sign, with a memory; a sum can be 256 out or pass 99999 unseen, see below. |
+| `operazioni-aritmetico-logiche-0200.hex` | verified | PDF page 100, Appendix 2 | `0200` | Five operations on two hex bytes against the clock. A held key can cost a grade and RIPETI halts the program, see below. |
 | `corsa-dei-cavalli-0200.hex` | verified | PDF page 74, Capitolo VII | `0200` | Three horses race on the displays' bars, whipped with the keys; the keys are not the page's, see below. |
 | `tiro-al-bersaglio-0200.hex` | verified | PDF page 89, Capitolo IX | `0200` | A target crosses the displays and is hit with a hex key at the leftmost digit; 20 shots, the score at the end, see below. |
 
@@ -1275,3 +1276,71 @@ tried on a board.
 It was written again in Amico as `target.amico` (`compiler/examples/`).
 It keeps the original's rules, the faults above included, and says at
 its top what it does otherwise.
+
+## Operazioni aritmetico-logiche
+
+Page 100 of Appendice 2 gives both the instructions and the 512 bytes
+of [the drill](operazioni-aritmetico-logiche-0200.hex). The file keeps
+the print. Two independent readings agreed throughout. The third
+differed at six places, checked on the scan enlarged:
+
+- At `$026A`, `$0332` and `$0353` the letter has the straight left
+  edge of B and dots on the right, faint in the first. All three are
+  `7B`, the same E as in LODE, here in EOR, ERRATO and ESATTO.
+- `$0310` is `05`, with the rounded zero, and `$032A` is `B7`, with
+  the straight left edge. The branches land at `$0316` for a digit
+  and `$02E2` for the next scan. `$03FE` is `6F`, the lower loop
+  clear, the same IRQ vector as in the calculator.
+
+**A round.** AD 0200 RUN shows PRONTO. Each time round, INCPT at
+`$FF50` advances the monitor's address. REG mixes the low byte into the
+high by exclusive OR. Those two bytes, high first, are the question.
+ESEGUI and then the operation show for about a second each, then the
+two numbers and 00. The last hex digit of the second number chooses
+the operation. Halve it, dropping the remainder, until it is below 5.
+
+| Last digit | Operation | Result |
+| --- | --- | --- |
+| 0 | add | left plus right, low byte |
+| 1 | sott | left minus right, low byte |
+| 2, 5, A, B | and | bitwise AND |
+| 3, 6, 7, C to F | or | bitwise OR |
+| 4, 8, 9 | Eor | exclusive OR |
+
+Key two hex digits, including a leading zero. AD shows the operation
+again without losing the first digit. With the timing of `runFrom` and
+`press` in `tests/helpers/listings.js`, REG gives `11 13 00` after
+or. The first 1 gives `11 13 01`. The 3 completes the answer and the
+program goes straight to ESATTO, without another scan of the numbers.
+
+**The clock.** A scan with no key takes 4,261 cycles, four more when
+`$06` wraps and advances `$07`. The grade is by that second byte, in
+units of about 1.09 seconds at 1 MHz. From 0 through 10 it is LODE,
+11 through 20 BENE, 21 through 35 SUFF, 36 through 50 POCO, then back
+to PRONTO. From 51 through 59 even ESATTO leads to RIPETI. At 60
+the program asks for a repeat without waiting for an answer, 65,444,960
+cycles from `$02E2` to `$03E3` if left alone. A wrong answer gives
+ERRATO then RIPETI.
+
+**Where the print goes wrong.** The assisted copy supplied separately
+changes six bytes. Here is what running the two versions found.
+
+- A key still down at `$02FF` branches to `$02E1`, the operand of
+  `STA $F9`. The CPU reads `F9 E6 06` as `SBC $06E6,Y`, skipping
+  `INC $06`. The branch at `$02E4` now tests that subtraction. A zero
+  advances `$07` by a whole unit on a single scan. With RAM initially
+  zero, holding the 1 of the example for 60,000 cycles adds 13 units.
+  The immediate answer earns BENE. With `E1` for `E0` at `$0300`
+  the branch goes to `$02E2`, and the same answer earns LODE.
+- AD charges one unit explicitly at `$0311`. After the word the branch
+  at `$0316` lands at `$02DF`, in `STA $05`. It runs `ORA $85` and
+  the same subtraction, now with Y equal to 6. On cleared RAM that
+  costs a second unit. With `CA` for `C7` at `$0317` it too goes
+  straight to `$02E2`.
+- After RIPETI the routine at `$03E3` needs to return. At `$03FC` the
+  page has `00 FE 6F F5`, a board's RAM vectors. The first byte is
+  BRK. Through the monitor the CPU reaches `$F56F`, where the emulator
+  halts on `FF`. Changing just `$03FC` to `60` (RTS) lets the same
+  question come round again. The supplied copy also puts three NOPs
+  after that return. Those are padding. The repairs are a reconstruction,
+  not evidence of what the author had in memory.

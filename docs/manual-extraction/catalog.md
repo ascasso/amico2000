@@ -29,7 +29,7 @@ creating runnable program assets.
 | Italian title | Printed page | Start address observed | Notes |
 | --- | ---: | --- | --- |
 | `Calcolatrice elettronica` | 97 | `04DC` entry point, listing begins at `0200` | Calculator of five decimal digits and a sign, with a memory, OVR and ERROR; 1,120 bytes, so it needs the RAM expansion. Transcribed in `listings/`. |
-| `Operazioni aritmetico-logiche` | 100 | `0200` | Drill program for `add`, `sott`, `and`, `or`, `eor` operations. |
+| `Operazioni aritmetico-logiche` | 100 | `0200` | A timed hexadecimal drill in five operations. Transcribed in `listings/`. |
 | `Traduzione da notazione binaria in esadecimale e viceversa` | 101 | `0200` | Binary/hex conversion exercise; OCR is noisy in the listing. |
 | `Asteroidi` | 102 | `0200` | Game using display segments for an asteroid field. |
 | `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. Transcribed in `listings/`. |
@@ -76,5 +76,6 @@ rendered page images.
 | `labirinto-0200.hex` | 105 | verified |
 | `tombola-0200.hex` | 51 | verified; starts at 0230, not at its first byte |
 | `calcolatrice-0200.hex` | 98-99 | verified; starts at 04DC, and a sum can be 256 out or pass 99999 |
+| `operazioni-aritmetico-logiche-0200.hex` | 100 | verified, halts after RIPETI as printed |
 | `corsa-dei-cavalli-0200.hex` | 74 | verified; its keys are not the page's |
 | `tiro-al-bersaglio-0200.hex` | 89 | verified; the function keys do not fire, though the page says any key does |
