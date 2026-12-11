@@ -47,6 +47,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   95 do not, and 200 that no instruction takes from memory fit. No copy of
   the grammar is kept in the test. AGENTS.md adds the specification and
   its test to what a new construct changes.
+- The Calcolatrice elettronica, the first program of the supplement's
+  Appendice 2 (pages 97-99), read off the scan and run on the emulated
+  board (#95): `docs/manual-extraction/listings/calcolatrice-0200.hex`,
+  1,120 bytes at `$0200-$065F`, started at `$04DC`. Four readings on
+  Claude models agree on every byte; an assisted transcription of the
+  magazine's printing kept outside the repository agrees on all but the
+  board's vectors at `$03FC-$03FF`, which it replaced with NOPs and the
+  file keeps as printed, `00 FE 6F F5`, since the program steps over
+  them. It does the page's sums, its example with the memory gives 22,
+  and it shows OVR and Error where the page says. It also has faults the
+  page does not mention: a negative number that is a multiple of 256 is
+  256 out in a sum, as its negation loses a carry; sums from 131072 to
+  199998 pass with no OVR, the sixth digit kept behind the sign; a
+  division of such a number with a quotient over 99999 never ends; the
+  RUN that starts it, or goes on after HLT, is taken for AM; and AM and
+  MM do a pending operation into the memory. The page's "4 x 2 = 8;
+  premendo ora 43 sul display appare 438" is 843 on the program.
+  `tests/manual-games.test.js` gains thirteen tests, one of them a model
+  of its arithmetic held to 200 sums keyed in, and pins the bytes.
 
 ### Fixed
 - The 8255 emulation now clears the Port A, B and C output latches whenever

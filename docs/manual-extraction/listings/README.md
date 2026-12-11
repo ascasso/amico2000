@@ -61,6 +61,7 @@ They establish the workflow and are easier to check:
 | `gioco-del-21-0200.hex` | verified | PDF page 104, Appendix 2 | `0200` | Butterfield's Blackjack against the board, with tokens; stops at its start as printed, see below. |
 | `labirinto-0200.hex` | verified | PDF page 105, Appendix 2 | `0200` | Butterfield's Multi-Maze, seen a column at a time; every maze can be left, see below. |
 | `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
+| `calcolatrice-0200.hex` | verified | PDF pages 97-99, Appendix 2 | `04DC` | A calculator of five decimal digits and a sign, with a memory; a sum can be 256 out or pass 99999 unseen, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -835,3 +836,124 @@ a decimal digit. Nothing was tried on a board. Of the program's NOPs,
 It was written again in Amico as `mastermind.amico` (`compiler/examples/`).
 It keeps the original's rules, the faults above included, and says at
 its top what it does otherwise.
+
+## Calcolatrice elettronica
+
+The calculator is the first program of Appendice 2 (#95): its title on
+page 97, its use on pages 98 and 99, and its 1,120 bytes, `$0200-$065F`,
+in the box "Programma" across the two, rows `0200-0350` on page 98 and
+`0360-0650` on page 99. It is the longest program in the supplement and
+needs the RAM expansion. "Quindi si potrà impostare l'indirizzo 04 DC
+(entry point del programma) premendo il tasto RUN seguito da quello CL e
+SM." This is what reading and running it found;
+`tests/manual-games.test.js` holds it.
+
+**How it was read.** Read four times off the scan, on Claude Opus, Claude
+Sonnet, Claude Haiku and Claude Fable, none seeing another's reading.
+They agree on all 1,120 bytes. An assisted transcription of the
+magazine's printing, kept outside the repository, agrees on 1,116 and
+differs only at `$03FC-$03FF`, which it read as the page has them, `00 FE
+6F F5`, and replaced with NOPs on purpose; that is a change, not a
+reading, and the file keeps the page's bytes. The glyphs the readers
+doubted were each looked at again on the scan enlarged, and the code
+agrees with every one: `85` at `$0304`, under a blot of ink, is the last
+of five stores that clear `$33-$37`; `20` at `$0588`, blotted at its top
+left, is the `JSR` of MM, which the page's example needs; `86` at
+`$0254`, `$02AB` and `$03AA` is the middle byte of 99999, `01 86 9F`;
+`C8` at `$0260` is round on the left, as every 8 is, where this face's B
+is straight; `F0` and `A0`, which one reader thought might be `FD` and
+`AD`, would put the code out of step with its own branches. The dot
+before `AC` at `$0532` is a speck. No errata corrige is printed.
+
+**The keys.** The page's table gives each key a second name: the hex keys
+0-9 are the digits, A is =, B is CL, C D E F are + - x :, AD is +/-, DA
+is SM, + is RM, RUN is AM and REG is MM. A number is five decimal digits,
+keyed from the right, with a sixth digit on the left for the sign; a key
+is taken at the third look in a row, 12.6 ms after it goes down, and its
+digit shows 40.8 ms after. From the read to the next showing the six
+digits are dark, after every key, for some 27 to 53 ms by the work it
+does. A key held is one press,
+and one down for less than three looks is lost. The keys are read only
+after the mode word `$98` has made Port A an input, so #88 does not touch
+it, and the program reads nothing where nothing answers.
+
+**What the page says, and the program does.** AD 04DC RUN shows `0` on
+the right-hand digit at once, and CL and SM leave it. More than five
+digits are ignored. `8 + 9 : 2 x 10 =` gives 80, each operation key
+showing the result so far ("le operazioni vengono eseguite nell'ordine
+in cui sono scritte"); `4 x 2 =` gives 8, `19 : 5 =` 3 and `31 : 6 =` 5,
+the quotient rounded towards 0, also for a negative one; a result under 1
+is 0. The page's example with the memory, `- (4 + (8 x 2)) / ((-7 + 4) x
+(-9 + 11)) + 15 + 4`, keyed as printed, ends with 22 from RM. SM, RM, AM
+and MM do as the page says, CL keeps the memory and CL SM clears it. A
+result over 99999 shows `OVR`, the V as a u, and a division by 0 `Error`;
+CL clears either. The memory keys show neither: an AM or MM that would
+pass 99999 leaves the memory as it was, as the page warns ("le
+operazioni sulla memoria non danno segnalazioni di errore").
+
+**How it computes.** It keeps the display's number at `$20-$23`, the sign
+in bit 0 of `$20` and six BCD digits after it, and the memory the same
+way at `$25-$28`. For each operation it makes the numbers binary, a sign
+bit and 23 bits of magnitude (`$0400`, `$02F9`), works in binary, and
+makes the result decimal digits again in decimal mode (`$0326`), the one
+routine that runs with D set; every routine that adds starts with `CLD`.
+A sum (`$037F`) makes both numbers two's complement first; a product
+(`$0269`) and a quotient (`$021E`) are of the magnitudes, with the signs
+taken together.
+
+**Where it goes wrong.**
+
+- **A negative number that is a multiple of 256 is 256 out in a sum.**
+  The negation at `$0366` inverts the three bytes and adds 1 to the low
+  byte alone, and the carry out of it is lost. So -256 enters a sum as
+  -512, and a negative sum whose magnitude is a multiple of 256 comes out
+  256 smaller: `256 +/- + 1 =` gives -511, `1 - 257 =` gives -0, `512 +/-
+  + 1000 =` gives 232, and `0 +/- - 0 =` gives -256. Products and
+  quotients are right.
+- **Sums from 131072 to 199998 pass with no OVR.** The check at `$039D`
+  shows OVR for a high byte of `$10` or more, and for `$01` above `86 9F`;
+  a high byte of `$02` to `$0F` passes. `99999 + 99999 =` shows 99998,
+  its 1 kept behind the sign, and `- 99999 =` then gives 99999. The
+  product's check compares all three bytes and is right.
+- **A division with a quotient over 99999 never ends.** The quotient's
+  check at `$024B` branches back to `$0229`, the start of the division,
+  three times over, where `$0227`, `SEC` and `RTS` just before it, would
+  show OVR. A number over 99999 is needed for it, which only the fault
+  above or digits keyed after a result give: `99999 + 99999 = : 1 =`
+  leaves the digits dark until RES. `$0227` itself is never reached; the
+  division by 0 that would reach it is refused at `$0644`.
+- **Digits keyed after a result go after it.** The page says so,
+  "altrimenti il vecchio numero viene semplicemente spostato a
+  sinistra", and gives `4 x 2 = 8; premendo ora 43 sul display appare
+  438`. The program shows 843. After =, AM and MM the count of digits is
+  6, and only a count of 5 refuses one, so a sixth digit can be keyed,
+  which takes the sign's place on the display and stays behind the sign
+  in the number.
+- **The RUN that starts it is AM.** The program starts while RUN is
+  still down, and takes it for AM, which adds the display, 0, to the
+  memory. The same RUN after HLT is AM too, which does any pending
+  operation into the memory: `12 + 3`, HLT, RUN leaves 3 on the display,
+  15 added to the memory and nothing pending.
+- **AM and MM do a pending operation into the memory.** They put the
+  display aside, start their own operation through the operation keys'
+  routine, which first does the pending one, and then put the display
+  back: `5 + 3 AM` shows 3 and adds 8 to the memory.
+- **+/- pressed twice can come back.** +/- counts up `$20`, and making
+  the number binary shifts that byte right, so after +/- twice and an
+  operation key the number behind the display is negative: `5 +/- +/- +
+  =` gives 0, and SM then stores -5.
+
+**The vectors.** Row `03F0` ends in `00 FE 6F F5`, a board's vectors,
+NMI `$FE00` and IRQ `$F56F`, as other listings' rows `03F0` do (Il gioco
+del 21, above). Here the program steps over them: the routine of +/-
+ends in the `RTS` at `$03F9`, two NOPs follow, and the next routine,
+`$0400`, is reached only by `JSR`. Keying the listing in sets them: NMI
+to the monitor's routine at `$FE00`, which the manual has the reader key
+in for HLT, and IRQ to `$F56F`, where nothing answers, which only a
+`BRK` would reach and the program has none. HLT stops it, and the monitor
+shows the address; RUN goes on, as AM (above).
+
+Nothing in it depends on the 8255 beyond the keys and the digits, and
+nothing was tried on a board. Of its NOPs, `$03FA-$03FB`, `$0455-$0457`,
+`$04AC-$04AE`, `$0594` and `$05A1-$05A3` are never reached. It was not
+written again in Amico: the issue leaves that to the owner.

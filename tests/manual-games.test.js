@@ -35,6 +35,7 @@ test('the twelve listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
     assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
     assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
+    assert.deepEqual(lengths('calcolatrice-0200.hex'), [[0x0200, 1120]]);
 });
 
 test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
@@ -58,6 +59,7 @@ test('the twelve listings hold the bytes read off the page, three readings or mo
     assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
     assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
     assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
+    assert.equal(sha256('calcolatrice-0200.hex'), 'a9891481878d16fbbc7c84a4fa49e38de18579357a2fe7de3a403203e60931f2');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -2076,4 +2078,411 @@ test('Master Mind runs all its instructions but ten NOPs, at 0237-0239 and 0299-
         at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
     }
     assert.deepEqual(nops, ['237', '238', '239', '299', '29a', '29b', '29c', '29d', '29e', '29f']);
+});
+
+// ---- Calcolatrice elettronica ------------------------------------------
+
+const CALCOLATRICE = 'calcolatrice-0200.hex';
+
+// The keys as the page's table names them: the hex keys give the digits,
+// A to F = CL + - x :, and the function keys +/- SM RM AM MM.
+const CALC_KEYS = {
+    '=': 'a', CL: 'b', '+': 'c', '-': 'd', x: 'e', ':': 'f',
+    '+/-': 'ArrowUp', SM: 'ArrowDown', RM: '+', AM: 'Enter', MM: 'r',
+};
+/** The six displays as the eye sees them: digits, the minus sign, OVR and Error. */
+function calcSeen(m) {
+    const letters = new Map([[0x00, ' '], [0x40, '-'], [0x5c, 'o'], [0x1c, 'v'], [0x50, 'r']]);
+    for (let n = 0; n < 16; n++) letters.set(m.cpu.memory[0xffea + n] & 0x7f, n.toString(16).toUpperCase());
+    return m.getDisplay().map((p) => letters.get(p & 0x7f) ?? '?').join('');
+}
+/** Keys pressed one after another: names from CALC_KEYS, anything else digit by digit. */
+function calcKeys(m, keys) {
+    for (const key of keys.split(' ').filter(Boolean)) {
+        if (CALC_KEYS[key]) press(m, CALC_KEYS[key]);
+        else for (const digit of key) press(m, digit);
+    }
+    return calcSeen(m);
+}
+/** Started as the page says: AD 04DC RUN, then CL and SM. */
+function calculator(patch) {
+    const m = boardWith(CALCOLATRICE, patch);
+    runFrom(m, '04dc');
+    calcKeys(m, 'CL SM');
+    return m;
+}
+/** The keys that put a number on the display: its digits, and +/- after them if it is negative. */
+const calcNumber = (n) => (n < 0 || Object.is(n, -0) ? `${Math.abs(n)} +/-` : `${n}`);
+/** The memory, $25-$28: the sign's byte and three bytes of BCD. */
+const calcMemory = (m) => [...m.cpu.memory.slice(0x25, 0x29)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+
+// What the program computes, from its code. A number is a sign and five
+// decimal digits; the program makes it a sign and a magnitude in 24 bits
+// ($0400), and works on that.
+// - A sum ($037F) makes both numbers two's complement ($0366): a negative
+//   one has its bits inverted and 1 added to the low byte alone, the carry
+//   lost, and the sum is turned back the same way. So where the low byte
+//   of a negative number's magnitude is 0 it comes out 256 out.
+// - The sum's check ($039D) shows OVR for a magnitude whose high byte is
+//   0x10 or more, or 0x01 with the rest over 0x869F, which is 99999; a high
+//   byte of 0x02 to 0x0F passes, so 131072 to 199998 are let through.
+// - A product ($0269) or a quotient ($021E) is of the magnitudes, with the
+//   sign of the two together; a product over 99999 is OVR, a quotient is
+//   rounded towards 0, and a division by 0 is ERROR ($0644).
+// The display shows the sign on the left-hand digit and five digits; a
+// sixth is kept behind the sign.
+function calcModel(a, op, b) {
+    const negative = (n) => n < 0 || Object.is(n, -0);
+    const twos = (neg, mag) => {
+        if (!neg) return mag;
+        const inverted = ~mag & 0xffffff;
+        return (inverted & 0xffff00) | ((inverted + 1) & 0xff);
+    };
+    const shown = (neg, mag) => (neg ? '-' : ' ') + (mag > 99999 ? String(mag % 100000).padStart(5, '0') : String(mag).padStart(5, ' '));
+    if (op === '+' || op === '-') {
+        const sum = (twos(negative(a), Math.abs(a)) + twos(negative(b) !== (op === '-'), Math.abs(b))) & 0xffffff;
+        let neg = false;
+        let mag = sum;
+        if (sum & 0x800000) {
+            neg = true;
+            mag = twos(true, sum & 0x7fffff) & 0x7fffff;
+        }
+        const high = mag >> 16;
+        if (high >= 0x10 || (high === 0x01 && (mag & 0xffff) > 0x869f)) return 'ovr   ';
+        return shown(neg, mag);
+    }
+    const neg = negative(a) !== negative(b);
+    if (op === 'x') return Math.abs(a) * Math.abs(b) > 99999 ? 'ovr   ' : shown(neg, Math.abs(a) * Math.abs(b));
+    if (b === 0) return ' Error';
+    return shown(neg, Math.floor(Math.abs(a) / Math.abs(b)));
+}
+
+test('Calcolatrice elettronica starts at 04DC with a 0 on the right-hand digit, takes the RUN still down for AM, and takes five digits at most, which come in from the right', () => {
+    // "Quindi si potrà impostare l'indirizzo 04 DC [...] premendo il tasto
+    // RUN seguito da quello CL e SM. Se tutto è a posto dovrà apparire uno
+    // zero sulla cifra più a destra".
+    const m = boardWith(CALCOLATRICE, { 0x25: 0x00, 0x26: 0x00, 0x27: 0x12, 0x28: 0x34 });
+    let am = 0;
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        if (m.cpu.PC === 0x05f6) am++;
+        return step();
+    };
+    runFrom(m, '04dc');
+    assert.equal(calcSeen(m), '     0');
+    // RUN is AM to the program, and it is still down when the program
+    // starts: it adds the display, 0, to the memory, which keeps it.
+    assert.equal(am, 1);
+    assert.equal(calcMemory(m), '00 00 12 34');
+    assert.equal(calcKeys(m, 'CL SM'), '     0');
+    assert.equal(calcMemory(m), '00 00 00 00');
+    // "Si inseriscono al massimo 5 cifre dopo di che le ulteriori vengono
+    // ignorate."
+    assert.equal(calcKeys(m, '1'), '     1');
+    assert.equal(calcKeys(m, '2'), '    12');
+    assert.equal(calcKeys(m, '3456'), ' 12345');
+    assert.equal(calcKeys(m, '+/-'), '-12345');
+    assert.equal(calcKeys(m, '+/-'), ' 12345');
+    assert.equal(calcKeys(m, '+ 1 ='), ' 12346');
+});
+
+test('Calcolatrice elettronica does the page\'s sums, in the order they are keyed, each operation key showing the result so far, and rounds a quotient towards 0', () => {
+    // "Esempio: 8 + 9 : 2 x 10 = 80. Basta premere = solo alla fine; un
+    // tasto di operazione provoca l'esecuzione dell'operazione precedente
+    // e ne mostra il risultato parziale."
+    let m = calculator();
+    assert.equal(calcKeys(m, '8 + 9'), '     9');
+    assert.equal(calcKeys(m, ':'), '    17');
+    assert.equal(calcKeys(m, '2 x'), '     8');
+    assert.equal(calcKeys(m, '10 ='), '    80');
+    // "4 x 2 = 8", and "19 : 5 = 3   31 : 6 = 5": "il risultato di una
+    // divisione è arrotondato per difetto".
+    for (const [keys, result] of [['4 x 2 =', '     8'], ['19 : 5 =', '     3'], ['31 : 6 =', '     5'],
+        ['1 : 2 =', '     0'], ['19 +/- : 5 =', '-    3'], ['7 +/- + 4 =', '-    3'], ['5 + =', '    10'], ['5 =', '     5']]) {
+        m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica puts a digit keyed after a result after it: 4 x 2 = then 43 shows 843, not the page\'s 438, and a sixth digit takes the sign\'s place', () => {
+    // "Per eseguire un nuovo conto bisogna prima cancellare il risultato
+    // precedente, altrimenti il vecchio numero viene semplicemente spostato
+    // a sinistra. Esempio: 4 x 2 = 8; premendo ora 43 sul display appare
+    // 438." The old number moves to the left, and the page's 438 is not
+    // what the program shows.
+    const m = calculator();
+    assert.equal(calcKeys(m, '4 x 2 ='), '     8');
+    assert.equal(calcKeys(m, '43'), '   843');
+    // After a result the limit of five digits is gone: the count of digits
+    // is 6 after =, and only a count of 5 refuses a digit.
+    assert.equal(calcKeys(m, '210'), '843210');
+    assert.equal(calcKeys(m, '9'), '432109');
+    // The sign covers the sixth digit, which the number keeps.
+    assert.equal(calcKeys(m, '+/-'), '-32109');
+    assert.equal(calcKeys(m, '+/- + 0 ='), ' 32109');
+    assert.deepEqual([...m.cpu.memory.slice(0x21, 0x24)], [0x43, 0x21, 0x09]);
+    // 432109 - 32109 is 400000: the 4 behind the sign, and no zero blanked,
+    // as the blanking stops at the first digit that is not 0.
+    assert.equal(calcKeys(m, '- 32109 ='), ' 00000');
+    assert.equal(calcKeys(m, ': 5 ='), ' 80000');
+});
+
+test('Calcolatrice elettronica works the page\'s example with the memory to 22, as SM, RM, AM and MM say; CL keeps the memory and CL SM clears it', () => {
+    // (4 + (8 x 2)) / ((-7 + 4) x (-9 + 11)), less, + 15 + 4 = 22, with
+    // the keys the page prints, read from left to right.
+    const m = calculator();
+    assert.equal(calcKeys(m, '7 +/- + 4 ='), '-    3');
+    calcKeys(m, 'SM');
+    assert.equal(calcMemory(m), '01 00 00 03');
+    assert.equal(calcKeys(m, 'CL 9 +/- + 11 ='), '     2');
+    // MM multiplies the memory by the display and leaves the display.
+    assert.equal(calcKeys(m, 'MM'), '     2');
+    assert.equal(calcMemory(m), '01 00 00 06');
+    assert.equal(calcKeys(m, 'CL 8 x 2 + 4 ='), '    20');
+    assert.equal(calcKeys(m, ': RM'), '-    6');
+    assert.equal(calcKeys(m, '='), '-    3');
+    assert.equal(calcKeys(m, '+/- SM CL 15'), '    15');
+    // AM adds the display to the memory and leaves the display.
+    assert.equal(calcKeys(m, 'AM'), '    15');
+    assert.equal(calcKeys(m, 'CL 4 AM'), '     4');
+    assert.equal(calcKeys(m, 'RM'), '    22');
+    // "CL Azzera il display [...] Non azzera la memoria." "Per azzerare la
+    // memoria è sufficiente premere i due tasti: CL SM".
+    assert.equal(calcKeys(m, 'CL'), '     0');
+    assert.equal(calcKeys(m, 'RM'), '    22');
+    assert.equal(calcKeys(m, 'CL SM 5 RM'), '     0');
+    // After AM and MM, as after =, a digit goes after the number shown.
+    assert.equal(calcKeys(m, '3 AM 5'), '    35');
+});
+
+test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a division by 0, and CL clears them; the memory keys say nothing and leave the memory as it was', () => {
+    for (const [keys, result] of [['99999 + 1 =', 'ovr   '], ['99999 +/- - 1 =', 'ovr   '], ['99999 + 0 =', ' 99999'],
+        ['316 x 316 =', ' 99856'], ['317 x 316 =', 'ovr   '], ['99999 x 99999 =', 'ovr   '],
+        ['5 : 0 =', ' Error'], ['0 : 0 =', ' Error'], ['0 : 7 =', '     0']]) {
+        const m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+        assert.equal(calcKeys(m, 'CL'), '     0', keys);
+        assert.equal(calcKeys(m, '2 + 3 ='), '     5', keys);
+    }
+    // "Notare che le operazioni sulla memoria non danno segnalazioni di
+    // errore e quindi bisogna usare una certa cautela."
+    for (const keys of ['CL 1 AM', 'CL 2 MM']) {
+        const m = calculator();
+        calcKeys(m, '99999 SM');
+        assert.equal(calcKeys(m, keys), keys === 'CL 1 AM' ? '     1' : '     2');
+        assert.equal(calcMemory(m), '00 09 99 99', keys);
+    }
+});
+
+test('Calcolatrice elettronica computes as a model of its code does, in 24 bits, the faults included: 50 numbers keyed for each of + - x and :', () => {
+    // Numbers chosen with a seeded generator: multiples of 256, numbers
+    // near 99999 and 65536, small ones and any, of either sign.
+    let seed = 95;
+    const random = (n) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return Math.floor((seed / 2147483648) * n);
+    };
+    const number = () => {
+        const kind = random(6);
+        const n = [256 * random(391), random(100000), random(1000), 99999 - random(50), 65536 + random(200), random(10)][kind];
+        return random(2) ? -n : n;
+    };
+    const kinds = { ovr: 0, error: 0, out: 0, hidden: 0 };
+    for (const op of ['+', '-', 'x', ':']) {
+        for (let i = 0; i < 50; i++) {
+            const a = number();
+            const b = op === ':' && random(8) === 0 ? 0 : number();
+            const expected = calcModel(a, op, b);
+            const m = calculator();
+            assert.equal(calcKeys(m, `${calcNumber(a)} ${op} ${calcNumber(b)} =`), expected, `${a} ${op} ${b}`);
+            if (expected === 'ovr   ') kinds.ovr++;
+            if (expected === ' Error') kinds.error++;
+            // Where a sum differs from the right one.
+            const right = op === '+' ? a + b : op === '-' ? a - b : null;
+            if (right !== null && expected !== 'ovr   ') {
+                if (Math.abs(right) > 99999) kinds.hidden++;
+                else if (expected !== (right < 0 ? '-' : ' ') + String(Math.abs(right)).padStart(5, ' ')) kinds.out++;
+            }
+        }
+    }
+    // The cases reach every outcome the model has: with this seed 49 OVR,
+    // 6 Error, 13 sums wrong by the lost carry and 14 let through over
+    // 99999.
+    assert.deepEqual(kinds, { ovr: 49, error: 6, out: 13, hidden: 14 });
+});
+
+test('Calcolatrice elettronica is 256 out where a number in a sum is negative and a multiple of 256, as its negation loses a carry', () => {
+    for (const [keys, result] of [
+        ['256 +/- + 1 =', '-  511'],
+        ['1 - 257 =', '-    0'],
+        ['1000 - 1256 =', '-    0'],
+        ['512 +/- + 1000 =', '   232'],
+        ['256 +/- - 1 =', '-  513'],
+        ['0 +/- - 0 =', '-  256'],
+        // Two such cancel: -256 + 0 is right.
+        ['256 +/- + 0 =', '-  256'],
+        // Products and quotients are of the magnitudes, and are right.
+        ['256 +/- x 1 =', '-  256'],
+        ['512 +/- : 2 =', '-  256'],
+    ]) {
+        const m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica lets a sum from 131072 to 199998 through with no OVR, showing its last five digits and keeping the sixth', () => {
+    let m = calculator();
+    assert.equal(calcKeys(m, '99999 + 99999 ='), ' 99998');
+    assert.deepEqual([...m.cpu.memory.slice(0x21, 0x24)], [0x19, 0x99, 0x98]);
+    assert.equal(calcKeys(m, '- 99999 ='), ' 99999');
+    for (const [keys, result] of [['70000 + 70000 =', ' 40000'], ['65536 + 65536 =', ' 31072'], ['65535 + 65535 =', 'ovr   '],
+        ['65536 + 65535 =', 'ovr   '], ['99999 +/- - 99999 =', '-99998'], ['50000 + 50000 =', 'ovr   ']]) {
+        m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica divides a number over 99999 for ever when the quotient is over 99999, the digits dark, until RES', () => {
+    // The quotient's check at $024B goes back to $0229, the start of the
+    // division, and not to $0227, SEC and RTS, which would show OVR.
+    const m = calculator();
+    calcKeys(m, '99999 + 99999 = : 1 =');
+    for (let second = 0; second < 10; second++) {
+        tick(m, 1e6);
+        assert.ok(m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0269, m.cpu.PC.toString(16));
+    }
+    assert.equal(calcSeen(m), '      ');
+    m.res();
+    tick(m, 100000);
+    assert.equal(m.cpu.memory[0x1f], 0x0f, 'the division pending');
+    assert.match(calcSeen(m), /^[0-9A-F]{6}$/);
+    // A quotient of 99999 or less from such a number is right.
+    const n = calculator();
+    assert.equal(calcKeys(n, '99999 + 99999 = : 2 ='), ' 99999');
+});
+
+test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms after it goes down, and shows it 40.8 ms after, the digits dark between; a key down for less is lost, and one held is one press', () => {
+    let m = calculator();
+    while (m.cpu.PC !== 0x04e2) m.cpu.step();
+    const start = m.cpu.cycles;
+    m.keyDown('7');
+    let read = null;
+    let shownAt = null;
+    let dark = 0;
+    while (m.cpu.cycles - start < 60000) {
+        m.cpu.step();
+        if (m.cpu.PC === 0x0518 && read === null) read = m.cpu.cycles - start;
+        if (m.cpu.PC === 0x0545 && shownAt === null) {
+            shownAt = m.cpu.cycles - start;
+            dark = calcSeen(m) === '      ';
+        }
+    }
+    assert.ok(read > 12000 && read < 13300, String(read));
+    assert.ok(shownAt > 40000 && shownAt < 41600, String(shownAt));
+    assert.ok(dark, 'dark through the wait');
+    // A pass with no key is 4,218 cycles; a key must be seen three passes
+    // running before it is read.
+    for (const [hold, result] of [[6000, '     0'], [9000, '     0'], [12500, '     7'], [2e6, '     7']]) {
+        m = calculator();
+        m.keyDown('7');
+        tick(m, hold);
+        m.keyUp('7');
+        tick(m, 200000);
+        assert.equal(calcSeen(m), result, `held ${hold} cycles`);
+    }
+});
+
+test('Calcolatrice elettronica: +/- pressed twice before an operation key leaves the number negative behind the display, and AM or MM with an operation pending does it into the memory', () => {
+    // +/- counts up the byte of the sign, whose bit 0 is the sign; making
+    // the number binary ($0400) shifts that byte right, so 2 becomes 1.
+    let m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- +'), '     5');
+    assert.equal(m.cpu.memory[0x20], 0x01);
+    assert.equal(calcKeys(m, '='), '     0');
+    m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- + +/-'), '     5');
+    m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- + SM RM'), '-    5');
+    // AM: the display put aside, the pending + done, then the memory added
+    // to it, and the display put back: 5 + 3 goes into the memory, 3 shows.
+    m = calculator();
+    assert.equal(calcKeys(m, '5 + 3 AM'), '     3');
+    assert.equal(calcKeys(m, 'RM'), '     8');
+    m = calculator();
+    calcKeys(m, '2 SM CL 5 + 3 MM');
+    assert.equal(calcKeys(m, 'RM'), '    16');
+});
+
+test('Calcolatrice elettronica stops at HLT through the NMI vector its listing keys in, FE00, and the RUN that goes on is still down for AM, which does the pending operation into the memory', () => {
+    const m = calculator();
+    assert.deepEqual([...m.cpu.memory.slice(0x03fc, 0x0400)], [0x00, 0xfe, 0x6f, 0xf5]);
+    calcKeys(m, '12 + 3');
+    m.hlt();
+    tick(m, 200000);
+    // The monitor shows where it stopped, mostly in the showing of the digits.
+    assert.match(calcSeen(m), /^F[EF][0-9A-F]{4}$/);
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.equal(calcSeen(m), '     3');
+    // RUN is AM to the program, as at its start: 12 + 3 is done into the
+    // memory, and nothing is left pending.
+    assert.equal(calcMemory(m), '00 00 00 15');
+    assert.equal(m.cpu.memory[0x1f], 0);
+    assert.equal(calcKeys(m, '='), '     3');
+    assert.equal(calcKeys(m, 'RM'), '    15');
+});
+
+test('Calcolatrice elettronica runs all its instructions but twelve NOPs and the SEC and RTS at 0227, never runs the vectors at 03FC-03FF, reads nowhere that nothing answers, reads the keys with Port A an input, and adds in decimal only to make the digits', () => {
+    const m = boardWith(CALCOLATRICE);
+    const run = new Set();
+    const outside = new Set();
+    const decimal = new Set();
+    let keysAsOutput = 0;
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        run.add(m.cpu.PC);
+        if (m.cpu.flags.D && [0x65, 0x69, 0x75, 0x79, 0xe5, 0xe9, 0xf5, 0xf9].includes(m.cpu.memory[m.cpu.PC])) decimal.add(m.cpu.PC);
+        return step();
+    };
+    const read = m.cpu.read.bind(m.cpu);
+    m.cpu.read = (address) => {
+        if (!(address < 0x0800 || (address >= 0xfd00 && address <= 0xfd03) || address >= 0xfe00)) outside.add(address);
+        if (address === 0xfd00 && run.has(0x04dc) && !m.pia.portAInput) keysAsOutput++;
+        return read(address);
+    };
+    runFrom(m, '04dc');
+    calcKeys(m, 'CL SM 7 +/- + 4 = SM CL 9 +/- + 11 = MM CL 8 x 2 + 4 = : RM = +/- SM CL 15 AM CL 4 AM RM');
+    calcKeys(m, 'CL 99999 x 2 = CL 5 : 0 = CL 19 : 5 = 123456 - 1 = CL 12 + 34 x 5 : 6 = AM MM');
+    // Results whose high byte is 1, and 1 86, which each check compares
+    // byte by byte with 99999, 01 86 9F.
+    calcKeys(m, 'CL 300 x 300 = CL 2 x 49995 = CL 50000 + 50000 = CL 99990 + 1 = CL 99999 + 99999 = : 2 =');
+    // Only the monitor's showing writes Port A as an output, and the
+    // program makes it an input with the mode word $98 before each look.
+    assert.equal(keysAsOutput, 0);
+    assert.deepEqual([...outside], []);
+    // $0326, the binary number made decimal digits, is the one routine in
+    // decimal mode; every other that adds starts with CLD.
+    assert.deepEqual([...decimal].sort(), [0x0347, 0x0355]);
+    const three = new Set([0x20, 0x4c, 0x8d, 0x99, 0xb9, 0x79]);
+    const one = new Set([0x0a, 0x18, 0x38, 0x48, 0x4a, 0x60, 0x68, 0x88, 0x8a, 0x98, 0xaa, 0xca, 0xd8, 0xe8, 0xea, 0xf8]);
+    // $0227 is the division's answer to a divisor of 0, which $0644 has
+    // already refused with Error.
+    const nops = [];
+    for (let at = 0x0200; at <= 0x065f;) {
+        if (at === 0x0227) {
+            assert.ok(!run.has(0x0227) && !run.has(0x0228));
+            at = 0x0229;
+            continue;
+        }
+        if (at === 0x03fc) {
+            for (let v = 0x03fc; v < 0x0400; v++) assert.ok(!run.has(v), 'a vector byte run');
+            at = 0x0400;
+            continue;
+        }
+        const op = m.cpu.memory[at];
+        if (op === 0xea && !run.has(at)) nops.push(at.toString(16));
+        else assert.ok(run.has(at), `${at.toString(16)} not run`);
+        at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
+    }
+    assert.deepEqual(nops, ['3fa', '3fb', '455', '456', '457', '4ac', '4ad', '4ae', '594', '5a1', '5a2', '5a3']);
 });
