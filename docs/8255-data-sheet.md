@@ -68,14 +68,17 @@ Quoted as printed, with the page of the data book.
   number, and these are what turn its pins 37, 18, 23, 24 and 25 into Port A
   bit 7 and Port B bits 0, 5, 6 and 7. See Cassette Sound Format in
   `AGENTS.md`.
-- **A mode word clearing the outputs is not modelled.** A write to `$FD03`
-  leaves Port A and Port B as they were. Neither ROM can tell: each writes
-  the ports afresh after every mode word. A user program that set its ports
-  first and its mode word second would behave differently here than on the
-  board. On the board it would also clear the cassette latch each time, since
-  Port B bit 0 would go low.
-- **Reading the control register is allowed.** `$FD03` reads back the last
-  value written. Nothing in the ROMs reads it.
+- **A mode word clears the outputs.** A mode-set write to `$FD03` clears
+  the output latches of Ports A, B and C (#75). A bit set/reset word does
+  not clear them. The sheet says only "whenever the mode is changed"; the
+  emulator clears them at every mode-set word, the same mode written again
+  included. That is a reading of the sheet, taking any mode-set word to
+  set the mode afresh, and has not been seen on a chip. Neither ROM
+  depends on the clearing: each writes the ports afresh after every mode
+  word.
+- **The control register cannot be read.** `$FD03` returns `$FF` as a
+  placeholder; the value on the undriven bus remains to be modelled (#99).
+  Nothing in the ROMs reads it.
 - **Reading Port A does not depend on its direction.** It always returns the
   key columns and the cassette latch. The ROMs read it only as an input. The
   supplement's La tombola elettronica (page 51) reads it as an output, on a
@@ -86,12 +89,11 @@ Quoted as printed, with the page of the data book.
   on the board as it is, low with the supplement's loudspeaker wired to
   ground. Nothing known reads Port C.
 
-The last four are differences from the chip. Each is a small change if a
-program turns up that depends on it. One has: La tombola elettronica reads
+The last two are differences from the chip. One program depends on a read:
+La tombola elettronica reads
 Port A while it is an output. What a real 8255A returns there, its output
 latch or the pins, has not been looked up, so whether the game as printed
-has a fault that the emulator hides is not known (#88). None of the other
-three is known to matter to any program.
+has a fault that the emulator hides is not known (#88).
 
 ## Other Copies, and Why Not to Use Them
 

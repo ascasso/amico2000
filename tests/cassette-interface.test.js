@@ -80,6 +80,26 @@ test('Port A bit 7 is the tape latch: a pulse sets it and Port B bit 0 low clear
     assert.equal(amico.cpu.read(PORT_A) & 0x7F, 0x7F & ~(1 << column));
 });
 
+test('a mode set clears the tape latch when Port B drives bit 0 low (#75)', () => {
+    const amico = bootedMachine();
+    const pulseAt = (amico.cpu.cycles + 500) / 1e6;
+    amico.connectRecorder(recorderStub({
+        heard: (from, to) => pulseAt > from && pulseAt <= to
+    }));
+    const latch = () => amico.cpu.read(PORT_A) >> 7;
+
+    amico.cpu.write(CONTROL, PORT_A_IN);
+    amico.cpu.write(PORT_B, 0x07);
+    wait(amico, 1000);
+    assert.equal(latch(), 1);
+
+    amico.cpu.write(CONTROL, 0x9B);           // Ports A and B inputs
+    assert.equal(latch(), 1, 'floating PB0 keeps the clear high');
+    amico.cpu.write(CONTROL, PORT_A_IN);      // Port B drives zero
+    amico.cpu.write(PORT_B, 0x07);            // release the clear before reading
+    assert.equal(latch(), 0);
+});
+
 test('with no recorder the latch reads low and the monitor is none the wiser (#20)', () => {
     const amico = bootedMachine();
     amico.cpu.run(200000);
@@ -125,9 +145,10 @@ test('a phase LED is on while Port B bit 7 and its own Port A line are both high
     }
 
     // As an input, Port A does not drive its lines. They are key columns,
-    // pulled high, so all four LEDs would light if bit 7 were still high;
-    // LOAD lowers it six cycles after switching the port.
+    // pulled high, so all four LEDs light when Port B bit 7 is high.
     amico.cpu.write(CONTROL, PORT_A_IN);
+    assert.deepEqual(on(), [0, 0, 0, 0], 'the mode word clears Port B');
+    amico.cpu.write(PORT_B, 0x87);
     assert.deepEqual(on(), [1, 1, 1, 1]);
     amico.keyDown('6');                    // row 0, the column on Port A line 0
     amico.cpu.write(PORT_B, 0x81);         // bit 7 high and row 0 selected

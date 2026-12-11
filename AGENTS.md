@@ -285,14 +285,16 @@ Machine emulation layer that connects CPU to hardware:
   - $FD02 (Port C): Expansion port. Nothing on the board uses it; a
     loudspeaker can be wired to it, `connectSpeaker()`
   - $FD03: Control register. A mode word sets the ports' directions: bit 4
-    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. A word with
+    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves, and clears all
+    three output latches. Reading it returns `$FF` as a placeholder until
+    the undriven bus is modelled (#99). A word with
     bit 7 clear sets or clears the line of Port C its bits 3-1 name. Neither ROM
     makes Port B an input or Port C an output. A reset makes all three
     inputs. Port B's floating lines read high to the TTL they drive,
     selecting no digit and no key row, but for PB5 and PB6, which REG IN's
     resistors pull low: `$9F` (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
-  four places the emulator knowingly differs from the chip, are in
+  remaining differences from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;
   a retyped copy that turns up first in a search has the sheet wrong
 - The cassette interface circuit (#20) is under Cassette Interface Circuit in
@@ -937,9 +939,8 @@ connected, nothing stands in for the PROM:
   a LOAD for a program that is not on the tape waits until RES, a LOAD over a
   ROM loses bytes without a word, and the last byte of a block one byte
   longer than whole pages is lost.
-- A real 8255A clears its output latches when a mode word is written,
-  according to its data sheet (`docs/8255-data-sheet.md`). The emulator does
-  not. Nothing in either ROM depends on it: each writes the ports afresh
+- The 8255A clears its output latches when a mode word is written, as does
+  the emulator (`docs/8255-data-sheet.md`). Each ROM writes the ports afresh
   after every mode word.
 
 Covered by `tests/tape-audio.test.js`, `tests/cassette-tape-records.test.js`,
@@ -976,9 +977,8 @@ the board as far as the schematic shows and in the emulator as a fact, with
 - **Port A's direction.** While Port A is an input its lines are held high
   by the key columns' pull-ups, so with Port B at `$87` all four LEDs light
   whatever was written. A program therefore writes the mode word `$89`
-  first. A real 8255A clears its output latches at a mode word
-  (`docs/8255-data-sheet.md`), which the emulator does not, so the order
-  that works on both is the mode word and then the two ports.
+  first. The 8255A and emulator clear the output latches at a mode word
+  (`docs/8255-data-sheet.md`), so write the mode word before the two ports.
 - **The monitor takes the ports back.** After HLT, or single step, the
   monitor is scanning the displays and keys, never with bit 7 set, so the
   LEDs are out. RUN resumes the program but does not restore the ports: a
