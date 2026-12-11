@@ -65,6 +65,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   da $0200: premiamo AD 0200 e RUN"), so that they are on the page
   whatever a browser does with the alert; a browser that stops a page's
   dialogs when they come often would have left only the program in memory.
+- The coloured text box of the Amico page closes four of the small ends
+  that the reviews of 2026-12-08 left (#71).
+  - A rule of the page that parts the two layers is now seen with
+    nothing else happening. Before, it was seen only at the next edit,
+    resize or font load. The box looks at its fit again when the text box
+    takes the focus, and every two seconds while the page is in sight. A
+    look that finds the box as it was draws nothing. In headless Chrome
+    it took about 10 ms of the page's time on the largest example.
+  - Going to a line of the compiler's that starts after a U+2028 far
+    along a line of the text box now scrolls the box sideways to it.
+  - When the box gives the plain text box back after it was made, the
+    text box keeps the box's view: the columns that were in sight, and,
+    with the page scrolled down the program, the line that was at the
+    window's top, now at the top of the text box. Before, the text box
+    showed its first column and first line, above the window.
+  - The highlights' names are taken out of the page's registry when the
+    last box that used them is refused or taken down. Before, they were
+    left there registered and empty.
+
+  Eight cases in `tools/box/amico-page-box-more.mjs`, outside the
+  repository, check these. The first six failed on the box before the
+  change. The seventh guards the count of boxes that share the names.
+  The eighth reaches, for the first time, the guard that leaves alone an
+  edit replacing a stretch with what it already holds; it fails with that
+  guard taken out.
 
 ## [2.1.0] - 2026-12-10
 

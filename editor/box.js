@@ -312,6 +312,12 @@ const AmicoBox = (() => {
     const MOST_INSET = 12;
     // Sizes are whole pixels, each rounded on its own.
     const SLACK = 1;
+    // How often, in ms, the fit is looked at with nothing happening to the
+    // box, while the page is in sight (#71). A look that finds the box as
+    // it was took about 10 ms of the page's time on the largest example,
+    // and 16 ms on a text of 3,000 lines, measured in headless Chrome on
+    // 2026-12-10: under 1% of the page's time at this pace.
+    const LOOK_EVERY = 2000;
 
     /**
      * The verdict on some measurements. Each is a pair of sizes, width and
@@ -439,10 +445,19 @@ const AmicoBox = (() => {
     // A highlight is named on the page, not on the box, and the registry
     // holds one of each name. Every box shares them, each with ranges of
     // its own text.
+    //
+    // Fix for #71: the names a box put in the registry were left there,
+    // empty, when it was refused or taken down. They are taken out when
+    // the last box that uses them is given back, so the boxes of a page
+    // are counted, registry by registry. A name that was registered before
+    // any box, by someone else, is not the box's to take out.
+    const registries = new WeakMap();
+
     function highlighter(view) {
         const registry = view.CSS && view.CSS.highlights;
         const Highlight = view.Highlight;
         if (!registry || typeof registry.get !== 'function' || typeof Highlight !== 'function') return null;
+        const shared = registries.get(registry) || { boxes: 0, made: new Map() };
         const sets = new Map();
         for (const kind of KINDS) {
             if (kind === PLAIN) continue;
@@ -451,9 +466,15 @@ const AmicoBox = (() => {
             if (!set) {
                 set = new Highlight();
                 registry.set(name, set);
+                shared.made.set(name, set);
             }
             sets.set(kind, set);
         }
+        // Counted only once every name is there: a registry that refuses
+        // one throws before, and the box colours by spans.
+        shared.boxes++;
+        registries.set(registry, shared);
+        let released = false;
         // A static range is enough: the text node it is over is replaced,
         // not changed, and a live one would be updated for nothing.
         const range = (node, from, to) => {
@@ -483,7 +504,20 @@ const AmicoBox = (() => {
                     mine.push([set, each]);
                 }
             },
-            clear
+            clear,
+            // The box is done with the highlights: its ranges go, and with
+            // the last box the names it registered, where they are still
+            // the ones it registered and hold nothing.
+            release() {
+                clear();
+                if (released) return;
+                released = true;
+                if (--shared.boxes > 0) return;
+                for (const [name, set] of shared.made) {
+                    if (registry.get(name) === set && set.size === 0) registry.delete(name);
+                }
+                shared.made.clear();
+            }
         };
     }
 
@@ -917,14 +951,30 @@ const AmicoBox = (() => {
         }
 
         let checking = 0;
+        let redraw = false;
         // Another look at the fit, at most once a frame: when the box changes
         // size, when fonts arrive, and after the text changes, since a page
         // may restyle the textarea at any time.
         function checkSoon() {
+            redraw = true;
+            lookSoon();
+        }
+
+        // Fix for #71: a rule of the page that parts the two layers, added
+        // while nothing happened to the box, was seen only at the next
+        // edit, resize or font load. The same look is now also taken when
+        // the textarea takes the focus, and every LOOK_EVERY ms while the
+        // page is in sight (lookIdle()). Those looks draw nothing unless
+        // the fit moved the text: one that finds the box as it was costs
+        // the fit's few layouts and no more.
+        function lookSoon() {
             if (checking || mode !== 'box') return;
             checking = view.requestAnimationFrame(() => {
                 checking = 0;
-                if (mode !== 'box') return;
+                // A box the page has taken out of itself is not measured,
+                // and could not be given back.
+                if (mode !== 'box' || !box.isConnected) return;
+                const was = [metrics.top, metrics.left, metrics.line].join();
                 let verdict;
                 try {
                     verdict = fit();
@@ -935,8 +985,16 @@ const AmicoBox = (() => {
                     fallBack(verdict.reason);
                     return;
                 }
-                draw();
+                const moved = [metrics.top, metrics.left, metrics.line].join() !== was;
+                const asked = redraw;
+                redraw = false;
+                if (asked || moved) draw();
             });
+        }
+
+        let idling = 0;
+        function lookIdle() {
+            if (!doc.hidden) lookSoon();
         }
 
         // What a change of the text sets going, once for each change.
@@ -1322,6 +1380,9 @@ const AmicoBox = (() => {
                 if (fonts.ready && typeof fonts.ready.then === 'function') fonts.ready.then(checkSoon, () => {});
                 if (typeof fonts.addEventListener === 'function') listen(fonts, 'loadingdone', checkSoon);
             }
+            // The looks with nothing else happening (#71).
+            listen(textarea, 'focus', lookSoon);
+            idling = view.setInterval(lookIdle, LOOK_EVERY);
         }
 
         function stop() {
@@ -1330,6 +1391,8 @@ const AmicoBox = (() => {
             observer = null;
             if (checking) view.cancelAnimationFrame(checking);
             checking = 0;
+            if (idling) view.clearInterval(idling);
+            idling = 0;
         }
 
         // The textarea back in its place, with the attributes and the style
@@ -1337,7 +1400,7 @@ const AmicoBox = (() => {
         // takes its focus away, so the focus is given back after.
         function giveBack(focused, selection) {
             try {
-                if (painter) painter.clear();
+                if (painter) painter.release();
             } catch (error) {
                 // The colours go with the layer in any case.
             }
@@ -1365,6 +1428,18 @@ const AmicoBox = (() => {
         // by the colours being gone.
         function fallBack(reason) {
             if (mode !== 'box') return;
+            // Fix for #71: in the box the program scrolls sideways in the
+            // scroller and down with the page, and the textarea never
+            // scrolls; given back, it is as tall as the page makes it and
+            // scrolls by itself, from 0. Where the program was seen, the
+            // textarea is given the same view: the same columns, and the
+            // line that was at the window's top at its top, with its top
+            // at the window's. Seen from the top, or not seen, nothing moves
+            // down: the textarea shows its first lines where the box did.
+            const across = scroller.scrollLeft;
+            const frame = stack.getBoundingClientRect();
+            const above = metrics.line > 0 && frame.top + metrics.top < 0 && frame.bottom > 0
+                ? -(frame.top + metrics.top) / metrics.line : 0;
             stop();
             closeList();
             giveBack(doc.activeElement === textarea, selectionNow());
@@ -1375,6 +1450,13 @@ const AmicoBox = (() => {
             listen(textarea, 'keydown', onPlainKeyDown);
             for (const type of ['keyup', 'mouseup', 'focus', 'select', 'selectionchange']) listen(textarea, type, report);
             listen(doc, 'selectionchange', () => { if (doc.activeElement === textarea) report(); });
+            // The view the box had, kept (#71, above).
+            textarea.scrollLeft = across;
+            if (above > 0) {
+                const plain = view.getComputedStyle(textarea);
+                textarea.scrollTop = (parseFloat(plain.paddingTop) || 0) + above * (parseFloat(plain.lineHeight) || metrics.line);
+                textarea.scrollIntoView({ block: 'start', inline: 'nearest' });
+            }
             if (view.console) view.console.warn(`Amico box: the coloured layer was taken down, since ${reason}.`);
         }
 
@@ -1392,6 +1474,16 @@ const AmicoBox = (() => {
                 const top = seen ? seen.offsetTop : 0;
                 const bottom = top + (seen ? seen.height : view.innerHeight);
                 if (where.top < top || where.bottom > bottom) band.scrollIntoView({ block: 'center', inline: 'nearest' });
+                // Fix for #71: a line of the compiler's can start inside one
+                // of the textarea's, after a U+2028 or U+2029, and so far
+                // along it that the start is past what the box shows. The
+                // box is then scrolled sideways to put it in the middle, as
+                // the band is put in the middle of the page.
+                const caret = caretBox(at);
+                const frame = scroller.getBoundingClientRect();
+                if (caret && caret.left > frame.left + scroller.clientWidth - metrics.left) {
+                    scroller.scrollLeft = caret.left - frame.left - scroller.clientWidth / 2;
+                }
             } else {
                 // The bare textarea scrolls by itself: its line is put in the
                 // middle of it, as near as its line height tells.

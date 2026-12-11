@@ -1646,7 +1646,11 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   out with the box says.
   `attach()` measures whether the two draw every character in the same
   place and, where they do not, gives back the plain `<textarea>`, also
-  later if the page restyles it. Its styles are the block between
+  later if the page restyles it. It looks again after each edit,
+  resize and font load, when the textarea takes the focus, and every
+  two seconds while the page is in sight (#71). Given back after it
+  was made, the textarea keeps the view the box had. Its styles are the
+  block between
   `/* box:begin */` and `/* box:end */` in the page's `<style>`, every
   rule under `.amico-box`. `tests/editor-box.test.js` holds what it makes
   of the text before it is drawn and the contrast of its colours, read
@@ -1716,7 +1720,10 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   `amico-page-box-more.mjs` has what those two do not ask: taking and
   closing a word, the ways out of the box, the marks, going to a line,
   the band, the colours the browser gives, the language, a browser
-  without highlights.
+  without highlights. Its cases 71a to 71h cover the small ends of #71:
+  a rule that parts the layers seen with nothing happening and at the
+  focus, a line after a U+2028 far along a row, the view kept when the
+  box is taken down, and the highlights' names given back.
 - `box-failures.mjs`, on a page with the box's styles and scripts
   alone, has what the box leaves when the browser throws, under rules
   of the page marked `!important`, and with too much to colour.
@@ -1726,7 +1733,8 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   box was written against.
 
 Each case added for a finding failed on the box before its fix, and
-each case of the review failed on the defect it was written for. The
+each case of the review, and each guard added for #71, failed on the
+defect it was written for. The
 pictures cannot be compared on a real phone, where only a person can
 see whether the colours sit on the caret's text.
 
