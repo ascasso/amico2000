@@ -82,16 +82,15 @@ fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
 elettronica, at the end of Capitolo VI, the master mind, and at the end
 of Capitolo VII, La corsa dei cavalli, and at the end of Capitolo IX,
-the tiro al bersaglio. Appendice 2 begins with a program that is no game,
-the Calcolatrice elettronica, and it is written again here too. Each written
+the tiro al bersaglio. The first two programs of Appendice 2, the
+Calcolatrice elettronica and Operazioni aritmetico-logiche, are here too. Each written
 again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
 two sevens, the number hunt, the maze, the 21, the tombola, the 21
-matchsticks, the master mind, the horse race, the target shooting and
-the calculator against the
-original, the same keys to both, and Filetto in every position of the
+matchsticks, the master mind, the horse race, the target shooting,
+the calculator and the drill against the original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
@@ -400,6 +399,19 @@ What reading and running the originals found, faults included, is in the
   the original is 1,120: both need the RAM expansion, and this one goes
   on over the vectors.
   [Original listing](../docs/manual-extraction/listings/calcolatrice-0200.hex)
+
+- [drill.amico](examples/drill.amico) is Operazioni aritmetico-logiche
+  on page 100. At PRONTO press REG. Read the operation after ESEGUI,
+  then the two hex bytes. Key the low byte of their sum (add), left
+  minus right (sott), AND, OR or exclusive OR (Eor), in two digits.
+  For example, for Eor and `2B 29` key `02`. AD recalls the operation.
+  A quick right answer earns ESATTO and LODE. A mistake, a late answer
+  or a timeout brings the same question back after RIPETI. The print
+  stops there. This version also counts time normally while a key is
+  down and charges one count for AD. Its extra look at the keys stretches
+  the idle timeout from about 65 seconds to 68. It fits below the
+  interrupt vectors in 507 bytes.
+  [Original listing](../docs/manual-extraction/listings/operazioni-aritmetico-logiche-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

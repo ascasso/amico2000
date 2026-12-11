@@ -1079,7 +1079,7 @@ test('Backspace in the margin goes back to the previous multiple of four, and no
 });
 
 test('every example can be typed line by line, with Enter doing the margins', () => {
-    assert.equal(examples.length, 22);
+    assert.equal(examples.length, 23);
     for (const { file, source } of examples) {
         const lines = linesOf(source);
         // The one line end after the last line is the one that Enter adds.

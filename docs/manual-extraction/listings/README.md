@@ -1344,3 +1344,10 @@ changes six bytes. Here is what running the two versions found.
   question come round again. The supplied copy also puts three NOPs
   after that return. Those are padding. The repairs are a reconstruction,
   not evidence of what the author had in memory.
+
+**In Amico.** [The new drill](../../../compiler/examples/drill.amico)
+uses those two branch targets and retries after RIPETI. One edge of the
+repaired clock remains. If AD advances the count to 60 just before
+`$06` wraps, the next test sees 61 and misses the timeout. From 139
+through 255 the first signed branch (`CMP #$0B`, `BMI`) awards LODE
+again. `tests/amico-games.test.js` checks both versions at that edge.

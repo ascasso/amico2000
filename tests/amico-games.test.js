@@ -4445,3 +4445,249 @@ test('the electronic calculator is the size its top gives, over the vectors at 0
     assert.equal(hex(binary.slice(0x03fc - origin, 0x0400 - origin)), '00fe30fe');
     assert.equal(hex(boardWith(CALCOLATRICE).cpu.memory.slice(0x03fc, 0x0400)), '00fe6ff5');
 });
+
+// ---- Arithmetic and logic ------------------------------------------------
+
+const DRILL = 'drill.amico';
+const OPERAZIONI = 'operazioni-aritmetico-logiche-0200.hex';
+// Only the two branches and the return are needed. Leave the three
+// bytes beyond the return alone, including the printed IRQ vector.
+const DRILL_REPAIR = { 0x0300: 0xe1, 0x0317: 0xca, 0x03fc: 0x60 };
+const drillBoard = (version) => version === DRILL ? amicoBoard(DRILL)
+    : boardWith(OPERAZIONI, version === 'repaired' ? DRILL_REPAIR : {});
+
+// The two programs show a word with START, the numbers with SCAND1.
+// Put a key down for exactly one pass, from one showing to the next,
+// so differences in the time of a pass never move a key to another.
+function drillPass(m, expected, key) {
+    const before = m.cpu.cycles;
+    if (key) m.keyDown(key);
+    stepUntil(m, () => m.cpu.PC === START || m.cpu.PC === SCAN, 10000);
+    if (key) m.keyUp(key);
+    assert.equal(m.cpu.PC, expected, key || 'no key');
+    return m.cpu.cycles - before;
+}
+
+// Leave six of the 256 scans of a word, long enough to read what
+// actually lit over a whole frame. Check the full wait separately.
+function drillWord(m, word, next = START) {
+    m.cpu.memory[8] = 250;
+    for (let i = 0; i < 5; i++) drillPass(m, START);
+    assert.equal(hex(m.getDisplay()), word);
+    drillPass(m, next);
+    assert.equal(m.cpu.memory[8], 0);
+}
+
+function drillQuestion(m, operation, numbers) {
+    drillWord(m, '796d793d3e30'); // ESEGUI
+    drillWord(m, operation, SCAN);
+    const mem = m.cpu.memory;
+    assert.deepEqual([mem[3], mem[5], mem[6], mem[7], mem[0xf9]], [0, 0, 1, 0, 0]);
+    for (let i = 0; i < 5; i++) drillPass(m, SCAN);
+    assert.equal(shown(m), numbers + '00');
+}
+
+function drillStart(version, left, right, operation) {
+    const m = drillBoard(version);
+    const mem = m.cpu.memory;
+    // INCPT adds one before PRONTO, then REG takes the XOR of the
+    // two bytes as the left number. Start one step before that pair.
+    const seed = (((left ^ right) << 8) | right) - 1;
+    mem[0xfa] = seed & 255;
+    mem[0xfb] = seed >> 8;
+    m.cpu.PC = 0x0200;
+    drillPass(m, START);
+    drillPass(m, START, 'r');
+    drillQuestion(m, operation, hex([left, right]).toUpperCase());
+    return m;
+}
+
+test('the arithmetic drill takes all sixteen last digits as in the print, including a sum past FF and a negative difference', () => {
+    const names = ['5f5e5e000000', '6d3f78780000', '5f375e000000', '3f3100000000', '7b3f31000000'];
+    for (let digit = 0; digit < 16; digit++) {
+        const left = digit === 0 ? 0xc5 : 0x53;
+        const right = 0xa0 + digit;
+        let op = digit;
+        while (op > 4) op >>= 1;
+        const answer = [left + right, left - right, left & right, left | right, left ^ right][op] & 255;
+        for (const version of [OPERAZIONI, DRILL]) {
+            const m = drillStart(version, left, right, names[op]);
+            assert.equal(m.cpu.memory[10], answer);
+            const [high, low] = hex([answer]);
+            drillPass(m, SCAN, high);
+            for (let i = 0; i < 5; i++) drillPass(m, SCAN);
+            assert.equal(shown(m), hex([left, right, answer >> 4]).toUpperCase());
+            drillPass(m, START, low);
+            drillWord(m, '7b6d5f78783f'); // ESATTO
+            drillWord(m, '383f5e7b0000'); // LODE
+            assert.equal(hex(m.cpu.memory.slice(0x8f, 0x95)), '73313f37783f'); // PRONTO
+        }
+    }
+});
+
+test('the arithmetic drill grades on the same boundaries and past POCO asks again for the very same sum', () => {
+    for (const [time, grade] of [
+        [10, '383f5e7b0000'], [11, '7c7b377b0000'], [20, '7c7b377b0000'], [21, '6d3e71710000'],
+        [35, '6d3e71710000'], [36, '733f393f0000'], [50, '733f393f0000'], [51, null], [59, null],
+    ]) {
+        for (const version of ['repaired', DRILL]) {
+            const m = drillStart(version, 0x0f, 0x00, '5f5e5e000000');
+            drillPass(m, SCAN, '0');
+            drillPass(m, SCAN);
+            m.cpu.memory[7] = time;
+            drillPass(m, START, 'f');
+            drillWord(m, '7b6d5f78783f'); // ESATTO
+            if (grade) {
+                drillWord(m, grade);
+                assert.equal(hex(m.cpu.memory.slice(0x8f, 0x95)), '73313f37783f');
+            } else {
+                drillWord(m, '3130737b7830'); // RIPETI
+                drillQuestion(m, '5f5e5e000000', '0F00');
+            }
+        }
+    }
+});
+
+test('the arithmetic drill counts a held key once, keeps time while it is down and recalls the operation at AD without losing a digit', () => {
+    for (const version of [OPERAZIONI, 'repaired', DRILL]) {
+        const m = drillStart(version, 0x94, 0x04, '7b3f31000000');
+        const mem = m.cpu.memory;
+        for (const key of ['ArrowDown', '+', 'Enter', 'r']) {
+            drillPass(m, SCAN, key);
+            assert.equal(mem[3], 1);
+            drillPass(m, SCAN);
+            assert.equal(mem[5], 0);
+        }
+        drillPass(m, SCAN, '9');
+        const before = mem[6];
+        drillPass(m, SCAN, '9');
+        assert.equal(mem[6], before + (version === OPERAZIONI ? 0 : 1));
+        drillPass(m, SCAN);
+        drillPass(m, START, 'ArrowUp');
+        drillWord(m, '7b3f31000000', SCAN);
+        assert.equal(mem[7], version === OPERAZIONI ? 2 : 1);
+        assert.equal(mem[6], before + (version === OPERAZIONI ? 1 : 3));
+        assert.deepEqual([mem[5], mem[0xf9]], [1, 9]);
+        drillPass(m, SCAN);
+        drillPass(m, START, '0');
+        drillWord(m, '7b6d5f78783f');
+    }
+});
+
+test('the arithmetic drill returns from RIPETI as the repaired listing does, on a wrong answer and at the 60th wrap', () => {
+    for (const version of ['repaired', DRILL]) {
+        const m = drillStart(version, 0x0c, 0x01, '6d3f78780000');
+        const mem = m.cpu.memory;
+        drillPass(m, SCAN, '0');
+        drillPass(m, SCAN);
+        drillPass(m, START, 'c');
+        drillWord(m, '7b31315f783f'); // ERRATO
+        drillWord(m, '3130737b7830');
+        // The repaired listing adds one to the time here, only to
+        // clear it after ESEGUI. The Amico version leaves it alone.
+        assert.equal(mem[7], version === DRILL ? 0 : 1);
+        drillQuestion(m, '6d3f78780000', '0C01');
+        drillPass(m, SCAN, '1');
+        mem[6] = 254;
+        mem[7] = 59;
+        drillPass(m, SCAN);
+        assert.equal(mem[6], 255);
+        drillPass(m, START);
+        drillWord(m, '3130737b7830');
+        drillQuestion(m, '6d3f78780000', '0C01');
+        drillPass(m, SCAN, '0');
+        drillPass(m, SCAN);
+        drillPass(m, START, 'b');
+        drillWord(m, '7b6d5f78783f');
+    }
+});
+
+test('the arithmetic drill can pass 60 when AD and a wrap coincide, and the signed comparison then gives LODE again from 139', () => {
+    for (const version of ['repaired', DRILL]) {
+        const m = drillStart(version, 0x18, 0x02, '5f375e000000');
+        const mem = m.cpu.memory;
+        mem[6] = 255;
+        mem[7] = 59;
+        drillPass(m, START, 'ArrowUp');
+        drillWord(m, '5f375e000000', SCAN);
+        assert.equal(mem[7], 61);
+        drillPass(m, SCAN);
+        drillPass(m, SCAN, '0');
+        mem[6] = 255;
+        mem[7] = 138;
+        drillPass(m, SCAN);
+        drillPass(m, START, '0');
+        drillWord(m, '7b6d5f78783f');
+        drillWord(m, '383f5e7b0000');
+    }
+});
+
+test('the arithmetic drill from AD 0200 RUN advances the numbers under PRONTO and waits the full 256 scans after the first word', () => {
+    for (const version of [OPERAZIONI, DRILL]) {
+        const m = drillBoard(version);
+        const mem = m.cpu.memory;
+        const amico = version === DRILL;
+        runFrom(m, '0200');
+        assert.equal(hex(m.getDisplay()), '73313f37783f');
+        drillPass(m, START);
+        assert.equal(drillPass(m, START), amico ? 4351 : 4339);
+        drillPass(m, START, 'ArrowUp');
+        drillPass(m, START, 'f');
+        assert.equal(hex(mem.slice(0xfa, 0xfc)), '1702');
+        mem[8] = 254;
+        mem[5] = mem[10] = mem[0x20] = mem[0x80] = 0x35;
+        drillPass(m, START, 'r');
+        assert.equal(hex(mem.slice(0x8f, 0x95)), '796d793d3e30');
+        assert.equal(drillPass(m, START), amico ? 4132 : 4127);
+        assert.equal(mem[8], 255);
+        drillPass(m, START);
+        assert.equal(mem[8], 0);
+        assert.equal(hex(mem.slice(0x8f, 0x95)), '3f3100000000');
+        // The listing cleared $01-$94. Amico writes the bytes it
+        // needs as it needs them, and keeps the word offset at $20.
+        assert.deepEqual([mem[5], mem[10], mem[0x20], mem[0x80]], amico ? [0x35, 0x35, 72, 0x35] : [0, 0, 0, 0]);
+        for (let i = 1; i < 256; i++) drillPass(m, START);
+        assert.equal(hex(m.getDisplay()), '3f3100000000');
+        drillPass(m, SCAN);
+        assert.deepEqual([mem[5], mem[10], mem[0xfb], mem[0xfa]], [0, 0x17, 0x15, 0x17]);
+        assert.equal(drillPass(m, SCAN), amico ? 4430 : 4261);
+        const start = m.cpu.cycles;
+        for (let i = 0; i < 256; i++) drillPass(m, SCAN);
+        assert.equal(m.cpu.cycles - start, amico ? 1134084 : 1090820);
+        assert.deepEqual([mem[6], mem[7]], [2, 1]);
+        // By 4,240 cycles SCAND1's TESTAS has found no key. Only
+        // Amico takes another look with TASTO before the next scan.
+        tick(m, 4240);
+        drillPass(m, SCAN, '1');
+        assert.equal(mem[5], amico ? 1 : 0);
+    }
+});
+
+test('the arithmetic drill sets Port A to input again at PRONTO, and REG a second later can give another pair', () => {
+    for (const version of [OPERAZIONI, DRILL]) {
+        const m = drillBoard(version);
+        m.cpu.PC = 0x0200;
+        drillPass(m, START);
+        const modes = [];
+        const write = m.cpu.write.bind(m.cpu);
+        m.cpu.write = (address, value) => {
+            if (address === 0xfd03) modes.push(value);
+            write(address, value);
+        };
+        drillPass(m, START);
+        assert.deepEqual(modes, version === DRILL ? [0x89, 0x99, 0x99] : [0x89, 0x99]);
+        m.cpu.write = write;
+        tick(m, 1e6);
+        press(m, 'r');
+        assert.equal(hex(m.getDisplay()), '796d793d3e30');
+        assert.equal(hex(m.cpu.memory.slice(0xfa, 0xfc)), version === DRILL ? 'e7e7' : 'e8e8');
+    }
+});
+
+test('the arithmetic drill fits just below the vectors which the print overwrites', () => {
+    const { origin, binary } = compile(fs.readFileSync(path.join(EXAMPLES, DRILL), 'utf8'));
+    assert.equal(origin, 0x0200);
+    assert.equal(binary.length, 507);
+    assert.ok(origin + binary.length <= 0x03fc);
+    assert.equal(hex(drillBoard(OPERAZIONI).cpu.memory.slice(0x03fc, 0x0400)), '00fe6ff5');
+});

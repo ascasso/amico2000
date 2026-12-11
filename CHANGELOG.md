@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Arithmetic and logic / Operazioni aritmetico-logiche on the Amico
+  page (#96). The new `drill.amico` fits in 507 bytes, keeps the five
+  operations and four grades of page 100, and repeats the question
+  after RIPETI. Its header explains the repairs and the timing. Tests
+  compare it with the printed and repaired programs on the emulator.
 - The 512 bytes of Operazioni aritmetico-logiche on page 100 of the
   Sperimentare supplement (#96), as printed. The listings' README and
   `tests/manual-games.test.js` show why holding a key can cost a grade

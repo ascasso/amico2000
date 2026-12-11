@@ -5,7 +5,7 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-#96, the last of the supplement's programs not yet done.
+#99, the open bus, once the owner decides how to model it.
 
 ## Waiting for the Owner
 
@@ -14,7 +14,5 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 - Amico's small print, not yet seen (`docs/amico-design.md`, Built).
 - The loudspeaker on Port C, heard by no person: Caccia al numero with the
   bench's Speaker On.
-- #99, the open bus that 21 fiammiferi reads at `$EAEA`, and since #75
-  the `$FF` a read of `$FD03` gives in its place: planned in the log of
-  2026-12-09, for after #96.
+- #99: reads at `$EAEA` and `$FD03` (plan in the log of 2026-12-09).
 - What is on `develop` goes live through the next pull request, when asked.

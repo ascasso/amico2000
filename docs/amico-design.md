@@ -653,6 +653,17 @@ call. It is up to twice as slow as the original in a product, a quotient
 and AM or MM, 0.17 s at most and more for a quotient divided again, and
 within a few milliseconds of it in a key and a sum.
 
+Operazioni aritmetico-logiche, page 100, also written again on
+2026-12-11 (#96), ends at the vectors. The print needs an RTS where
+the NMI vector begins. The Amico version fits in 507 bytes by keeping
+the words in one table, six segment patterns each. The index of a word
+also tells the program what to do after showing it. All four grades
+are consecutive, with RIPETI immediately after the last. Advancing by
+six for each time limit reached thus selects the right message without
+a separate branch for each grade. Amico cannot use the flags returned
+by SCAND1, so the program reads the keys again. The extra read costs
+about four percent of a scan while waiting for an answer.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to
