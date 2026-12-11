@@ -122,7 +122,8 @@ What the supplement has on the matter, each read on the scan:
   printed: the routine is the Corsa dei cavalli's of page 74, which goes
   on `10 F9 60` where this row has the board's vectors, and the game
   stops at its start (the listings' README, Il gioco del 21 and Il
-  labirinto).
+  labirinto). The Corsa, read off page 74 on 2026-12-10 (#94), has the
+  routine so.
 
 ### The specification
 
@@ -594,6 +595,16 @@ sixteens, with a table of sixteens to put a digit back in the high half.
 And it asks the key routine twice a pass, to look and to read, where the
 original asks the monitor's quick test, which answers in a register.
 Subroutines (issue #78) and a shift would bring it near its original.
+
+La corsa dei cavalli of Capitolo VII is 507 bytes against the original's
+243, one byte short of the vectors. The original leans on the monitor:
+DD lights a digit and TESTAS reads the key columns, where the Amico
+version writes the ports itself and waits in a loop of its own. Its
+random routine, called from three places, is one loop here, drawing the
+step's numbers one after another, with the carry of the original's `SEC`
+and first `ADC` made by a comparison. And the original walks
+its twenty bytes with X and Y, which in Amico is a variable loaded at
+every use. Subroutines (issue #78) would bring it near its original.
 
 ## How a Step Is Done
 

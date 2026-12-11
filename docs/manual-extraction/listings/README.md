@@ -1084,3 +1084,7 @@ unexplained. Either way the routine gives back the same number in A,
 since its loop has just stored it at `$92`.
 
 Nothing was tried on a board.
+
+It was written again in Amico as `horses.amico` (`compiler/examples/`).
+It keeps the original's rules, the faults above included, and says at
+its top what it does otherwise.

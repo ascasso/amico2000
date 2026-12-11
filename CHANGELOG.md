@@ -85,6 +85,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   del 21, which borrows it, supposed. `tests/manual-games.test.js` gains
   nine tests and pins the bytes.
 
+- La corsa dei cavalli written again in Amico, as
+  `compiler/examples/horses.amico`, on the Amico page's menu as "The
+  horse race", in Italian "La corsa dei cavalli" (#94). It races as the
+  original, step for step, with the original's numbers in the same bytes
+  moved up by `$40`, and keeps its faults: the keys that are not the
+  page's, a key read only at its horse's step, and a first race that is
+  always the same. Where the original reads the keys with Port A an
+  output, it makes Port A an input first, so its whips work on any 8255
+  (#88). It drives the digits itself, a showing in 4,235 cycles against
+  the original's 4,236, and draws the random numbers in one loop, since
+  Amico has no routines. 507 bytes against the original's 243, below the
+  vectors. `tests/amico-games.test.js` races the two from the same random
+  bytes with the same keys held, and gains a test for each difference.
+
 ### Fixed
 - The 8255 emulation now clears the Port A, B and C output latches whenever
   a mode-set word is written; a Port C bit set/reset command leaves them

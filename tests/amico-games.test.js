@@ -3171,3 +3171,250 @@ test('Master Mind goes on as the original after RES, choosing again with the las
     // The guess's digits, $01-$04, turn with the number's while it chooses.
     assert.ok(new Set(seen.slice(0, 100).map((state) => state.slice(2, 10))).size > 1);
 });
+
+// ---- La corsa dei cavalli ----------------------------------------------------
+
+// Where each keeps the original's twenty bytes: the original from $7C, the
+// Amico version $40 higher, since Amico keeps its variables at $20-$7F.
+const HORSES_ORIGINAL = { file: 'corsa-dei-cavalli-0200.hex', base: 0x7c };
+const HORSES_AMICO = { file: 'horses.amico', base: 0xbc };
+const horsesBoard = ({ file }) => (file.endsWith('.hex') ? boardWith(file) : amicoBoard(file));
+
+/**
+ * A race from $0200, with the five bytes the random numbers come from set
+ * to `seed` if given. A step is noted when the horse's pace is written,
+ * the last thing a step does in both: the horse, its place, pace and
+ * broken, the six digits' patterns and the laps, from the twenty bytes.
+ * `keys(n)` gives the keys to hold from the nth step to the next. Every
+ * 16th showing the displays are noted, as the eye sees them; a showing
+ * begins with the mode word 89 in both. To the showing after the race is
+ * over, or `most` steps.
+ */
+function horsesRace(version, { seed, keys = () => [], most = Infinity, m = horsesBoard(version) } = {}) {
+    const { base } = version;
+    if (seed) m.cpu.memory.set(seed, base + 0x16);
+    const steps = [];
+    const seen = [];
+    const showings = [];
+    let stepped = null;
+    let down = [];
+    const hold = () => {
+        const want = keys(steps.length);
+        for (const key of down) if (!want.includes(key)) m.keyUp(key);
+        for (const key of want) if (!down.includes(key)) m.keyDown(key);
+        down = want;
+    };
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfd03 && value === 0x89) showings.push(m.cpu.cycles);
+        const done = write(address, value);
+        // The paces are also written at the start, with the rest of the
+        // twenty bytes, before the first showing.
+        if (address >= base + 0x10 && address <= base + 0x12 && showings.length) stepped = address - base - 0x10;
+        return done;
+    };
+    m.cpu.PC = 0x0200;
+    hold();
+    const start = m.cpu.cycles;
+    let noted = 0;
+    // The race is over when the laps go past 0, in the winner's step; it
+    // is noted to the next showing.
+    let over = null;
+    while (steps.length < most && (over === null || showings.length === over)) {
+        m.cpu.step();
+        if (over === null && m.cpu.memory[base + 0x13] >= 0x80) over = showings.length;
+        if (stepped !== null) {
+            const mem = m.cpu.memory;
+            const h = stepped;
+            steps.push([h, (mem[base + 7 + h] << 24) >> 24, mem[base + 0x10 + h], mem[base + 0x0d + h], hex(mem.slice(base, base + 6)), mem[base + 0x13]].join(' '));
+            stepped = null;
+            hold();
+        }
+        if (showings.length > noted) {
+            noted = showings.length;
+            if (noted % 16 === 0) seen.push(hex(m.getDisplay()));
+        }
+    }
+    const cycles = m.cpu.cycles - start;
+    for (const key of down) m.keyUp(key);
+    // What the displays show when the race is over, which they go on
+    // showing.
+    if (steps.length < most) {
+        tick(m, 100000);
+        seen.push(hex(m.getDisplay()));
+    }
+    return { m, steps, seen, showings, cycles };
+}
+
+function horsesBoth(options) {
+    const original = horsesRace(HORSES_ORIGINAL, options);
+    const amico = horsesRace(HORSES_AMICO, options);
+    assert.equal(firstDifference(original.steps, amico.steps), '', 'steps');
+    assert.equal(original.steps.length, amico.steps.length);
+    assert.equal(firstDifference(original.seen, amico.seen), '', 'displays');
+    return { original, amico };
+}
+
+/** Five random bytes from a number. */
+const horsesSeed = (n) => [n * 37, n * 11, n * 101, n * 7, n * 53].map((b) => b & 0xff);
+
+test('La corsa dei cavalli plays as the original, step for step and on the displays: from RAM as the emulator clears it, and from other random bytes with keys held and let go, horses broken and mended', () => {
+    const { amico } = horsesBoth({});
+    // The bottom horse wins, at the 158th step; the barrier's 1 on the
+    // right.
+    assert.equal(amico.steps.length, 158);
+    assert.equal(amico.steps.at(-1), '2 5 149 0 8080c080818e 255');
+    assert.equal(amico.seen.at(-1), '00004000010e');
+    // Players whipping now and then, one holding the whip down, and three
+    // whipping without a pause, which breaks horses. Each from random
+    // bytes of its own.
+    const plans = [
+        [1, (n) => (n % 3 ? ['c'] : ['4', 'd'])],
+        [2, (n) => (n % 2 ? ['6', 'c', '4'] : [])],
+        [1, (n) => (n > 40 && n < 120 ? ['r', 'Enter', '+'] : [])],
+        [3, () => ['6']],
+        [1, () => ['6', '5', '4']],
+        [2, () => ['d', 'c', 'b']]
+    ];
+    let broke = 0;
+    let mended = 0;
+    plans.forEach(([seed, keys]) => {
+        const { original } = horsesBoth({ seed: horsesSeed(seed), keys });
+        let last = [0, 0, 0];
+        for (const step of original.steps) {
+            const [h, , , broken] = step.split(' ').map(Number);
+            if (broken && !last[h]) broke++;
+            if (!broken && last[h]) mended++;
+            last[h] = broken;
+        }
+    });
+    assert.ok(broke >= 8 && mended >= 8, `${broke} broken, ${mended} mended`);
+    // Started as the page has it, AD 0200 RUN: three horses on the left.
+    const m = amicoBoard(HORSES_AMICO.file);
+    runFrom(m, '0200');
+    tick(m, 500000);
+    assert.deepEqual(m.getDisplay(), [0x49, 0, 0, 0, 0, 0]);
+});
+
+test('La corsa dei cavalli whips the horse of the key\'s column, as the original does: the page\'s + and 4 the bottom horse, 6, D and REG the top, and the keys of the other four columns none', () => {
+    const alone = horsesRace(HORSES_AMICO, { most: 30 }).steps;
+    const whipped = {};
+    for (const key of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) {
+        const { amico } = horsesBoth({ keys: () => [key], most: 30 });
+        const first = amico.steps.findIndex((step, i) => step !== alone[i]);
+        // The first step that differs is the horse whipped: its pace.
+        whipped[key] = first < 0 ? 'none' : ['top', 'middle', 'bottom'][Number(amico.steps[first].split(' ')[0])];
+    }
+    assert.deepEqual(whipped, {
+        0: 'none', 1: 'none', 2: 'none', 3: 'none', 4: 'bottom', 5: 'middle', 6: 'top',
+        7: 'none', 8: 'none', 9: 'none', a: 'none', b: 'bottom', c: 'middle', d: 'top',
+        e: 'none', f: 'none', ArrowUp: 'none', ArrowDown: 'none', '+': 'bottom', Enter: 'middle', r: 'top'
+    });
+});
+
+test('La corsa dei cavalli takes Port A as an input before it looks at the keys, so its whips work on an 8255 that gives back the segments where the original\'s do nothing (#88)', () => {
+    const keys = () => ['6', 'c', '4'];
+    const plain = horsesRace(HORSES_AMICO, { keys, most: 60 }).steps;
+    const original = horsesRace(HORSES_ORIGINAL, { keys, most: 60, m: latched(boardWith(HORSES_ORIGINAL.file)) }).steps;
+    const amico = horsesRace(HORSES_AMICO, { keys, most: 60, m: latched(amicoBoard(HORSES_AMICO.file)) }).steps;
+    // The Amico version races as on the emulator, whips and all.
+    assert.equal(firstDifference(plain, amico), '');
+    // The original, keys held or not, races alike: the segments it reads
+    // back are its whips.
+    const unheld = horsesRace(HORSES_ORIGINAL, { most: 60, m: latched(boardWith(HORSES_ORIGINAL.file)) }).steps;
+    assert.equal(firstDifference(original, unheld), '');
+    assert.notEqual(firstDifference(original, amico), '');
+});
+
+/**
+ * When each looks at the keys for a step, in cycles from the start of the
+ * showing: the read of the first row, Port B at 1. The original's TESTAS
+ * also reads it once a showing, for nothing; that one is called from
+ * $0221 and is left out.
+ */
+function horsesLooks(version, options) {
+    const m = horsesBoard(version);
+    let showing = 0;
+    const looks = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfd03 && value === 0x89) showing = m.cpu.cycles;
+        return write(address, value);
+    };
+    const read = m._readPIA.bind(m);
+    m._readPIA = (address) => {
+        const back = m.cpu.memory[0x0100 + ((m.cpu.SP + 1) & 0xff)] | (m.cpu.memory[0x0100 + ((m.cpu.SP + 2) & 0xff)] << 8);
+        const idle = version === HORSES_ORIGINAL && back === 0x0223;
+        if ((address & 3) === 0 && m.pia.portB === 1 && !idle) looks.push(m.cpu.cycles - showing);
+        return read(address);
+    };
+    const race = horsesRace(version, { ...options, m });
+    return { looks, race };
+}
+
+test('La corsa dei cavalli looks at a horse\'s keys within 230 cycles of where the original does in a showing, before drawing the step\'s numbers where the original draws them first', () => {
+    const options = { seed: horsesSeed(1), keys: () => ['6', '5', '4'] };
+    const original = horsesLooks(HORSES_ORIGINAL, options);
+    const amico = horsesLooks(HORSES_AMICO, options);
+    assert.equal(original.looks.length, original.race.steps.length);
+    assert.equal(amico.looks.length, amico.race.steps.length);
+    const apart = original.looks.map((at, i) => amico.looks[i] - at);
+    assert.ok(Math.max(...apart.map(Math.abs)) <= 230, `${Math.min(...apart)} to ${Math.max(...apart)}`);
+    // Earlier than the original, which draws one number before it looks,
+    // or two when a broken horse mends; later, where a step before it in
+    // the showing took longer here.
+    assert.ok(apart.some((d) => d < -100));
+    assert.ok(apart.some((d) => d < -200));
+    assert.ok(apart.some((d) => d > 0));
+    // The steps are the same, broken horses among them.
+    assert.equal(firstDifference(original.race.steps, amico.race.steps), '');
+    assert.ok(original.race.steps.some((step) => step.split(' ')[3] === '255'));
+});
+
+test('La corsa dei cavalli shows the six digits in 4,235 cycles where the original takes 4,236, and a race takes up to three ten-thousandths longer than the original, leaving the same numbers behind', () => {
+    const showings = (version) => {
+        const { showings: at } = horsesRace(version, { most: 60 });
+        const lengths = at.slice(1).map((t, i) => t - at[i]);
+        return { most: lengths.filter((l) => l < 4300), plain: Math.min(...lengths) };
+    };
+    const original = showings(HORSES_ORIGINAL);
+    const amico = showings(HORSES_AMICO);
+    assert.equal(original.plain, 4236);
+    assert.equal(amico.plain, 4235);
+    assert.ok(original.most.every((l) => l === 4236));
+    assert.ok(amico.most.every((l) => l === 4235));
+    for (const options of [{}, { seed: horsesSeed(2), keys: () => ['d', 'c', 'b'] }]) {
+        const pair = horsesBoth(options);
+        const ratio = pair.amico.cycles / pair.original.cycles;
+        assert.ok(ratio > 1 && ratio < 1.0003, String(ratio));
+        // The twenty bytes and the five the numbers come from, as the race
+        // left them.
+        const left = ({ m }, { base }) => hex(m.cpu.memory.slice(base, base + 0x1b));
+        assert.equal(left(pair.amico, HORSES_AMICO), left(pair.original, HORSES_ORIGINAL));
+    }
+});
+
+test('La corsa dei cavalli races on from where the numbers stopped after RES, as the original does', () => {
+    const runs = {};
+    for (const version of [HORSES_ORIGINAL, HORSES_AMICO]) {
+        const first = horsesRace(version, {});
+        first.m.res();
+        tick(first.m, 50000);
+        runs[version.file] = horsesRace(version, { m: first.m });
+    }
+    const original = runs[HORSES_ORIGINAL.file];
+    const amico = runs[HORSES_AMICO.file];
+    assert.equal(firstDifference(original.steps, amico.steps), '');
+    assert.equal(original.steps.length, amico.steps.length);
+    // Not the first race again.
+    const again = horsesRace(HORSES_AMICO, {});
+    assert.notEqual(firstDifference(again.steps, amico.steps), '');
+});
+
+test('La corsa dei cavalli is the size its top gives, below the vectors at 03FC', () => {
+    const source = fs.readFileSync(path.join(EXAMPLES, HORSES_AMICO.file), 'utf8');
+    const { origin, binary } = compile(source);
+    assert.equal(origin, 0x0200);
+    assert.match(source, new RegExp(`^# ${binary.length} bytes, where the original is 243:`, 'm'));
+    assert.ok(origin + binary.length <= 0x03fc);
+});

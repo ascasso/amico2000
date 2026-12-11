@@ -1535,7 +1535,9 @@ produces a listing, a binary or an `.amtape` image for the board:
   the same way at the owner's request of the same day (#91), beside
   `matches.amico`, the project's own earlier game after it.
   `mastermind.amico` is the master mind, Programma 2 of Capitolo VI,
-  written again the same way at the owner's request of the same day (#92).
+  written again the same way at the owner's request of the same day (#92),
+  and `horses.amico` is La corsa dei cavalli, the game that closes
+  Capitolo VII, written again the same way on 2026-12-10 (#94).
   Each says at its top what is not as in
   the original, and why. The originals are transcribed in
   `docs/manual-extraction/listings/`, whose README says what running them
@@ -1544,7 +1546,7 @@ produces a listing, a binary or an `.amtape` image for the board:
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
   asteroids, the slot machine, the two sevens, the number hunt, the
-  maze, the 21, the tombola, the 21 matchsticks and the master mind against the original,
+  maze, the 21, the tombola, the 21 matchsticks, the master mind and the horse race against the original,
   the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a

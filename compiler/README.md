@@ -80,13 +80,14 @@ Among the games the supplement prints in machine code are, in Appendice
 Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
 fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
-elettronica, and at the end of Capitolo VI, the master mind. Each written
+elettronica, at the end of Capitolo VI, the master mind, and at the end
+of Capitolo VII, La corsa dei cavalli. Each written
 again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
 two sevens, the number hunt, the maze, the 21, the tombola, the 21
-matchsticks and the master mind against the
+matchsticks, the master mind and the horse race against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -307,6 +308,33 @@ What reading and running the originals found, faults included, is in the
   cycles, by the key, where the original's is 105 to 169. 436 bytes, where
   the original is 251: it fits below the vectors, as the original does.
   [Original listing](../docs/manual-extraction/listings/master-mind-0200.hex)
+- [horses.amico](examples/horses.amico) is La corsa dei cavalli, the game
+  that closes Capitolo VII, on pages 73 and 74. AD 0200 RUN puts three
+  horses off the left of the displays, each one of the digits' three bars,
+  and they race to the right; each time one reaches the seventh digit,
+  off the right, all three come back six, and the eighth time a 1 lights
+  on the right-hand digit and the first horse there wins. Up to three can
+  play, each with a whip, the keys of one column: 6, D or REG for the top
+  horse, 5, C or RUN for the middle one, 4, B or + for the bottom one. A
+  horse whipped goes faster, but whipped too hard it may break and fall
+  back until it mends. It races as the original, step for step, with the
+  original's numbers in the same bytes moved up by `$40`, `$BC-$D6`,
+  since Amico keeps its variables at `$20-$7F`. It keeps the original's
+  faults as part of the game: the keys are not the page's, which gives +
+  for the top horse and 4 for the middle, both of which whip the bottom
+  one; a key is read only at its horse's step; and the random numbers
+  come from RAM the program never sets, so the first race after power-on
+  is always the same and RES races on from where they stopped. Where the
+  original asks the monitor's TESTAS for the keys with Port A still an
+  output, which on a real 8255A may give back the segments (#88), it
+  makes Port A an input first and reads the three rows itself. Amico has
+  no routines, so it draws the step's random numbers in one loop, and
+  looks at the keys before them, where the original looks after one or
+  two. It drives the digits itself: a showing is 4,235 cycles against
+  the original's 4,236, and a race up to three ten-thousandths longer.
+  507 bytes, where the original is 243: it fits below the vectors, as the
+  original does.
+  [Original listing](../docs/manual-extraction/listings/corsa-dei-cavalli-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

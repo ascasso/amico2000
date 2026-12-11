@@ -157,6 +157,9 @@ easier than it was.
     Atterraggio lunare, Labirinto and Slot machine
     (`docs/manual-extraction/catalog.md`). Ten of them are now verified
     and run, 21 fiammiferi the last, on 2026-12-09 (the listings' README).
+    Of the games in the chapters, the master mind of Capitolo VI and La
+    corsa dei cavalli of Capitolo VII are read and run too, and written
+    again in Amico, the second on 2026-12-10.
     One of them early may matter more to that visitor than a program
     written for this site. The cost is the checking: those listings are
     the worst of the scan, and each byte has to be read off the page.
