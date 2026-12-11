@@ -417,7 +417,13 @@ which the owner liked as a whole and did not take one by one.
   leave it for now, as the hardest thing on the list: registers to save,
   and the monitor's routines shared with the program it interrupts. Its
   form is not designed.
-- **Shifts** (#80), `a << 1` and `a >> 1`.
+- **Shifts** (#80), `a << 1` and `a >> 1`. The owner said in on
+  2026-12-10, once it was put plainly: not now, but wanted. The use is
+  `>>`, which Amico cannot write today: halving a byte, and `>> 4` for
+  its high digit, which five of the supplement's games written again
+  (Master Mind, the tombola, the 21, the slot machine and 21 fiammiferi)
+  get by counting sixteens or fours, or by a table. `<< 1` adds little,
+  since `a + a` doubles already, one byte longer than `ASL`.
 - **A key read or a table read as an operand** (#81):
   `k = keypad.read() & 15`.
 - **The listing as the manual's Tavola A** (#82). The supplement's page 15 has a
