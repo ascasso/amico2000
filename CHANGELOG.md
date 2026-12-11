@@ -90,6 +90,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The eighth reaches, for the first time, the guard that leaves alone an
   edit replacing a stretch with what it already holds; it fails with that
   guard taken out.
+- The list of words on the Amico page no longer offers words that the
+  compiler then refuses on the line where they are typed (#70). A name is
+  offered only below the line that declares it, so on the line of
+  `const text` in `slide.amico` the list no longer has `last`, which is
+  declared on the line below; a variable is offered to be read only below
+  the line that first assigns it, and to be assigned anywhere, as before.
+  At the start of a line `end` is offered only where a block is open above,
+  `else` only in an `if` that has not had its plain `else`, `break` and
+  `next` only inside a `loop` or a `for`, `decimal` only outside another,
+  and `const` and `byte` only before the first statement. A constant
+  offered as a fixed index is inside its row or table, so the key names, 16
+  and more, are no longer offered as an index of `display.segment` or of a
+  short row; one offered as a row's count is 1 to 256, so not a constant of
+  zero, and after `byte name[` only the constants declared above the line
+  are offered. The box tells the editor which line is being typed, so two
+  lines that read alike up to the cursor, two blank ones above all, one
+  inside a loop and one not, each get their own list; a caller that gives
+  no line has it looked for by its text. A line that cannot be reached,
+  after a `stop`, still has every word offered. It is a workaround, and
+  the issue says what is left. `tests/editor-language.test.js` tries the offers in
+  the real program, on the line where they are typed, against the
+  compiler, and its test that every offer compiles no longer lets a key
+  name through past the end of a row. Each new test fails without the fix,
+  and 23 defects planted one at a time were all caught.
 
 ## [2.1.0] - 2026-12-10
 

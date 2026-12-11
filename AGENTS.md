@@ -1631,7 +1631,14 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   the sound to the PROM's own LOAD routine.
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
-  copied. `tests/editor-language.test.js` compiles every word it offers.
+  copied. What the list of words needs of the lines above the one typed
+  (#70), the blocks they leave open, the values of their constants and the
+  lengths of their rows and tables, is written there, small, each with the
+  rule of `compiler/specification.md` it follows. The box tells
+  `complete()` the number of the line being typed; a caller that gives
+  none has the line found in the program by its text.
+  `tests/editor-language.test.js` compiles every word it offers, in a
+  program built for it and on the line where it is typed.
   The coloured box takes its colours, its list of words and its margins
   from it; the plain box does not use it.
 - `box.js`: the coloured box, `AmicoBox`. The `<textarea>` does all the

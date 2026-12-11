@@ -259,8 +259,11 @@ const AmicoBox = (() => {
     function completionAt(text, caret, lang = 'en', forced = false) {
         const value = text$(text);
         const at = Math.min(Math.max(Number.isFinite(caret) ? Math.trunc(caret) : 0, 0), value.length);
-        const start = compilerLineStart(value, compilerLineAt(value, at));
-        const found = language.complete(value.slice(start, at), value, lang === 'it' ? 'it' : 'en', Boolean(forced));
+        const line = compilerLineAt(value, at);
+        const start = compilerLineStart(value, line);
+        // The line's number goes with it (#70): what the compiler takes on a
+        // line depends on the lines above it, and two lines can read alike.
+        const found = language.complete(value.slice(start, at), value, lang === 'it' ? 'it' : 'en', Boolean(forced), line);
         return found ? { from: start + found.from, to: at, options: found.options } : null;
     }
 
