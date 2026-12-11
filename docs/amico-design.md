@@ -619,7 +619,8 @@ beside the row. Amico takes nothing it knows from the flags, so each
 pattern are variables in memory, where the original keeps them in X and
 A, and the digit's Port B value comes from a table, where the original
 counts Y down by two. None of it changes what a pass shows, and the time
-it costs is 12 to 40 cycles in a pass of 12,751.
+it costs is 12 to 40 cycles in a pass of 12,751, and 105 to 122 in one
+that makes a target.
 
 ## How a Step Is Done
 

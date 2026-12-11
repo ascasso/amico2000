@@ -1198,8 +1198,9 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
   then. To meet a target that steps every 13 passes, as the first does
   from cleared RAM, the key has to come at one of 20 passes, a quarter of
   a second: the 13 the target is at the leftmost digit and 7 more.
-- **HLT and RUN lose the score.** The monitor's NMI routine puts the
-  address of the halt at `$FA-$FB` and the byte there at `$F9`, the score.
+- **HLT and RUN lose the score**, nearly always. The monitor's NMI
+  routine puts the address of the halt at `$FA-$FB` and the byte there at
+  `$F9`, the score.
   The halt is nearly always in the wait while a digit is lit, at
   `$0289-$028C`, so HLT shows `028B D0` or `0289 C6`, about two times in
   three the first, RUN goes on with the game, and the end shows that
@@ -1207,7 +1208,9 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
   in decimal, which on the emulator gives `31`, or to `C6`, `27`: a sum of
   a byte that is not decimal, for which the emulator's arithmetic has not
   been checked against the chip ([6502
-  conformance](../../6502-conformance.md)).
+  conformance](../../6502-conformance.md)). Only a halt between a hit's
+  sum and its store, `STA $F9`, keeps the score: RUN gives the sum back
+  in A, and the store puts it over the byte the monitor left.
 - **Decimal mode** is set for a hit's sum and stays set to the `CLD`
   before the program next calls the monitor; it is clear at every call of
   INIZIO, TASTO and SCAND1 and at every new number. Only the first number
@@ -1217,10 +1220,11 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
   the number is the same.
 
 **What may not be as on a board.** It reads nothing but its own bytes,
-page zero and the stack, and every read of the keys follows INIZIO's mode word `$99`, so
-neither #88 nor #99 touches it. Its timing is all its own loops. The first
-target and its speed come from RAM the program never sets, `$91-$96` and
-`$D4`, which a board fills with whatever it powers up with. Nothing was
+page zero and the stack, and every read of the keys follows INIZIO's mode
+word `$99`, so neither #88 nor #99 touches it. Its timing is all its own
+loops. The first target and its speed come from RAM the program never
+sets, `$91-$96` and `$D4`, and so does the first wait, at `$D8`, which a
+board fills with whatever it powers up with. Nothing was
 tried on a board.
 
 It was written again in Amico as `target.amico` (`compiler/examples/`).

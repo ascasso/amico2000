@@ -114,11 +114,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Amico (#93): `compiler/examples/target.amico`, on the Amico page's menu
   as "Target shooting" and "Il tiro al bersaglio". It plays as the
   original, pass for pass, with the original's numbers in the same bytes,
-  makes the same targets from any bytes there, and keeps the original's
-  faults. What it does otherwise is at its top: its passes are 12 to 40
-  cycles longer, 105 to 116 where it makes a target, since Amico has no
-  carry for the random sum; and decimal mode is set for a hit's sum only,
-  so HLT leaves it clear. 330 bytes, below the vectors, against the
+  makes the same targets from any bytes there when RUN starts it with
+  decimal mode clear, and keeps the original's faults. What it does
+  otherwise is at its top: its passes are 12 to 40 cycles longer, 105 to
+  122 where it makes a target, since Amico has no carry for the random
+  sum; its first digit waits as long as every other, where the original's
+  waits as a byte it never sets says; started in decimal mode it makes its
+  first number in binary; decimal mode is set for a hit's sum only, so
+  HLT leaves it clear unless it stops that sum; and it works in five
+  bytes at `$20-$24`. 330 bytes, below the vectors, against the
   original's 204. `tests/amico-games.test.js` gains seven tests.
 - Tests of the Calcolatrice elettronica at the edges of its checks (#95):
   a product of exactly 2^24, a divisor of 10000 and one of -0, a sum
@@ -231,6 +235,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, and its test that every offer compiles no longer lets a key
   name through past the end of a row. Each new test fails without the fix,
   and 23 defects planted one at a time were all caught.
+- What `target.amico` says it does otherwise than the original is now
+  all of it, and true (#93). A review by Codex found five differences the
+  top did not list and two claims it got wrong, each reproduced: the
+  original's first digit after RUN waits as long as `$D8` says, which it
+  never sets, and Amico's 183 times; a RUN in decimal mode, which the
+  monitor hands on from a program halted in it, makes the original's
+  first number in decimal and Amico's, which starts with `CLD`, in
+  binary; the eye's sixtieth of a second after RUN starts a new game may
+  show a digit of the hits a frame less; it works in five bytes at
+  `$20-$24`; and a pass that makes a target is up to 122 cycles longer,
+  not 116, with the pass that ends the game -1 to 5. HLT hands decimal
+  mode on if it stops the sum of a hit itself, and a halt between that
+  sum and its store keeps the hit, in both. The top, the compiler's
+  README, the listings' README and `docs/amico-design.md` say so, and
+  `tests/amico-games.test.js` has a test for each; the Amico page shows
+  the new top.
 
 ## [2.1.0] - 2026-12-10
 

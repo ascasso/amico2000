@@ -3448,7 +3448,8 @@ const TIRO = 'tiro-al-bersaglio-0200.hex';
  * SCAND1 does at each showing of the hits at the end. At each, the six
  * patterns written to Port A since the last, $D0-$D7 and the hits at $F9
  * are noted, and the cycle, and what the six digits showed since the
- * last, as the eye sees them. `plan` is [from, to, key]: the key is held
+ * last, as the eye sees them, and what they show over the last sixtieth
+ * of a second, as the page draws them. `plan` is [from, to, key]: the key is held
  * from one pass to another; a function for the key is called at `from`.
  * `poke` goes into memory first.
  */
@@ -3457,6 +3458,7 @@ function targetGame(m, plan, passes, poke = {}) {
     const seen = [];
     const at = [];
     const shows = [];
+    const eye = [];
     let patterns = [];
     const write = m.cpu.write.bind(m.cpu);
     m.cpu.write = (address, value) => {
@@ -3467,6 +3469,7 @@ function targetGame(m, plan, passes, poke = {}) {
                 if (n === to) m.keyUp(key);
             }
             if (at.length) shows.push(hex(m.getDisplay(m.cpu.cycles - at[at.length - 1])));
+            eye.push(hex(m.getDisplay()));
             const mem = m.cpu.memory;
             seen.push(`${hex(patterns)} ${hex(mem.slice(0xd0, 0xd8))} ${hex([mem[0xf9]])}`);
             at.push(m.cpu.cycles);
@@ -3479,7 +3482,7 @@ function targetGame(m, plan, passes, poke = {}) {
     const end = m.cpu.cycles + passes * 14000;
     while (seen.length < passes && m.cpu.cycles < end) m.cpu.step();
     m.cpu.write = write;
-    return { m, seen, at, shows };
+    return { m, seen, at, shows, eye };
 }
 
 function targetBoth(plan, passes, poke) {
@@ -3598,8 +3601,8 @@ test('target shooting makes the original\'s targets from any bytes at $91-$96 an
     assert.ok(paces.size >= 12, [...paces].join(' '));
 });
 
-test('target shooting takes 12 to 40 cycles more than the original for a pass of the game, 105 to 116 more for one that makes a target, and 2 more for a showing of the hits', () => {
-    const more = { make: new Set(), other: new Set(), end: new Set() };
+test('target shooting takes 12 to 40 cycles more than the original for a pass of the game, 105 to 122 more for one that makes a target, -1 to 5 more for the one that ends it, 2 more for a showing of the hits, and waits as long at the first digit as at any', () => {
+    const more = { make: new Set(), other: new Set(), end: new Set(), finish: new Set() };
     let seed = 3;
     const random = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
     const keys = [...'0123456789abcdef', 'ArrowUp', 'ArrowDown', '+', 'r'];
@@ -3609,8 +3612,12 @@ test('target shooting takes 12 to 40 cycles more than the original for a pass of
         atRandom.push([pass, pass + hold, keys[random(keys.length)]]);
         pass += hold + 1 + random(60);
     }
-    for (const plan of [targetShots(), targetShots(70), atRandom]) {
-        const { original, amico } = targetBoth(plan, 2500);
+    // 122: a target made from random bytes whose sum carries twice, with a
+    // shot on the second digit and a key pressed as it is made, which the
+    // review of 2026-12-10 found at random.
+    const carries = [[326, 329, '5'], [371, null, (m) => m.cpu.memory.set([0xeb, 0xeb, 0xf9, 0xce, 0x69, 0xe4], 0x91)], [372, 380, '7']];
+    for (const [plan, passes] of [[targetShots(), 2500], [targetShots(70), 2500], [atRandom, 2500], [carries, 380]]) {
+        const { original, amico } = targetBoth(plan, passes);
         sameTarget({ original, amico });
         for (let i = 0; i + 1 < original.at.length; i++) {
             const extra = (amico.at[i + 1] - amico.at[i]) - (original.at[i + 1] - original.at[i]);
@@ -3618,7 +3625,10 @@ test('target shooting takes 12 to 40 cycles more than the original for a pass of
             const [shots, shot, target] = [0, 2, 4].map((at) => parseInt(state.slice(at, at + 2), 16));
             // From the pass whose shot leaves with none left, it is the end.
             if (shots >= 0x80 && shot >= 0x80) {
-                if (original.seen[i + 1] && original.seen[i + 1].split(' ')[0].length !== 12) more.end.add(extra);
+                // Before a showing of the hits, the last pass of the game,
+                // whose six patterns come next.
+                const last = original.seen[i + 1].split(' ')[0].length === 12;
+                more[last ? 'finish' : 'end'].add(extra);
             } else {
                 more[target === 0xff ? 'make' : 'other'].add(extra);
             }
@@ -3628,11 +3638,20 @@ test('target shooting takes 12 to 40 cycles more than the original for a pass of
     // 40 is a hit with a key held, which keys at random do not always make.
     assert.equal(range(more.other)[0], 12);
     assert.ok(range(more.other)[1] >= 36 && range(more.other)[1] <= 40, String(range(more.other)));
-    assert.deepEqual(range(more.make), [105, 116]);
+    assert.deepEqual(range(more.make), [105, 122]);
     assert.deepEqual([...more.end], [2]);
-    // The original's passes, for the top's numbers.
+    assert.deepEqual(range(more.finish), [-1, 5]);
+    // The original's passes, for the top's numbers: 12,751 with no shot, no
+    // key and no target on the digits.
     const { original } = targetBoth([], 380);
     assert.equal(original.at[2] - original.at[1], 12751);
+    // The first pass. The original's first digit waits as long as $D8
+    // says, which it never sets: 256 times round from 00, once from 01.
+    // Every digit here waits 183 times.
+    for (const [d8, waits] of [[0x00, [12751, 12763]], [0x01, [10711, 12763]]]) {
+        const first = targetBoth([], 3, { 0xd8: d8 });
+        assert.deepEqual([first.original, first.amico].map(({ at }) => at[1] - at[0]), waits, `$D8 ${d8}`);
+    }
 });
 
 test('target shooting leaves decimal mode clear at HLT after a hit, where the original leaves it set for the monitor to hand on; both lose the hits, each to a byte of its own wait', () => {
@@ -3655,6 +3674,87 @@ test('target shooting leaves decimal mode clear at HLT after a hit, where the or
         tick(m, 100000);
         assert.notEqual(m.cpu.memory[0xf9], 0x01, version);
     }
+});
+
+test('target shooting hands decimal mode on at HLT when HLT stops the sum of a hit itself, as the original does; and stopped between the sum and its store, both keep the hit', () => {
+    // Up to the first hit's instruction `at`: `after` runs it first.
+    const stop = (version, at, after) => {
+        const m = version === TIRO ? boardWith(TIRO) : amicoBoard(TARGET);
+        // To the pass of the hit, which is at the last digit lit.
+        targetGame(m, [[311, 314, '5']], 361);
+        const end = m.cpu.cycles + 1e6;
+        while (!at(m)) {
+            if (m.cpu.cycles > end) assert.fail(`${version}: no hit`);
+            m.cpu.step();
+        }
+        if (after) m.cpu.step();
+        m.hlt();
+        tick(m, 200000);
+        return m;
+    };
+    const sed = (m) => m.cpu.PC < 0x0400 && m.cpu.memory[m.cpu.PC] === 0xf8;
+    const store = (m) => m.cpu.PC < 0x0400 && m.cpu.memory[m.cpu.PC] === 0x85 && m.cpu.memory[m.cpu.PC + 1] === 0xf9;
+    for (const [version, after] of [[TIRO, /^0278/], [TARGET, /^02E8/]]) {
+        const m = stop(version, sed, true);
+        assert.equal(m.cpu.memory[0xfd] & 0x08, 0x08, version);
+        assert.match(shown(m), after, version);
+    }
+    for (const version of [TIRO, TARGET]) {
+        const m = stop(version, store, false);
+        assert.notEqual(m.cpu.memory[0xf9], 0x01, version);
+        press(m, 'Enter');
+        tick(m, 100000);
+        assert.equal(m.cpu.memory[0xf9], 0x01, version);
+    }
+});
+
+test('target shooting makes its first target in binary when RUN starts it in decimal mode, where the original makes it in decimal: the monitor hands that mode on from a program halted in it', () => {
+    // The original calls its random routine before its CLD at $023A; an
+    // Amico program starts with CLD. With $92 at 09 the sum is 0A in
+    // binary, 10 in decimal: a target 10 or 8 digits from the left, every
+    // 14 or 28 passes.
+    const first = {};
+    for (const version of [TIRO, TARGET]) {
+        for (const decimal of [0x00, 0x08]) {
+            const m = version === TIRO ? boardWith(TIRO) : amicoBoard(TARGET);
+            m.cpu.memory[0x92] = 0x09;
+            for (const key of ['ArrowUp', '0', '2', '0', '0']) press(m, key);
+            m.cpu.memory[0xfd] = (m.cpu.memory[0xfd] & ~0x08) | decimal;
+            press(m, 'Enter');
+            tick(m, 30000);
+            first[`${version} ${decimal ? 'decimal' : 'binary'}`] = hex([m.cpu.memory[0xd2], m.cpu.memory[0xd3]]);
+        }
+    }
+    assert.deepEqual(first, {
+        [`${TIRO} binary`]: '0a0e', [`${TIRO} decimal`]: '081c',
+        [`${TARGET} binary`]: '0a0e', [`${TARGET} decimal`]: '0a0e'
+    });
+});
+
+test('target shooting may show a digit of the hits a frame less than the original as RUN starts a new game, its first pass being longer', () => {
+    // A pass at a time the two show the same; over the page's sixtieth of
+    // a second, which reaches back into the hits, at the first pass after
+    // RUN the original still shows the second digit of 0000 and here it is
+    // dark. From these random bytes; from others the two agree.
+    const plan = [...targetShots(), [1700, null, (m) => m.cpu.memory.set([0xb5, 0x90, 0x7d, 0xa7, 0xfd, 0x0a], 0x91)], [1720, 1724, 'Enter']];
+    const { original, amico } = targetBoth(plan, 1760);
+    sameTarget({ original, amico });
+    const apart = [];
+    original.eye.forEach((eye, i) => {
+        if (eye !== amico.eye[i]) apart.push([i, eye, amico.eye[i]]);
+    });
+    assert.deepEqual(apart, [[1722, '003f3f3f3f4f', '00003f3f3f4f']]);
+});
+
+test('target shooting works in five bytes at $20-$24, the sum, its carry, two counts and a pattern, which the original leaves as they were', () => {
+    const left = {};
+    for (const version of [TIRO, TARGET]) {
+        const m = version === TIRO ? boardWith(TIRO) : amicoBoard(TARGET);
+        targetGame(m, [[311, 314, '5']], 400, { 0x20: 0xaa, 0x21: 0xaa, 0x22: 0xaa, 0x23: 0xaa, 0x24: 0xaa, 0x25: 0xaa });
+        left[version] = hex(m.cpu.memory.slice(0x20, 0x26));
+    }
+    assert.equal(left[TIRO], 'aaaaaaaaaaaa');
+    assert.match(left[TARGET], /^(?!aa)..(?!aa)..(?!aa)..(?!aa)..(?!aa)..aa$/);
 });
 
 test('target shooting is the size its top gives, below the vectors at 03FC', () => {

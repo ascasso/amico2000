@@ -344,14 +344,21 @@ What reading and running the originals found, faults included, is in the
   segments. After twenty shots the displays show `0000` and the hits, in
   decimal, until RUN plays again. It plays as the original, pass for pass,
   with the original's numbers in the same bytes, `$D0-$D8`, `$91-$96` and
-  `$F9`, and makes the same targets from any bytes there. It keeps the
+  `$F9`, and makes the same targets from any bytes there when RUN starts
+  it with decimal mode clear; in decimal mode, which the monitor hands on
+  from a program halted in it, the original makes its first number in
+  that mode and Amico, which starts with `CLD`, in binary. It keeps the
   original's faults as part of the game: the function keys do not fire,
   though the page says any key does; a key pressed while a shot flies is
-  lost; and HLT and RUN lose the hits. Amico has no carry, so the random
-  number is summed a byte at a time and a pass that makes a target is 105
-  to 116 cycles longer than the original's; any other pass of the game is
-  12 to 40 longer than its 12,751. Decimal mode is set only for the sum of
-  a hit, so HLT leaves it clear. 330 bytes, where the original is 204,
+  lost; and HLT and RUN nearly always lose the hits. Amico has no carry,
+  so the random number is summed a byte at a time and a pass that makes a
+  target is 105 to 122 cycles longer than the original's; any other pass
+  of the game is 12 to 40 longer than the original's, 12,751 with no
+  shot, key or target on the digits. The original's first digit waits as
+  long as a byte it never sets says, Amico's as long as every other.
+  Decimal mode is set only for the sum of a hit, so HLT leaves it clear
+  unless it stops that sum. It also works in five bytes at `$20-$24`,
+  which the original leaves alone. 330 bytes, where the original is 204,
   below the vectors.
   [Original listing](../docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex)
 
