@@ -17,6 +17,7 @@ owner chooses.
 - Amico's small print, not yet seen (`docs/amico-design.md`, Built).
 - The loudspeaker on Port C, heard by no person: Caccia al numero with the
   bench's Speaker On.
-- #99, the open bus that 21 fiammiferi reads at `$EAEA`: planned in the
-  log of 2026-12-09, for after #93 to #96.
+- #99, the open bus that 21 fiammiferi reads at `$EAEA`, and since #75
+  the `$FF` a read of `$FD03` gives in its place: planned in the log of
+  2026-12-09, for after #93 to #96.
 - What is on `develop` goes live through the next pull request, when asked.
