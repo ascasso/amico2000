@@ -120,6 +120,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carry for the random sum; and decimal mode is set for a hit's sum only,
   so HLT leaves it clear. 330 bytes, below the vectors, against the
   original's 204. `tests/amico-games.test.js` gains seven tests.
+- Tests of the Calcolatrice elettronica at the edges of its checks (#95):
+  a product of exactly 2^24, a divisor of 10000 and one of -0, a sum
+  keyed to 1048575 and one to 1048576, a quotient of exactly 100000, and a
+  key let go between the look that sees it and the read of its code. A
+  review that planted defects in the listing found six that passed every
+  test, each a check moved by one or looking at the wrong byte; each new
+  case fails on one of them.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

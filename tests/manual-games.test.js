@@ -2131,7 +2131,8 @@ const calcMemory = (m) => [...m.cpu.memory.slice(0x25, 0x29)].map((b) => b.toStr
 //   of a negative number's magnitude is 0 it comes out 256 out.
 // - The sum's check ($039D) shows OVR for a magnitude whose high byte is
 //   0x10 or more, or 0x01 with the rest over 0x869F, which is 99999; a high
-//   byte of 0x02 to 0x0F passes, so 131072 to 199998 are let through.
+//   byte of 0x02 to 0x0F passes, so 131072 to 1048575 are let through, to
+//   199998 from two numbers of five digits.
 // - A product ($0269) or a quotient ($021E) is of the magnitudes, with the
 //   sign of the two together; a product over 99999 is OVR, a quotient is
 //   rounded towards 0, and a division by 0 is ERROR ($0644).
@@ -2264,7 +2265,14 @@ test('Calcolatrice elettronica works the page\'s example with the memory to 22, 
 test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a division by 0, and CL clears them; the memory keys say nothing and leave the memory as it was', () => {
     for (const [keys, result] of [['99999 + 1 =', 'ovr   '], ['99999 +/- - 1 =', 'ovr   '], ['99999 + 0 =', ' 99999'],
         ['316 x 316 =', ' 99856'], ['317 x 316 =', 'ovr   '], ['99999 x 99999 =', 'ovr   '],
-        ['5 : 0 =', ' Error'], ['0 : 0 =', ' Error'], ['0 : 7 =', '     0']]) {
+        ['5 : 0 =', ' Error'], ['0 : 0 =', ' Error'], ['0 : 7 =', '     0'],
+        // The product's check looks at all four of its bytes: 4096 x 4096
+        // is 2^24, nothing in the three below.
+        ['4096 x 4096 =', 'ovr   '],
+        // The divisor's check for 0 looks at its digits, not its sign: a
+        // divisor of d0000, whose low two bytes are 0, divides, and -0 does
+        // not.
+        ['50000 : 10000 =', '     5'], ['5 : 0 +/- =', ' Error']]) {
         const m = calculator();
         assert.equal(calcKeys(m, keys), result, keys);
         assert.equal(calcKeys(m, 'CL'), '     0', keys);
@@ -2336,13 +2344,16 @@ test('Calcolatrice elettronica is 256 out where a number in a sum is negative an
     }
 });
 
-test('Calcolatrice elettronica lets a sum from 131072 to 199998 through with no OVR, showing its last five digits and keeping the sixth', () => {
+test('Calcolatrice elettronica lets a sum from 131072 to 1048575 through with no OVR, showing its last five digits and keeping the sixth', () => {
     let m = calculator();
     assert.equal(calcKeys(m, '99999 + 99999 ='), ' 99998');
     assert.deepEqual([...m.cpu.memory.slice(0x21, 0x24)], [0x19, 0x99, 0x98]);
     assert.equal(calcKeys(m, '- 99999 ='), ' 99999');
     for (const [keys, result] of [['70000 + 70000 =', ' 40000'], ['65536 + 65536 =', ' 31072'], ['65535 + 65535 =', 'ovr   '],
-        ['65536 + 65535 =', 'ovr   '], ['99999 +/- - 99999 =', '-99998'], ['50000 + 50000 =', 'ovr   ']]) {
+        ['65536 + 65535 =', 'ovr   '], ['99999 +/- - 99999 =', '-99998'], ['50000 + 50000 =', 'ovr   '],
+        // With a sixth digit keyed after a result, up to 1048575, $0FFFFF,
+        // the last a high byte under $10 lets through.
+        ['1 x 1 = 99999 + 99999 =', ' 99998'], ['9 x 1 = 48576 + 99999 =', ' 48575'], ['9 x 1 = 48577 + 99999 =', 'ovr   ']]) {
         m = calculator();
         assert.equal(calcKeys(m, keys), result, keys);
     }
@@ -2362,9 +2373,15 @@ test('Calcolatrice elettronica divides a number over 99999 for ever when the quo
     tick(m, 100000);
     assert.equal(m.cpu.memory[0x1f], 0x0f, 'the division pending');
     assert.match(calcSeen(m), /^[0-9A-F]{6}$/);
-    // A quotient of 99999 or less from such a number is right.
+    // A quotient of 99999 or less from such a number is right, and one of
+    // 100000, the first the check refuses, divides for ever too.
     const n = calculator();
     assert.equal(calcKeys(n, '99999 + 99999 = : 2 ='), ' 99999');
+    const edge = calculator();
+    calcKeys(edge, '1 x 1 = 00000 : 1 =');
+    tick(edge, 1e6);
+    assert.ok(edge.cpu.PC >= 0x0200 && edge.cpu.PC < 0x0269, edge.cpu.PC.toString(16));
+    assert.equal(calcSeen(edge), '      ');
 });
 
 test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms after it goes down, and shows it 40.8 ms after, the digits dark between; a key down for less is lost, and one held is one press', () => {
@@ -2396,6 +2413,19 @@ test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms a
         tick(m, 200000);
         assert.equal(calcSeen(m), result, `held ${hold} cycles`);
     }
+});
+
+test('Calcolatrice elettronica takes no key when the key seen at the last look is let go before its code is read', () => {
+    // TESTAS at $0513 sees 7 down; it is let go before GETKEY at $0518,
+    // which then gives $15, no key, and the program goes back to looking.
+    const m = calculator();
+    calcKeys(m, '12 +');
+    m.keyDown('7');
+    tombolaUntil(m, [0x0518], 2e6);
+    m.keyUp('7');
+    tick(m, 300000);
+    assert.equal(calcSeen(m), '    12');
+    assert.equal(calcKeys(m, '3 ='), '    15');
 });
 
 test('Calcolatrice elettronica: +/- pressed twice before an operation key leaves the number negative behind the display, and AM or MM with an operation pending does it into the memory', () => {
