@@ -3841,3 +3841,368 @@ test('target shooting is the size its top gives, below the vectors at 03FC', () 
     assert.match(source, new RegExp(`^# ${binary.length} bytes against the original's 204,`, 'm'));
     assert.ok(origin + binary.length <= 0x03fc);
 });
+
+// ---- The electronic calculator -------------------------------------------
+
+const CALCULATOR = 'calculator.amico';
+const CALCOLATRICE = 'calcolatrice-0200.hex';
+
+// The keys as the page's table names them: the hex keys give the digits,
+// A to F = CL + - x :, and the function keys +/- SM RM AM MM.
+const CALC_KEYS = {
+    '=': 'a', CL: 'b', '+': 'c', '-': 'd', x: 'e', ':': 'f',
+    '+/-': 'ArrowUp', SM: 'ArrowDown', RM: '+', AM: 'Enter', MM: 'r',
+};
+/** The six displays as the eye sees them: digits, the minus sign, OVR and Error. */
+function calcSeen(m) {
+    const letters = new Map([[0x00, ' '], [0x40, '-'], [0x5c, 'o'], [0x1c, 'v'], [0x50, 'r']]);
+    for (let n = 0; n < 16; n++) letters.set(m.cpu.memory[0xffea + n] & 0x7f, n.toString(16).toUpperCase());
+    return m.getDisplay().map((p) => letters.get(p & 0x7f) ?? '?').join('');
+}
+/** Each started as its page says: the original at 04DC, the Amico version at 0200. */
+function calcBoard(version) {
+    const m = version === CALCOLATRICE ? boardWith(CALCOLATRICE) : amicoBoard(CALCULATOR);
+    runFrom(m, version === CALCOLATRICE ? '04dc' : '0200');
+    return m;
+}
+/** The keys one by one, names from CALC_KEYS and digits one at a time. */
+const calcSplit = (keys) => keys.split(' ').filter(Boolean).flatMap((key) => (CALC_KEYS[key] ? [key] : [...key]));
+/**
+ * A key pressed, and the displays once they are lit and the same for
+ * 50,000 cycles; a division that the original goes on with for ever
+ * leaves them dark, which is given back after three million cycles.
+ */
+function calcPress(m, key) {
+    press(m, CALC_KEYS[key] || key);
+    let last = calcSeen(m);
+    for (let n = 0; n < 60; n++) {
+        tick(m, 50000);
+        const now = calcSeen(m);
+        if (now === last && now !== '      ') return now;
+        last = now;
+    }
+    return last;
+}
+const calcKeys = (m, keys) => calcSplit(keys).map((key) => calcPress(m, key));
+/** The same keys to both, from the start, and the displays compared after each. */
+function sameCalc(keys) {
+    const original = calcBoard(CALCOLATRICE);
+    const amico = calcBoard(CALCULATOR);
+    const split = calcSplit(keys);
+    const seen = [];
+    for (const [i, key] of split.entries()) {
+        const want = calcPress(original, key);
+        const got = calcPress(amico, key);
+        assert.equal(got, want, `${keys}: after key ${i + 1}, ${key}`);
+        seen.push(got);
+    }
+    return { original, amico, seen };
+}
+/** The original's division gone round more than once: a quotient over 99999. */
+function roundsOfDivision(m) {
+    const rounds = { count: 0 };
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        if (m.cpu.PC === 0x024b) rounds.count++;
+        return step();
+    };
+    return rounds;
+}
+
+test('the electronic calculator shows what the original shows, key for key: the page\'s examples, every operation and key, the memory, OVR, Error and the signs', () => {
+    for (const keys of [
+        'CL SM 1 2 3456 +/- +/- + 1 =',
+        'CL SM 8 + 9 : 2 x 10 = CL 4 x 2 = CL 19 : 5 = CL 31 : 6 = CL 1 : 2 = CL 19 +/- : 5 = CL 7 +/- + 4 = CL 5 + = CL 5 =',
+        'CL SM 4 x 2 = 43 210 9 +/- +/- + 0 = - 32109 = : 5 =',
+        // The page's example with the memory, to 22, and CL and CL SM.
+        'CL SM 7 +/- + 4 = SM CL 9 +/- + 11 = MM CL 8 x 2 + 4 = : RM = +/- SM CL 15 AM CL 4 AM RM CL RM CL SM 5 RM 3 AM 5',
+        'CL SM 99999 + 1 = CL 99999 +/- - 1 = CL 99999 + 0 = CL 316 x 316 = CL 317 x 316 = CL 99999 x 99999 = CL 4096 x 4096 =',
+        'CL SM 5 : 0 = CL 2 + 3 = CL 0 : 0 = 7 8 CL 0 : 7 = CL 50000 : 10000 = CL 5 : 0 +/- = CL 0 +/- x 5 = CL 1 +/- : 2 =',
+        'CL SM 99999 SM CL 1 AM RM CL 99999 SM CL 2 MM RM',
+        'CL SM 99999 + 99999 = 7 x 3 - 1 = 9 : 7 = SM CL 123 x 45 MM RM CL 6 : 4 AM RM',
+        // CL forgets the operation keyed, and keeps the memory.
+        'CL SM 5 + 3 CL 4 = CL 7 x CL 2 = AM RM CL 9 - CL RM',
+    ]) sameCalc(keys);
+});
+
+test('the electronic calculator keeps the original\'s faults, as the original shows them: a sum 256 out, a sum to 1048575 with no OVR, digits after a result, +/- twice, and AM and MM with an operation pending', () => {
+    // From the original's own tests in tests/manual-games.test.js.
+    for (const [keys, last] of [
+        ['256 +/- + 1 =', '-  511'], ['1 - 257 =', '-    0'], ['512 +/- + 1000 =', '   232'], ['0 +/- - 0 =', '-  256'],
+        ['256 +/- x 1 =', '-  256'], ['512 +/- : 2 =', '-  256'],
+        ['99999 + 99999 =', ' 99998'], ['99999 + 99999 = - 99999 =', ' 99999'], ['70000 + 70000 =', ' 40000'],
+        ['65535 + 65535 =', 'ovr   '], ['65536 + 65535 =', 'ovr   '], ['65536 + 65536 =', ' 31072'],
+        ['9 x 1 = 48576 + 99999 =', ' 48575'], ['9 x 1 = 48577 + 99999 =', 'ovr   '],
+        ['4 x 2 = 43', '   843'], ['4 x 2 = 43 210 9 +/-', '-32109'],
+        ['5 +/- +/- + =', '     0'], ['5 +/- +/- + +/-', '     5'], ['5 +/- +/- + SM RM', '-    5'],
+        ['5 + 3 AM', '     3'], ['5 + 3 AM RM', '     8'], ['2 SM CL 5 + 3 MM RM', '    16'],
+    ]) {
+        const { seen } = sameCalc('CL SM ' + keys);
+        assert.equal(seen[seen.length - 1], last, keys);
+    }
+});
+
+test('the electronic calculator shows what the original shows under keys pressed at random, but for a quotient over 99999', () => {
+    let seed = 95;
+    const random = (n) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return Math.floor((seed / 2147483648) * n);
+    };
+    const others = ['=', 'CL', '+', '-', 'x', ':', '+/-', 'SM', 'RM', 'AM', 'MM'];
+    let compared = 0;
+    let quotients = 0;
+    for (let sequence = 0; sequence < 24; sequence++) {
+        const keys = Array.from({ length: 40 }, () => (random(100) < 45 ? String(random(10)) : others[random(11)]));
+        const original = calcBoard(CALCOLATRICE);
+        const amico = calcBoard(CALCULATOR);
+        const rounds = roundsOfDivision(original);
+        for (const [i, key] of keys.entries()) {
+            rounds.count = 0;
+            const want = calcPress(original, key);
+            const got = calcPress(amico, key);
+            compared++;
+            if (got !== want) {
+                // The one difference the top gives: the original's check of
+                // a quotient sends the division round again.
+                assert.ok(rounds.count > 1 && got === 'ovr   ', `${keys.slice(0, i + 1).join(' ')}: ${want} against ${got}`);
+                quotients++;
+                break;
+            }
+        }
+    }
+    assert.ok(compared > 900, String(compared));
+    assert.ok(quotients <= 3, String(quotients));
+});
+
+test('the electronic calculator shows OVR for a quotient over 99999, where the original divides by 1 for ever and by 2 to 9 may end with a number that is no quotient; after CL both go on alike', () => {
+    for (const [keys, theirs] of [['1 x 1 = 999999 : 9 =', ' 12345'], ['1 x 1 = 739061 +/- : 3 =', '-38469']]) {
+        const original = calcBoard(CALCOLATRICE);
+        const amico = calcBoard(CALCULATOR);
+        const rounds = roundsOfDivision(original);
+        const want = calcKeys(original, 'CL SM ' + keys);
+        const got = calcKeys(amico, 'CL SM ' + keys);
+        assert.deepEqual(got.slice(0, -1), want.slice(0, -1), keys);
+        assert.equal(want[want.length - 1], theirs, keys);
+        assert.equal(got[got.length - 1], 'ovr   ', keys);
+        assert.ok(rounds.count > 1, keys);
+        assert.deepEqual(calcKeys(amico, 'CL 99999 : 9 = 5 : 3 ='), calcKeys(original, 'CL 99999 : 9 = 5 : 3 ='));
+    }
+    // By 1 the original's digits stay dark, its division going round, for
+    // ten seconds and more; the Amico version shows OVR and goes on.
+    const original = calcBoard(CALCOLATRICE);
+    const amico = calcBoard(CALCULATOR);
+    calcKeys(original, 'CL SM 99999 + 99999 = : 1 =');
+    for (let second = 0; second < 10; second++) {
+        tick(original, 1e6);
+        assert.ok(original.cpu.PC >= 0x0200 && original.cpu.PC < 0x0269, original.cpu.PC.toString(16));
+    }
+    assert.equal(calcSeen(original), '      ');
+    assert.deepEqual(calcKeys(amico, 'CL SM 99999 + 99999 = : 1 = CL 7 x 6 =').slice(-8), [
+        ' 99998', ' 99998', '     1', 'ovr   ', '     0', '     7', '     7', '     6', '    42'].slice(-8));
+});
+
+test('the electronic calculator starts at 0200, where the original starts at 04DC, and keeps its numbers at $AE-$BB a digit to a byte, where the original keeps them at $20-$28 in pairs; both take the RUN that starts them for AM', () => {
+    const { origin } = compile(fs.readFileSync(path.join(EXAMPLES, CALCULATOR), 'utf8'));
+    assert.equal(origin, 0x0200);
+    // The memory holding 1234 before RUN: the RUN still down is AM, which
+    // adds the display, 0, to it.
+    const original = boardWith(CALCOLATRICE, { 0x25: 0x00, 0x26: 0x00, 0x27: 0x12, 0x28: 0x34 });
+    runFrom(original, '04dc');
+    const amico = amicoBoard(CALCULATOR);
+    amico.cpu.memory.set([0, 0, 1, 2, 3, 4, 0], 0xb5);
+    runFrom(amico, '0200');
+    for (const m of [original, amico]) {
+        tick(m, 300000);
+        assert.equal(calcSeen(m), '     0');
+        assert.equal(calcPress(m, 'RM'), '  1234');
+    }
+    // A number and the memory, each in its own way, and the flag for a key
+    // still down at $1D in both.
+    calcKeys(original, 'CL 12345 +/- SM CL 678');
+    calcKeys(amico, 'CL 12345 +/- SM CL 678');
+    assert.equal(hex(original.cpu.memory.slice(0x20, 0x29)), '00000678' + 'ff' + '01012345');
+    assert.equal(hex(amico.cpu.memory.slice(0xad, 0xbc)), '00' + '00000006070800' + '00010203040501');
+    original.keyDown('1');
+    amico.keyDown('1');
+    tick(original, 100000);
+    tick(amico, 100000);
+    assert.equal(original.cpu.memory[0x1d], 1);
+    assert.equal(amico.cpu.memory[0x1d], 1);
+});
+
+/** Where the Amico version shows the displays before a look, and reads the key it has seen. */
+function calcPlaces() {
+    const { assembly } = compile(fs.readFileSync(path.join(EXAMPLES, CALCULATOR), 'utf8'));
+    const lines = assembly.split('\n');
+    const at = (line) => parseInt(line.match(/; \$([0-9A-F]{4})/)[1], 16);
+    return { top: at(lines.find((line) => line.includes('JSR $FF7E'))), read: at(lines.filter((line) => line.includes('JSR $FF57')).pop()) };
+}
+const calcPlacesOf = (version) => (version === CALCOLATRICE ? { top: 0x04e2, read: 0x0518 } : calcPlaces());
+/** Steps to an address, failing past `most` cycles. */
+function calcUntil(m, address, most) {
+    const start = m.cpu.cycles;
+    while (m.cpu.PC !== address) {
+        assert.ok(m.cpu.cycles - start < most, `not at $${address.toString(16)} within ${most} cycles`);
+        m.cpu.step();
+    }
+}
+/**
+ * From the top of a pass, a key down: the cycles of the pass before it is
+ * seen, to its read, to the first showing after it, and whether the
+ * displays were dark then.
+ */
+function calcTimes(version, keys, key) {
+    const m = calcBoard(version);
+    calcKeys(m, keys);
+    const { top, read } = calcPlacesOf(version);
+    calcUntil(m, top, 100000);
+    const times = { pass: null, read: null, shown: null, dark: false };
+    // A pass with no key down, from the top round to it.
+    const from = m.cpu.cycles;
+    m.cpu.step();
+    calcUntil(m, top, 100000);
+    times.pass = m.cpu.cycles - from;
+    const down = m.cpu.cycles;
+    m.keyDown(CALC_KEYS[key] || key);
+    while (times.shown === null) {
+        assert.ok(m.cpu.cycles - down < 400000, `${keys} ${key}: no showing`);
+        m.cpu.step();
+        if (m.cpu.PC === read && times.read === null) times.read = m.cpu.cycles - down;
+        if (m.cpu.PC === top && times.read !== null) {
+            times.shown = m.cpu.cycles - down;
+            times.dark = m.getDisplay(4000).every((p) => p === 0);
+        }
+    }
+    return times;
+}
+
+test('the electronic calculator looks at the keys every 4,312 cycles where the original looks every 4,217, takes a key 12.9 ms after it goes down where the original takes it at 12.6, and shows a digit at 40.8 ms as the original does, the digits dark between', () => {
+    const original = calcTimes(CALCOLATRICE, 'CL', '7');
+    const amico = calcTimes(CALCULATOR, 'CL', '7');
+    assert.equal(original.pass, 4217);
+    assert.equal(amico.pass, 4312);
+    assert.ok(original.read > 12500 && original.read < 12700, String(original.read));
+    assert.ok(amico.read > 12800 && amico.read < 13000, String(amico.read));
+    assert.ok(original.shown > 40700 && original.shown < 40900, String(original.shown));
+    assert.ok(amico.shown > 40700 && amico.shown < 40900, String(amico.shown));
+    assert.ok(original.dark && amico.dark);
+});
+
+test('the electronic calculator loses a key let go before its third look and takes one held as one press, as the original, at nearly the same moments: a key down for 10,000 to 13,000 cycles is taken as often in both, give or take one moment in fifteen', () => {
+    const holds = [8000, 10000, 12000, 13000, 2e6];
+    const taken = {};
+    for (const version of [CALCOLATRICE, CALCULATOR]) {
+        taken[version] = holds.map((hold) => {
+            let count = 0;
+            for (let when = 0; when < 4300; when += 300) {
+                const m = calcBoard(version);
+                calcKeys(m, 'CL');
+                tick(m, when);
+                m.keyDown('7');
+                tick(m, hold);
+                m.keyUp('7');
+                tick(m, 200000);
+                if (calcSeen(m) === '     7') count++;
+            }
+            return count;
+        });
+    }
+    assert.deepEqual(taken[CALCOLATRICE], [0, 4, 11, 15, 15]);
+    holds.forEach((hold, i) => assert.ok(Math.abs(taken[CALCULATOR][i] - taken[CALCOLATRICE][i]) <= 1, `${hold}: ${taken[CALCULATOR]}`));
+    assert.equal(taken[CALCULATOR][0], 0);
+    assert.equal(taken[CALCULATOR][4], 15);
+});
+
+test('the electronic calculator takes a sum a little quicker than the original, and a product, a quotient and AM or MM up to twice as long: 0.10 s, 0.12 s and 0.18 s at most against 0.07, 0.06 and 0.09', () => {
+    const shown = (version, keys, key) => calcTimes(version, 'CL SM ' + keys, key).shown;
+    for (const [keys, key] of [['9 + 9', '='], ['9 - 9', '='], ['99999 +/- + 99999 +/-', '='], ['99744 +/- SM CL 99744 +/- +', 'AM']]) {
+        const original = shown(CALCOLATRICE, keys, key);
+        const amico = shown(CALCULATOR, keys, key);
+        assert.ok(amico < original && amico > original - 17000, `${keys} ${key}: ${original} against ${amico}`);
+    }
+    // The longest: a product by the memory's 999999, a product and a
+    // quotient of 99999, and MM with such a quotient pending.
+    for (const [keys, key, original, amico] of [
+        ['1 x 1 = 999999 SM', 'MM', 66844, 104341], ['CL 99999 x 99999', '=', 49674, 91678],
+        ['CL 99999 : 1', '=', 54609, 105853], ['1 x 1 = 999999 SM CL 99999 : 1', 'MM', 81118, 169319],
+        ['CL 99999 SM CL 99999 :', 'MM', 85911, 111685],
+    ]) {
+        assert.equal(shown(CALCOLATRICE, keys, key), original, keys);
+        assert.equal(shown(CALCULATOR, keys, key), amico, keys);
+    }
+    // A quotient over 99999, which the original never ends: by 1, and by 1
+    // under MM.
+    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 : 1', '='), 115113);
+    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 SM : 1', 'MM'), 175655);
+});
+
+test('the electronic calculator stops at HLT and goes on at RUN as the original, the RUN still down taken for AM, which does the pending operation into the memory', () => {
+    for (const version of [CALCOLATRICE, CALCULATOR]) {
+        const m = calcBoard(version);
+        assert.equal(hex(m.cpu.memory.slice(0x03fc, 0x03fe)), '00fe');
+        calcKeys(m, 'CL SM 12 + 3');
+        m.hlt();
+        tick(m, 200000);
+        assert.match(calcSeen(m), /^[0-9A-F]{6}$/, version);
+        press(m, 'Enter');
+        tick(m, 300000);
+        assert.equal(calcSeen(m), '     3', version);
+        assert.deepEqual(calcKeys(m, '= RM'), ['     3', '    15'], version);
+    }
+    // HLT at moments of a key's looks, pause and digit, the key let go
+    // under the monitor, and the keys after it: the same in both.
+    let seed = 7;
+    const random = (n) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return Math.floor((seed / 2147483648) * n);
+    };
+    for (let trial = 0; trial < 12; trial++) {
+        const when = random(120000);
+        const after = [];
+        for (const version of [CALCOLATRICE, CALCULATOR]) {
+            const m = calcBoard(version);
+            calcKeys(m, 'CL SM 12 + 3');
+            m.keyDown('5');
+            tick(m, when);
+            m.hlt();
+            tick(m, 100000);
+            m.keyUp('5');
+            tick(m, 100000);
+            press(m, 'Enter');
+            tick(m, 300000);
+            after.push([calcSeen(m), ...calcKeys(m, '= RM')].join(','));
+        }
+        assert.equal(after[1], after[0], `HLT ${when} cycles after 5 went down`);
+    }
+});
+
+test('the electronic calculator never sets decimal mode, where the original sets it to make a result decimal digits, and HLT there leaves it set for the monitor to hand on', () => {
+    const amico = calcBoard(CALCULATOR);
+    let decimal = 0;
+    const step = amico.cpu.step.bind(amico.cpu);
+    amico.cpu.step = () => {
+        if (amico.cpu.flags.D) decimal++;
+        return step();
+    };
+    calcKeys(amico, 'CL SM 12 + 34 x 5 : 6 - 7 = AM MM 256 +/- + 1 = 99999 + 99999 = : 2 =');
+    assert.equal(decimal, 0);
+    const original = calcBoard(CALCOLATRICE);
+    calcKeys(original, 'CL SM 12 + 34');
+    original.keyDown(CALC_KEYS['=']);
+    calcUntil(original, 0x0326, 2e6);
+    original.cpu.step();
+    original.hlt();
+    tick(original, 100000);
+    original.keyUp(CALC_KEYS['=']);
+    assert.equal(original.cpu.memory[0xfd] & 0x08, 0x08);
+});
+
+test('the electronic calculator is the size its top gives, over the vectors at 03FC, which its image sets to FE00 and FE30 where the listing sets FE00 and F56F', () => {
+    const source = fs.readFileSync(path.join(EXAMPLES, CALCULATOR), 'utf8');
+    const { origin, binary } = compile(source);
+    assert.equal(origin, 0x0200);
+    assert.match(source, new RegExp(`^# ${binary.length.toLocaleString('en')} bytes, where the original is 1,120:`, 'm'));
+    assert.ok(origin + binary.length > 0x0400 && origin + binary.length <= 0x0800);
+    assert.equal(hex(binary.slice(0x03fc - origin, 0x0400 - origin)), '00fe30fe');
+    assert.equal(hex(boardWith(CALCOLATRICE).cpu.memory.slice(0x03fc, 0x0400)), '00fe6ff5');
+});

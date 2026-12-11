@@ -158,6 +158,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round wrote the same patterns and passed. And a game with nine hits
   before the first target's checks that the tenth makes `10`, not `0A`:
   every test played three hits at most, so the `decimal` block could go.
+- The electronic calculator, the supplement's Calcolatrice elettronica
+  written again in Amico (#95), as the owner decided on 2026-12-11:
+  `compiler/examples/calculator.amico`, on the Amico page's menu as "The
+  electronic calculator" and "La calcolatrice elettronica". It shows what
+  the original shows, key for key, after every key, from the page's
+  examples to keys pressed at random, and keeps the original's faults: a
+  negative multiple of 256 is 256 out in a sum, a sum from 131072 to
+  1048575 shows no OVR, digits keyed after a result go after it, AM and
+  MM do a pending operation into the memory, and +/- pressed twice can
+  come back. Amico has no shift, so it reckons in decimal, a digit to a
+  byte, and works out where the original's binary goes wrong. What it does
+  otherwise is at its top: a quotient over 99999 shows OVR, where the
+  original divides by 1 for ever and by 2 to 9 may end with a number that
+  is no quotient; it starts at 0200, not 04DC; a product, a quotient, AM
+  or MM takes up to twice the original's time, 0.18 s at most, and a key
+  is taken 0.3 ms later; it never sets decimal mode; its numbers are at
+  `$AE-$BB`, not `$20-$28`; and its image sets the IRQ vector to `FE30`,
+  not `F56F`. 1,404 bytes, over the vectors, against the original's
+  1,120. `tests/amico-games.test.js` gains eleven tests.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

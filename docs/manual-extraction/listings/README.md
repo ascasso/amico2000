@@ -967,8 +967,12 @@ shows the address; RUN goes on, as AM (above).
 
 Nothing in it depends on the 8255 beyond the keys and the digits, and
 nothing was tried on a board. Of its NOPs, `$03FA-$03FB`, `$0455-$0457`,
-`$04AC-$04AE`, `$0594` and `$05A1-$05A3` are never reached. It was not
-written again in Amico: the issue leaves that to the owner.
+`$04AC-$04AE`, `$0594` and `$05A1-$05A3` are never reached.
+
+It was written again in Amico as `calculator.amico` (`compiler/examples/`),
+when the owner decided on 2026-12-11 that it should be. It shows what the
+original shows, key for key, the faults above included, but for one: a
+quotient over 99999 shows OVR. It says at its top what it does otherwise.
 
 ## La corsa dei cavalli
 

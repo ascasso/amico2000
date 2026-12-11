@@ -82,13 +82,15 @@ fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
 elettronica, at the end of Capitolo VI, the master mind, and at the end
 of Capitolo VII, La corsa dei cavalli, and at the end of Capitolo IX,
-the tiro al bersaglio. Each written
+the tiro al bersaglio. Appendice 2 begins with a program that is no game,
+the Calcolatrice elettronica, and it is written again here too. Each written
 again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
 two sevens, the number hunt, the maze, the 21, the tombola, the 21
-matchsticks, the master mind, the horse race and the target shooting against the
+matchsticks, the master mind, the horse race, the target shooting and
+the calculator against the
 original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
@@ -368,6 +370,33 @@ What reading and running the originals found, faults included, is in the
   which the original leaves alone. 330 bytes, where the original is 204,
   below the vectors.
   [Original listing](../docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex)
+- [calculator.amico](examples/calculator.amico) is the Calcolatrice
+  elettronica, the first program of Appendice 2, on pages 97 to 99.
+  AD 0200 RUN, then CL and SM: a calculator of five decimal digits and a
+  sign, with a memory. The hex keys are the digits, A to F are = CL + -
+  x :, and the function keys +/- SM RM AM MM, as the page's table has
+  them; a result over 99999 shows OVR, a division by 0 Error. It shows
+  what the original shows, key for key, after every key: the page's
+  examples, every key, and keys pressed at random. The original keeps a
+  number as six decimal digits and works in 24-bit binary; this one keeps
+  a digit to a byte and reckons in decimal, seven digits at a time, and
+  works out where the original's binary goes wrong, so as to keep its
+  faults as part of the calculator: a negative multiple of 256 is 256
+  out in a sum; a sum from 131072 to 1048575 shows its last five digits
+  and no OVR; digits keyed after a result go after it; AM and MM do a
+  pending operation into the memory; and +/- pressed twice can come
+  back. One fault it does not keep: a quotient over 99999, which only
+  those faults can bring about, shows OVR, where the original divides by
+  1 for ever, the digits dark until RES, and by 2 to 9 may end with a
+  number that is no quotient. It looks at the keys every 4,312 cycles
+  against the original's 4,217 and shows a digit as soon, but a product,
+  a quotient, AM or MM takes up to twice the original's time, 0.18 s at
+  most. It never sets decimal mode, keeps its numbers at `$AE-$BB`
+  where the original's are at `$20-$28`, and its image sets the IRQ
+  vector to `FE30`, where the listing's sets `F56F`. 1,404 bytes, where
+  the original is 1,120: both need the RAM expansion, and this one goes
+  on over the vectors.
+  [Original listing](../docs/manual-extraction/listings/calcolatrice-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

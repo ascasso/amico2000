@@ -29,7 +29,8 @@ emulator's memory, or gives the bytes to key in on a real board and a sound for
 its cassette interface. The same compiler runs under Node.js on the command
 line. Amico is new: it was written for this project in 2026 and is not ASEL's
 software. Among its examples are fourteen games of the 1980 Sperimentare
-supplement written again in it: the lunar lander, Filetto (tic-tac-toe),
+supplement written again in it, and the supplement's calculator, the
+Calcolatrice elettronica. The games are the lunar lander, Filetto (tic-tac-toe),
 Battaglia navale, Asteroidi, a slot machine, Duesette, Caccia al numero,
 Il labirinto (a maze), Il gioco del 21 (twenty-one), 21 fiammiferi (a game
 of matches), La tombola
@@ -39,7 +40,8 @@ Capitolo VII, and the tiro al bersaglio (target shooting) that ends
 Capitolo IX. Each says at its top what
 it does differently from the original. A program longer than 508 bytes
 goes on past the interrupt vectors at `$03FC` into the second kilobyte, as
-Il gioco del 21 does, and needs the RAM expansion on a real board.
+Il gioco del 21 and the calculator do, and needs the RAM expansion on a
+real board.
 
 **In italiano.** Il sito è anche in italiano: un browser impostato sull'italiano
 apre la pagina in italiano, e in alto a destra c'è il collegamento per cambiare
