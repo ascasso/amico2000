@@ -184,6 +184,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests/amico-games.test.js` gains fifteen tests.
 
 ### Fixed
+- The test that every example on the Amico page is coloured with room to
+  spare (#95). It asked for under half the box's limit of 3,000 coloured
+  pieces, and the calculator, the largest example, has 1,839, a tenth of
+  them comments; it now asks for under two thirds, which still leaves a
+  thousand pieces for editing. The calculator was coloured all along.
 - What the documents say of the Calcolatrice elettronica and its Amico
   version (#95). An AM or MM that would pass 99999 does not leave the
   memory as it was: it keeps the digits and halves the sign's byte, so a

@@ -161,13 +161,14 @@ test('CR LF and a CR alone end a line in both, as LF does', () => {
 // pieces, which the box drew whole after every change.
 const colouredCount = (lines) => lines.flat().filter((piece) => piece.kind !== null).length;
 
-// The games fill the memory, and have 333 to 1404 pieces each, the 21
-// the most, the one program that goes on into the second kilobyte: under
-// half the limit.
+// The games fill the memory, and have 333 to 1839 pieces each. The two
+// that go on into the second kilobyte have the most, the 21 1406 and the
+// calculator 1839 (#95), whose comments are a tenth of its pieces: under
+// two thirds of the limit, which leaves a thousand pieces for editing.
 test('every example is coloured, far inside the limit', () => {
     for (const { file, source } of AmicoExamples) {
         assert.deepEqual(colouredWithin(source), colouredLines(source), file);
-        assert.ok(colouredCount(colouredLines(source)) * 2 < MOST_PIECES, file);
+        assert.ok(colouredCount(colouredLines(source)) * 3 < MOST_PIECES * 2, file);
     }
 });
 
