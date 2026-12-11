@@ -2956,7 +2956,7 @@ test('Tiro al bersaglio starts at 0200 with the six digits dark, and its target 
     assert.deepEqual([...cycles].sort((a, b) => a[0] - b[0]), [[12751, 296], [12752, 72], [12761, 4], [12762, 6], [12858, 1]]);
 });
 
-test('Tiro al bersaglio makes each target at 8 to 11 digits off the right, stepping every 12 to 15, 28 to 31, 44 to 47 or 60 to 63 passes', () => {
+test('Tiro al bersaglio makes each target 8 to 11 digits from the left, three to six steps before it shows, stepping every 12 to 15, 28 to 31, 44 to 47 or 60 to 63 passes', () => {
     // The program's own code from $0215 to $0222, made to run 2,048 times:
     // a number from the routine at $02B6, its low six bits and $0C the
     // passes to a step, and of those the bits of $0B the start.
@@ -2976,6 +2976,12 @@ test('Tiro al bersaglio makes each target at 8 to 11 digits off the right, stepp
     for (const high of [0x00, 0x10, 0x20, 0x30]) for (let low = 0x0c; low <= 0x0f; low++) expected.push(high | low);
     assert.deepEqual([...speeds].sort((a, b) => a - b), expected);
     assert.deepEqual([...starts].sort((a, b) => a - b), [8, 9, 10, 11]);
+    // The rightmost digit is the program's 5, so a target shows 3 to 6
+    // steps after it is made: the first from cleared RAM, at 9, after 4.
+    const { seen } = tiroPasses(300);
+    assert.equal(seen[293].state[2], 6);
+    assert.equal(seen[294].state[2], 5);
+    assert.equal(seen[294].patterns[5], 0x21);
     // The routine is Il gioco del 21's at $03EC, and the Corsa dei cavalli's,
     // to its DEX, with LDA $0092 before its RTS.
     const tiro = listing(TIRO)[0].bytes;
@@ -3015,6 +3021,9 @@ test('Tiro al bersaglio has one shot at a time, fires once a press, passes over 
     assert.equal(shots([[10, 13, '5'], [30, 80, '7']]), 1, 'held from then until after the shot is gone');
     assert.equal(shots([[10, 13, '5'], [70, 73, '7']]), 2, 'after the shot is gone');
     assert.equal(shots([[10, 13, '5'], [70, 73, '5']]), 2, 'the same key again');
+    // What fires is a change in the key the monitor reads: 7 held under 5
+    // reads as 5 until 5 is let go, and then fires, with no new press.
+    assert.equal(shots([[10, 70, '5'], [20, 190, '7']]), 2, 'a key held under another, when the other is let go');
     for (const key of ['ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) assert.equal(shots([[10, 13, key]], 30), 0, key);
     for (const key of '0123456789abcdef') assert.equal(shots([[10, 13, key]], 30), 1, key);
 });
@@ -3067,6 +3076,22 @@ test('Tiro al bersaglio ends when the twentieth shot is gone: 0000 and the score
     assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
     assert.equal(m.cpu.memory[0xf9], 0);
     assert.equal(m.cpu.memory[0xd0], 0x13);
+    // The end is a pass with no shot in flight and the count of shots
+    // past zero. A key down on the very pass the twentieth shot leaves is
+    // read after the shot has gone and before that test: a twenty-first
+    // shot, and the game goes on until it has gone too. Here the
+    // twentieth hits and leaves with the target in pass 1610.
+    const late = [];
+    for (let shot = 0; shot < 20; shot++) late.push([343 + 64 * shot, 346 + 64 * shot, shot % 2 ? '7' : '5']);
+    const ends = tiroPasses(1700, late).seen;
+    assert.equal(ends.length, 1612);
+    assert.ok(ends[1611].end);
+    for (const [key, passes] of [[1609, 1612], [1610, 1668], [1611, 1612]]) {
+        const more = tiroPasses(1700, [...late, [key, key + 3, '5']]).seen;
+        assert.equal(more.length, passes, `a key at pass ${key}`);
+        assert.ok(more[passes - 1].end);
+    }
+    assert.equal(tiroPasses(1700, [...late, [1610, 1613, '5']]).seen[1611].state[0], 0xfe, 'a twenty-first shot');
     // Started as the page says, AD 0200 RUN, which leaves 02 at $FB: the
     // program clears $FA and $FB, and the end shows 0000 and the hits.
     const keyed = boardWith(TIRO);

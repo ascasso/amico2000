@@ -1166,7 +1166,12 @@ cifra", and the score goes up one, in decimal at `$F9`. The score is not
 shown during the game. After the twentieth shot is gone, "I colpi a
 disposizione sono 20", the program shows the score with the monitor's
 SCAND1, `0000` and the hits, and waits for RUN, which starts a new game.
-The page does not say what comes after the twentieth shot.
+The page does not say what comes after the twentieth shot. The end is a
+pass with no shot in flight and the count of shots, `$D0`, past zero; a
+key pressed on the very pass that the twentieth shot leaves is read after
+it has gone and before that test, and fires a twenty-first, and the game
+goes on until that one has gone. Kept up, the count wraps round after the
+148th shot, and the game cannot end until the 276th.
 
 **How it runs.** A pass makes a target when there is none, moves the
 target and the shot when their counts run out, calls the monitor's INIZIO
@@ -1177,8 +1182,8 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
 - **The target.** A number from the routine at `$02B6`, its low six bits
   ORed with `$0C`, is the passes to each of the target's steps: 12 to 15,
   28 to 31, 44 to 47 or 60 to 63, 0.15 to 0.80 s a digit. Those bits ANDed
-  with `$0B` are where it starts, 8 to 11, so two to five steps off the
-  right edge before it shows. The routine is Il gioco del 21's at `$03EC`,
+  with `$0B` are where it starts, 8 to 11 digits from the left, so three
+  to six steps before it shows at the rightmost digit, 5. The routine is Il gioco del 21's at `$03EC`,
   the Corsa dei cavalli's at `$02C5`, to its `DEX`; here the `BPL` back is
   followed by `LDA $0092` before the `RTS`. From RAM as the emulator
   clears it the first target is at 9 and steps every 13 passes, after a
@@ -1188,7 +1193,9 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
   `$D6`, and no shot is in flight: one shot at a time, and a key held
   fires once. A key pressed while a shot flies is read, and so does not
   fire when the shot is gone; it has to be let go and pressed again. "si
-  possono sparare anche in successione, ma senza sprecarli". The page says
+  possono sparare anche in successione, ma senza sprecarli". What counts
+  is the key the monitor reads, not a key's going down: a key held under
+  another reads as the other, and fires when the other is let go. The page says
   "un tasto qualsiasi"; AD, DA, +, RUN and REG do not fire, since the
   program takes only codes below `$10`.
 - **A hit,** found as the shot's `01` and the target's `21` XORed to `20`,

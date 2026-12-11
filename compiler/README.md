@@ -350,7 +350,9 @@ What reading and running the originals found, faults included, is in the
   that mode and Amico, which starts with `CLD`, in binary. It keeps the
   original's faults as part of the game: the function keys do not fire,
   though the page says any key does; a key pressed while a shot flies is
-  lost; and HLT and RUN nearly always lose the hits. Amico has no carry,
+  lost, and one held under another fires when the other is let go; a key
+  on the pass the twentieth shot leaves fires a twenty-first; and HLT and
+  RUN nearly always lose the hits. Amico has no carry,
   so the random number is summed a byte at a time and a pass that makes a
   target is 105 to 122 cycles longer than the original's; any other pass
   of the game is 12 to 40 longer than the original's, 12,751 with no

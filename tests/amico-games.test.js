@@ -3555,6 +3555,24 @@ test('target shooting keeps the original\'s faults: no shot for a function key, 
     assert.equal(seen[419].slice(-2), '01');
 });
 
+test('target shooting keeps two more of the original\'s faults: a key held under another fires when the other is let go, and one pressed on the pass the twentieth shot leaves fires a twenty-first', () => {
+    // 7 held under 5 reads as 5 until 5 is let go; then it fires.
+    const masked = targetBoth([[10, 70, '5'], [20, 190, '7']], 200);
+    sameTarget(masked);
+    assert.equal(masked.amico.seen[199].split(' ')[1].slice(0, 2), '11');
+    // The twentieth hits, and leaves with the target in pass 1611; a key
+    // then fires again before the test for the end.
+    const plan = Array.from({ length: 20 }, (_, i) => [343 + 64 * i, 346 + 64 * i, i % 2 ? '7' : '5']);
+    const shots = (g) => g.seen.map((pass) => pass.split(' ')[1].slice(0, 4));
+    const ends = targetBoth(plan, 1700);
+    sameTarget(ends);
+    assert.equal(shots(ends.amico).indexOf('ffff'), 1611);
+    const more = targetBoth([...plan, [1610, 1613, '5']], 1700);
+    sameTarget(more);
+    assert.equal(shots(more.amico)[1611], 'fe06');
+    assert.equal(shots(more.amico).indexOf('feff'), 1667);
+});
+
 test('target shooting counts the hits in decimal past 9, as the original does', () => {
     // Nine hits as a game would leave them, then the first target's hit.
     const plan = [[311, 314, '5'], [330, null, (m) => { m.cpu.memory[0xf9] = 0x09; }]];

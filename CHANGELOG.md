@@ -107,7 +107,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a shot that hits only at the leftmost digit, lighting all its segments;
   after 20 shots the score shows as `0000 NN` until RUN. Found running it:
   the function keys do not fire, though the page says any key does; a key
-  pressed while a shot flies is lost; and HLT and RUN lose the score. The
+  pressed while a shot flies is lost, and one held under another fires
+  when the other is let go; a key on the pass the twentieth shot leaves
+  fires a twenty-first; and HLT and RUN nearly always lose the score. The
   listings' README has the whole, and `tests/manual-games.test.js` holds
   it in eight tests and pins its bytes.
 - Target shooting, the supplement's tiro al bersaglio written again in
@@ -251,6 +253,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   README, the listings' README and `docs/amico-design.md` say so, and
   `tests/amico-games.test.js` has a test for each; the Amico page shows
   the new top.
+- Two faults of Tiro al bersaglio, kept by `target.amico`, are now
+  described as they are (#93). What fires is a change in the key the
+  monitor reads, so a key held under another, which reads as the other,
+  fires when the other is let go, with no new press. And the game ends
+  on a pass with no shot in flight: a key pressed on the very pass the
+  twentieth shot leaves fires a twenty-first, and the game goes on until
+  that one has gone, so that kept up it may not end before the 276th
+  shot. A target is made 8 to 11 digits from the left, so three to six
+  steps before it shows, not two to five. The listings' README, the top
+  of `target.amico`, the compiler's README and the tests of both say so.
 
 ## [2.1.0] - 2026-12-10
 

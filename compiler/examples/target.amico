@@ -20,8 +20,15 @@
 # digits as the original's does. It keeps the original's faults, as part
 # of the game:
 # - The function keys do not fire, though the page says any key does.
-# - A key pressed while a shot flies is read, and so does not fire when
-#   the shot is gone; it has to be let go and pressed again.
+# - What fires is a change in the key read, when no shot flies. So a key
+#   pressed while a shot flies is read, and does not fire when the shot
+#   is gone; it has to be let go and pressed again. And a key held under
+#   another reads as the other, and fires when the other is let go.
+# - The game ends on a pass with no shot in flight and the shots counted
+#   past zero. A key pressed on the very pass that the twentieth shot
+#   leaves fires a twenty-first, and the game goes on until that one has
+#   gone; so on, and from the 148th shot to the 275th, the count wrapped
+#   round, it cannot end.
 # - After a hit the shot stays with the target until it leaves, and the
 #   next shot waits for both.
 # - HLT and RUN nearly always lose the hits, which the monitor writes
