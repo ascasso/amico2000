@@ -926,13 +926,21 @@ taken together.
   after a result, `9 x 1 = 48576 + 99999 =` is 1048575 and shows 48575,
   and one more is OVR. The
   product's check compares all three bytes and is right.
-- **A division with a quotient over 99999 never ends.** The quotient's
-  check at `$024B` branches back to `$0229`, the start of the division,
-  three times over, where `$0227`, `SEC` and `RTS` just before it, would
-  show OVR. A number over 99999 is needed for it, which only the fault
-  above or digits keyed after a result give: `99999 + 99999 = : 1 =`
-  leaves the digits dark until RES. `$0227` itself is never reached; the
-  division by 0 that would reach it is refused at `$0644`.
+- **A quotient over 99999 is divided again.** The quotient's check at
+  `$024B` branches back to `$0229`, the start of the division, three
+  times over, where `$0227`, `SEC` and `RTS` just before it, would show
+  OVR. What it divides then is the 48 bits at `$16-$1B`: what was left
+  over, at `$16-$18`, in front of the quotient, at `$19-$1B`. A number
+  over 99999 is needed for it, which only the fault above or digits keyed
+  after a result give, so the divisor is 1 to 9. By 1 nothing is ever
+  left over and the quotient never changes: `99999 + 99999 = : 1 =`
+  leaves the digits dark until RES. Where nothing is left over the
+  quotient is divided again, which ends with the right number:
+  `2 x 1 = 00000 : 2 =` gives 50000 in a second round. Where something
+  is, the division goes on for ever, as `2 x 1 = 00003 : 2 =` does, or
+  ends after some rounds with a number that is no quotient: `1 x 1 =
+  739061 +/- : 3 =` gives -38469 in the eighth. `$0227` itself is never
+  reached; the division by 0 that would reach it is refused at `$0644`.
 - **Digits keyed after a result go after it.** The page says so,
   "altrimenti il vecchio numero viene semplicemente spostato a
   sinistra", and gives `4 x 2 = 8; premendo ora 43 sul display appare
@@ -972,7 +980,10 @@ nothing was tried on a board. Of its NOPs, `$03FA-$03FB`, `$0455-$0457`,
 It was written again in Amico as `calculator.amico` (`compiler/examples/`),
 when the owner decided on 2026-12-11 that it should be. It shows what the
 original shows, key for key, the faults above included, but for one: a
-quotient over 99999 shows OVR. It says at its top what it does otherwise.
+quotient over 99999 that leaves something over shows OVR, where the
+original divides it again with what was left over in front; one that
+leaves nothing is divided again there too. It says at its top what it
+does otherwise.
 
 ## La corsa dei cavalli
 

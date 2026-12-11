@@ -3898,12 +3898,22 @@ function sameCalc(keys) {
     }
     return { original, amico, seen };
 }
-/** The original's division gone round more than once: a quotient over 99999. */
+/**
+ * The rounds of the original's division, at its check of the quotient at
+ * $024B: `count` all of them, more than one for a quotient over 99999, and
+ * `leftOver` those over 99999 with something left over, at $16-$18, which
+ * the original divides again in front of the quotient and the Amico
+ * version does not.
+ */
 function roundsOfDivision(m) {
-    const rounds = { count: 0 };
+    const rounds = { count: 0, leftOver: 0 };
     const step = m.cpu.step;
     m.cpu.step = () => {
-        if (m.cpu.PC === 0x024b) rounds.count++;
+        if (m.cpu.PC === 0x024b) {
+            const at = m.cpu.memory;
+            rounds.count++;
+            if (at[0x19] * 65536 + at[0x1a] * 256 + at[0x1b] > 99999 && (at[0x16] | at[0x17] | at[0x18]) !== 0) rounds.leftOver++;
+        }
         return step();
     };
     return rounds;
@@ -3942,7 +3952,7 @@ test('the electronic calculator keeps the original\'s faults, as the original sh
     }
 });
 
-test('the electronic calculator shows what the original shows under keys pressed at random, but for a quotient over 99999', () => {
+test('the electronic calculator shows what the original shows under keys pressed at random, but where the original divides again a quotient over 99999 with something left over', () => {
     let seed = 95;
     const random = (n) => {
         seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -3950,55 +3960,95 @@ test('the electronic calculator shows what the original shows under keys pressed
     };
     const others = ['=', 'CL', '+', '-', 'x', ':', '+/-', 'SM', 'RM', 'AM', 'MM'];
     let compared = 0;
-    let quotients = 0;
+    let leftOver = 0;
     for (let sequence = 0; sequence < 24; sequence++) {
         const keys = Array.from({ length: 40 }, () => (random(100) < 45 ? String(random(10)) : others[random(11)]));
         const original = calcBoard(CALCOLATRICE);
         const amico = calcBoard(CALCULATOR);
         const rounds = roundsOfDivision(original);
         for (const [i, key] of keys.entries()) {
-            rounds.count = 0;
+            rounds.leftOver = 0;
             const want = calcPress(original, key);
             const got = calcPress(amico, key);
             compared++;
-            if (got !== want) {
-                // The one difference the top gives: the original's check of
-                // a quotient sends the division round again.
-                assert.ok(rounds.count > 1 && got === 'ovr   ', `${keys.slice(0, i + 1).join(' ')}: ${want} against ${got}`);
-                quotients++;
+            if (rounds.leftOver > 0) {
+                // The one difference the top gives: the original divides
+                // again what was left over, and the Amico version shows
+                // OVR, or under AM and MM puts another number in the
+                // memory, which shows only at a later RM. So the sequence
+                // ends here, whatever the two show.
+                assert.ok(got === want || got === 'ovr   ', `${keys.slice(0, i + 1).join(' ')}: ${want} against ${got}`);
+                leftOver++;
                 break;
             }
+            assert.equal(got, want, keys.slice(0, i + 1).join(' '));
+            // A division by 1 of a number over 99999 goes on for ever in
+            // both, the digits dark, and no key is taken after it.
+            if (want === '      ') break;
         }
     }
     assert.ok(compared > 900, String(compared));
-    assert.ok(quotients <= 3, String(quotients));
+    // These 24 sequences reach no quotient over 99999, so the allowance
+    // above is for other seeds; the next test is the one for such
+    // quotients.
+    assert.equal(leftOver, 0);
 });
 
-test('the electronic calculator shows OVR for a quotient over 99999, where the original divides by 1 for ever and by 2 to 9 may end with a number that is no quotient; after CL both go on alike', () => {
-    for (const [keys, theirs] of [['1 x 1 = 999999 : 9 =', ' 12345'], ['1 x 1 = 739061 +/- : 3 =', '-38469']]) {
+test('the electronic calculator divides a quotient over 99999 again where nothing was left over, as the original does, for ever by 1, and shows OVR where something was, where the original goes on for ever or ends with a number that is no quotient; after CL both go on alike', () => {
+    // Nothing left over: the same, key for key, the memory included.
+    for (const [keys, last, count] of [
+        ['2 x 1 = 00000 : 2 =', ' 50000', 2], ['8 x 1 = 00000 : 2 =', ' 50000', 4], ['9 x 1 = 99999 : 3 =', ' 37037', 3],
+        ['1 x 1 = 999999 : 9 =', ' 12345', 2], ['2 x 1 = 00002 : 2 =', ' 50000', 2],
+        ['AM 200000 : 2 AM RM', ' 50000', 2], ['1 AM 200000 : 2 MM RM', ' 50000', 2],
+    ]) {
+        const original = calcBoard(CALCOLATRICE);
+        const rounds = roundsOfDivision(original);
+        const want = calcKeys(original, 'CL SM ' + keys);
+        assert.deepEqual(calcKeys(calcBoard(CALCULATOR), 'CL SM ' + keys), want, keys);
+        assert.equal(want[want.length - 1], last, keys);
+        assert.equal(rounds.count, count, keys);
+        assert.equal(rounds.leftOver, 0, keys);
+    }
+    // Something left over: OVR, where the original goes on for ever or
+    // ends with a number that is no quotient; under AM the divisor goes to
+    // the memory, as after any OVR.
+    for (const [keys, theirs, ours] of [
+        ['1 x 1 = 739061 +/- : 3 =', '-38469', 'ovr   '],
+        ['7 SM CL 1 x 1 = 739061 +/- : 3 AM RM', '-38462', '    10'], ['5 SM CL 99999 + 2 MM RM', '    10', '    10'],
+    ]) {
         const original = calcBoard(CALCOLATRICE);
         const amico = calcBoard(CALCULATOR);
         const rounds = roundsOfDivision(original);
         const want = calcKeys(original, 'CL SM ' + keys);
         const got = calcKeys(amico, 'CL SM ' + keys);
-        assert.deepEqual(got.slice(0, -1), want.slice(0, -1), keys);
         assert.equal(want[want.length - 1], theirs, keys);
-        assert.equal(got[got.length - 1], 'ovr   ', keys);
-        assert.ok(rounds.count > 1, keys);
+        assert.equal(got[got.length - 1], ours, keys);
+        if (theirs !== ours) assert.ok(rounds.leftOver > 0, keys);
         assert.deepEqual(calcKeys(amico, 'CL 99999 : 9 = 5 : 3 ='), calcKeys(original, 'CL 99999 : 9 = 5 : 3 ='));
     }
-    // By 1 the original's digits stay dark, its division going round, for
-    // ten seconds and more; the Amico version shows OVR and goes on.
-    const original = calcBoard(CALCOLATRICE);
-    const amico = calcBoard(CALCULATOR);
-    calcKeys(original, 'CL SM 99999 + 99999 = : 1 =');
-    for (let second = 0; second < 10; second++) {
-        tick(original, 1e6);
-        assert.ok(original.cpu.PC >= 0x0200 && original.cpu.PC < 0x0269, original.cpu.PC.toString(16));
+    // By 1 both divide for ever, the digits dark, until RES; and so does
+    // the original by 2 for 200003, where the Amico version shows OVR.
+    for (const [keys, ours] of [['99999 + 99999 = : 1 =', '      '], ['2 x 1 = 00003 : 2 =', 'ovr   ']]) {
+        const original = calcBoard(CALCOLATRICE);
+        const amico = calcBoard(CALCULATOR);
+        const rounds = roundsOfDivision(original);
+        calcKeys(original, 'CL SM ' + keys);
+        calcKeys(amico, 'CL SM ' + keys);
+        for (let second = 0; second < 10; second++) {
+            tick(original, 1e6);
+            tick(amico, 1e6);
+            assert.ok(original.cpu.PC >= 0x0200 && original.cpu.PC < 0x0269, original.cpu.PC.toString(16));
+            assert.equal(calcSeen(original), '      ', keys);
+            assert.equal(calcSeen(amico), ours, keys);
+        }
+        assert.ok(rounds.count > 100, keys);
+        assert.equal(rounds.leftOver > 0, ours !== '      ', keys);
+        for (const m of [original, amico]) {
+            m.res();
+            tick(m, 100000);
+            assert.match(calcSeen(m), /^[0-9A-F]{6}$/, keys);
+        }
     }
-    assert.equal(calcSeen(original), '      ');
-    assert.deepEqual(calcKeys(amico, 'CL SM 99999 + 99999 = : 1 = CL 7 x 6 =').slice(-8), [
-        ' 99998', ' 99998', '     1', 'ovr   ', '     0', '     7', '     7', '     6', '    42'].slice(-8));
 });
 
 test('the electronic calculator starts at 0200, where the original starts at 04DC, and keeps its numbers at $AE-$BB a digit to a byte, where the original keeps them at $20-$28 in pairs; both take the RUN that starts them for AM', () => {
@@ -4113,7 +4163,7 @@ test('the electronic calculator loses a key let go before its third look and tak
     assert.equal(taken[CALCULATOR][4], 15);
 });
 
-test('the electronic calculator takes a sum a little quicker than the original, and a product, a quotient and AM or MM up to twice as long: 0.10 s, 0.12 s and 0.18 s at most against 0.07, 0.06 and 0.09', () => {
+test('the electronic calculator takes a sum a little quicker than the original, and a product, a quotient and AM or MM up to twice as long: 0.10 s, 0.11 s and 0.17 s at most against 0.07, 0.06 and 0.09, and some 0.06 s more for each round a quotient over 99999 is divided again', () => {
     const shown = (version, keys, key) => calcTimes(version, 'CL SM ' + keys, key).shown;
     for (const [keys, key] of [['9 + 9', '='], ['9 - 9', '='], ['99999 +/- + 99999 +/-', '='], ['99744 +/- SM CL 99744 +/- +', 'AM']]) {
         const original = shown(CALCOLATRICE, keys, key);
@@ -4123,17 +4173,20 @@ test('the electronic calculator takes a sum a little quicker than the original, 
     // The longest: a product by the memory's 999999, a product and a
     // quotient of 99999, and MM with such a quotient pending.
     for (const [keys, key, original, amico] of [
-        ['1 x 1 = 999999 SM', 'MM', 66844, 104341], ['CL 99999 x 99999', '=', 49674, 91678],
-        ['CL 99999 : 1', '=', 54609, 105853], ['1 x 1 = 999999 SM CL 99999 : 1', 'MM', 81118, 169319],
-        ['CL 99999 SM CL 99999 :', 'MM', 85911, 111685],
+        ['1 x 1 = 999999 SM', 'MM', 66844, 104433], ['CL 99999 x 99999', '=', 49674, 91761],
+        ['CL 99999 : 1', '=', 54609, 105935], ['1 x 1 = 999999 SM CL 99999 : 1', 'MM', 81118, 169491],
+        ['CL 99999 SM CL 99999 :', 'MM', 85911, 111797],
+        // A quotient over 99999 divided again: four rounds, and four under
+        // MM, the longest.
+        ['9 x 1 = 99936 : 2', '=', 65455, 249426], ['1 x 1 = 999999 SM CL 9 x 1 = 99936 : 2', 'MM', 90554, 311794],
     ]) {
         assert.equal(shown(CALCOLATRICE, keys, key), original, keys);
         assert.equal(shown(CALCULATOR, keys, key), amico, keys);
     }
-    // A quotient over 99999, which the original never ends: by 1, and by 1
-    // under MM.
-    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 : 1', '='), 115113);
-    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 SM : 1', 'MM'), 175655);
+    // A quotient over 99999 with something left over, which the original
+    // does not end: by 2, and by 2 under MM.
+    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 : 2', '='), 109856);
+    assert.equal(shown(CALCULATOR, '1 x 1 = 999999 SM : 2', 'MM'), 170558);
 });
 
 test('the electronic calculator stops at HLT and goes on at RUN as the original, the RUN still down taken for AM, which does the pending operation into the memory', () => {

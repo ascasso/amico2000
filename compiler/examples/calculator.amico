@@ -36,12 +36,21 @@
 # - +/- counts up the sign's byte, and every operation halves it, so +/-
 #   pressed twice can come back: 5 +/- +/- + = gives 0.
 # What is not as there:
-# - A quotient over 99999 shows OVR. The original's check for one sends
-#   the division round again, where the instruction just before would
-#   show OVR: by 1 it divides for ever, the digits dark until RES, and by
-#   2 to 9 it goes on for ever or ends after some rounds with a number
-#   that is no quotient, -38469 for 739061 +/- : 3. Only a number over
-#   99999 can be divided so, which only the faults above give.
+# - A quotient over 99999 is divided again only where nothing was left
+#   over. The original's check for one sends the division round again,
+#   where the instruction just before would show OVR, and what it divides
+#   then is the quotient, with what was left over in front of it as so
+#   many times 16777216. Where nothing was left, that is the quotient
+#   divided again, and this one does the same: by 1 it divides for ever,
+#   the digits dark until RES, and 2 x 1 = 00000 : 2 = gives 50000 after
+#   a second round. Where something was, this one shows OVR, and the
+#   original goes on for ever, as for 2 x 1 = 00003 : 2 =, or ends after
+#   some rounds with a number that is no quotient, -38469 for
+#   1 x 1 = 739061 +/- : 3 =. AM and MM with such a division pending do
+#   as after any OVR, here and there: they add the number keyed last to
+#   the memory, or multiply the memory by it, where the original goes on
+#   for ever or takes the number it ends with. Only a number over 99999
+#   can be divided so, which only the faults above give.
 # - It starts at 0200, where the original starts at 04DC.
 # - The time. To look at the keys the original asks the monitor's quick
 #   test, which answers in a register; Amico takes nothing back from a
@@ -53,9 +62,11 @@
 #   moments. A digit shows 40.8 ms after its key goes down, as there, the
 #   digits dark between. An operation adds its own time: a sum a little
 #   less than the original's, a product up to 0.10 s from the key and a
-#   quotient up to 0.12 s, where the original's take up to 0.07 and
-#   0.06, and AM or MM with a quotient pending up to 0.18 s, against
-#   0.09.
+#   quotient up to 0.11 s, where the original's take up to 0.07 and
+#   0.06, and AM or MM with a quotient pending up to 0.17 s, against
+#   0.09. A quotient over 99999 divided again (above) takes some 0.06 s
+#   more for each round, up to 0.25 s, or 0.31 s under AM or MM, where
+#   each round of the original's takes some 4 ms.
 # - It never sets decimal mode. The original sets it while it makes a
 #   result decimal digits, and HLT there leaves it set for the monitor to
 #   hand on to whatever is RUN next (the monitor review, bug 1).
@@ -65,7 +76,7 @@
 #   $B5-$BB. The flag for a key still down is at $1D, as there.
 # - Its image sets the IRQ vector at 03FE to FE30, where the listing's
 #   row 03F0 sets F56F. Nothing in either raises IRQ.
-# 1,404 bytes, where the original is 1,120: it needs the RAM expansion,
+# 1,443 bytes, where the original is 1,120: it needs the RAM expansion,
 # as the original does, and goes on over the vectors at 03FC.
 
 # 1 while the key acted on is still down, at the original's $1D.
@@ -446,7 +457,17 @@ loop
                     then = 9
                     k = k + 1
                     if k == 7
-                        break
+                        # A quotient over 99999 is divided again, as the
+                        # original's check does, where nothing was left
+                        # over; where something was, it is OVR (top).
+                        if over == 0 or op != $0f or n[sum] != 0
+                            break
+                        end
+                        for i in 1..6
+                            first_7[i] = quotient_7[i]
+                        end
+                        over = 0
+                        k = 1
                     end
                 end
                 pass = then

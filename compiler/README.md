@@ -385,15 +385,18 @@ What reading and running the originals found, faults included, is in the
   out in a sum; a sum from 131072 to 1048575 shows its last five digits
   and no OVR; digits keyed after a result go after it; AM and MM do a
   pending operation into the memory; and +/- pressed twice can come
-  back. One fault it does not keep: a quotient over 99999, which only
-  those faults can bring about, shows OVR, where the original divides by
-  1 for ever, the digits dark until RES, and by 2 to 9 may end with a
-  number that is no quotient. It looks at the keys every 4,312 cycles
-  against the original's 4,217 and shows a digit as soon, but a product,
-  a quotient, AM or MM takes up to twice the original's time, 0.18 s at
-  most. It never sets decimal mode, keeps its numbers at `$AE-$BB`
+  back. One fault it keeps only in part: a quotient over 99999, which
+  only those faults can bring about, the original divides again with
+  what was left over in front. This one does too where nothing was left,
+  so by 1 it divides for ever, the digits dark until RES, as there, and
+  `2 x 1 = 00000 : 2 =` gives 50000; where something was it shows OVR,
+  and the original goes on for ever or ends with a number that is no
+  quotient. It looks at the keys every 4,312 cycles against the
+  original's 4,217 and shows a digit as soon, but a product, a quotient,
+  AM or MM takes up to twice the original's time, 0.17 s at most, and
+  longer for a quotient divided again. It never sets decimal mode, keeps its numbers at `$AE-$BB`
   where the original's are at `$20-$28`, and its image sets the IRQ
-  vector to `FE30`, where the listing's sets `F56F`. 1,404 bytes, where
+  vector to `FE30`, where the listing's sets `F56F`. 1,443 bytes, where
   the original is 1,120: both need the RAM expansion, and this one goes
   on over the vectors.
   [Original listing](../docs/manual-extraction/listings/calcolatrice-0200.hex)

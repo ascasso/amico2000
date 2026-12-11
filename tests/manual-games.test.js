@@ -2365,9 +2365,11 @@ test('Calcolatrice elettronica lets a sum from 131072 to 1048575 through with no
     }
 });
 
-test('Calcolatrice elettronica divides a number over 99999 for ever when the quotient is over 99999, the digits dark, until RES', () => {
+test('Calcolatrice elettronica divides again when the quotient is over 99999, what was left over in front of the quotient: by 1 for ever, the digits dark, until RES; by 2 to 9 it may end, with the quotient or with a number that is none, or not', () => {
     // The quotient's check at $024B goes back to $0229, the start of the
-    // division, and not to $0227, SEC and RTS, which would show OVR.
+    // division, and not to $0227, SEC and RTS, which would show OVR. What
+    // it divides then is the 48 bits at $16-$1B: what was left over, at
+    // $16-$18, in front of the quotient, at $19-$1B.
     const m = calculator();
     calcKeys(m, '99999 + 99999 = : 1 =');
     for (let second = 0; second < 10; second++) {
@@ -2388,6 +2390,18 @@ test('Calcolatrice elettronica divides a number over 99999 for ever when the quo
     tick(edge, 1e6);
     assert.ok(edge.cpu.PC >= 0x0200 && edge.cpu.PC < 0x0269, edge.cpu.PC.toString(16));
     assert.equal(calcSeen(edge), '      ');
+    // Nothing left over: the quotient is divided again, and 200000 : 2
+    // ends at 50000 in a second round, 800000 : 2 in a fourth.
+    assert.equal(calcKeys(calculator(), '2 x 1 = 00000 : 2 ='), ' 50000');
+    assert.equal(calcKeys(calculator(), '8 x 1 = 00000 : 2 ='), ' 50000');
+    // Something left over: 200003 : 2 goes on for ever, and 739061 : 3
+    // ends after eight rounds with a number that is no quotient.
+    const odd = calculator();
+    calcKeys(odd, '2 x 1 = 00003 : 2 =');
+    tick(odd, 1e6);
+    assert.ok(odd.cpu.PC >= 0x0200 && odd.cpu.PC < 0x0269, odd.cpu.PC.toString(16));
+    assert.equal(calcSeen(odd), '      ');
+    assert.equal(calcKeys(calculator(), '1 x 1 = 739061 +/- : 3 ='), '-38469');
 });
 
 test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms after it goes down, and shows it 40.8 ms after, the digits dark between; a key down for less is lost, and one held is one press', () => {

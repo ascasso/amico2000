@@ -60,7 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page does not mention: a negative number that is a multiple of 256 is
   256 out in a sum, as its negation loses a carry; sums from 131072 to
   1048575 pass with no OVR, the sixth digit kept behind the sign; a
-  division of such a number with a quotient over 99999 never ends; the
+  division of such a number with a quotient over 99999 goes round again,
+  for ever by 1, and by 2 to 9 to the right quotient, for ever or to a
+  number that is no quotient, by what each round leaves over; the
   RUN that starts it, or goes on after HLT, is taken for AM; and AM and
   MM do a pending operation into the memory. The page's "4 x 2 = 8;
   premendo ora 43 sul display appare 438" is 843 on the program.
@@ -169,14 +171,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MM do a pending operation into the memory, and +/- pressed twice can
   come back. Amico has no shift, so it reckons in decimal, a digit to a
   byte, and works out where the original's binary goes wrong. What it does
-  otherwise is at its top: a quotient over 99999 shows OVR, where the
-  original divides by 1 for ever and by 2 to 9 may end with a number that
-  is no quotient; it starts at 0200, not 04DC; a product, a quotient, AM
-  or MM takes up to twice the original's time, 0.18 s at most, and a key
-  is taken 0.3 ms later; it never sets decimal mode; its numbers are at
-  `$AE-$BB`, not `$20-$28`; and its image sets the IRQ vector to `FE30`,
-  not `F56F`. 1,404 bytes, over the vectors, against the original's
-  1,120. `tests/amico-games.test.js` gains eleven tests.
+  otherwise is at its top: a quotient over 99999 that leaves something
+  over shows OVR, where the original divides it again with what was left
+  in front and goes on for ever or ends with a number that is no
+  quotient, though one that leaves nothing is divided again as there, for
+  ever by 1; it starts at 0200, not 04DC; a product, a quotient, AM or MM
+  takes up to twice the original's time, 0.17 s at most, more for a
+  quotient divided again, and a key is taken 0.3 ms later; it never sets
+  decimal mode; its numbers are at `$AE-$BB`, not `$20-$28`; and its
+  image sets the IRQ vector to `FE30`, not `F56F`. 1,443 bytes, over the
+  vectors, against the original's 1,120. `tests/amico-games.test.js`
+  gains eleven tests.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

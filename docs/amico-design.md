@@ -626,7 +626,7 @@ it costs is 12 to 40 cycles in a pass of 12,751, and 105 to 122 in one
 that makes a target.
 
 The Calcolatrice elettronica of Appendice 2, written again on 2026-12-11
-when the owner decided it should be (#95), is 1,404 bytes against the
+when the owner decided it should be (#95), is 1,443 bytes against the
 original's 1,120, both over 1 KB and so on the RAM expansion. It is the
 one program of the shelf that does its sums another way. The original
 turns six decimal digits into 24-bit binary, adds, multiplies or divides
@@ -640,12 +640,18 @@ binary, faults included, and those are worked out in decimal: a negative
 number is 256 out in a sum when its size leaves nothing over 256, which
 the adder finds from what each digit leaves over 256; and a sum over
 99999 shows OVR only below 131072 or beyond 1048575, two comparisons
-with those numbers. The one fault not kept is a quotient over 99999, which the
-original never finishes dividing by 1; that one shows OVR. The steps a
+with those numbers. The one fault not kept whole is a quotient over 99999,
+which the original divides again with what was left over in front, 24
+bits up: by 1 it goes on for ever, and by 2 to 9 it ends with the right
+quotient, goes on for ever or ends with a number that is no quotient, by
+what each round leaves over. The Amico version divides again where
+nothing was left over, as the original does, and shows OVR where
+something was, since a number of 24 bits in front of the quotient is
+beyond its seven digits. The steps a
 key takes are a table, read by one loop, since Amico has no routines to
 call. It is up to twice as slow as the original in a product, a quotient
-and AM or MM, 0.18 s at most, and as quick as the original in a key and
-a sum.
+and AM or MM, 0.17 s at most and more for a quotient divided again, and
+as quick as the original in a key and a sum.
 
 ## How a Step Is Done
 
