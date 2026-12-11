@@ -38,6 +38,7 @@ test('the twelve listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
     assert.deepEqual(lengths('calcolatrice-0200.hex'), [[0x0200, 1120]]);
     assert.deepEqual(lengths('corsa-dei-cavalli-0200.hex'), [[0x0200, 243]]);
+    assert.deepEqual(lengths('tiro-al-bersaglio-0200.hex'), [[0x0200, 204]]);
 });
 
 test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
@@ -63,6 +64,7 @@ test('the twelve listings hold the bytes read off the page, three readings or mo
     assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
     assert.equal(sha256('calcolatrice-0200.hex'), 'a9891481878d16fbbc7c84a4fa49e38de18579357a2fe7de3a403203e60931f2');
     assert.equal(sha256('corsa-dei-cavalli-0200.hex'), '519eb960cc8e95c580bf9ec006dba3d4e0a0f01c7f6d3e0c928baa4c090db535');
+    assert.equal(sha256('tiro-al-bersaglio-0200.hex'), '2c788584f8d1c08badf039b3aecdd886d2331332230939ea830d4c433901dfba');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -2844,4 +2846,249 @@ test('La corsa dei cavalli runs every instruction in a race with a horse held to
         at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
     }
     assert.equal(read.size, 0);
+});
+
+// ---- Tiro al bersaglio -----------------------------------------------------
+
+const TIRO = 'tiro-al-bersaglio-0200.hex';
+
+/**
+ * The game from its first instruction, as RUN at 0200 starts it, pass by
+ * pass: a pass begins where the program makes Port A an output, at $0257,
+ * and lights the six digits once. `plan` holds keys as [from, to, key],
+ * down from the pass `from` to the pass `to`. Gives back the board and, for
+ * each pass, the six patterns written to Port A, left to right, the cycles
+ * it took, and $D0-$D7 and the score at $F9 as it began.
+ */
+function tiroPasses(passes, plan = [], m = boardWith(TIRO)) {
+    const seen = [];
+    let patterns = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfd00) patterns.push(value);
+        return write(address, value);
+    };
+    if (!plan.started) m.cpu.PC = 0x0200;
+    tombolaUntil(m, [0x0257]);
+    for (let pass = 0; pass < passes; pass++) {
+        for (const [from, to, key] of plan) {
+            if (pass === from) m.keyDown(key);
+            if (pass === to) m.keyUp(key);
+        }
+        const state = [...m.cpu.memory.slice(0xd0, 0xd8)];
+        const score = m.cpu.memory[0xf9];
+        patterns = [];
+        const cycles = tombolaUntil(m, [0x0257, 0x02a3]);
+        // X counts 5 to 0, and digit 5 is the rightmost.
+        seen.push({ patterns: patterns.reverse(), cycles, state, score, end: m.cpu.PC === 0x02a3 });
+        if (m.cpu.PC === 0x02a3) break;
+    }
+    m.cpu.write = write;
+    return { m, seen };
+}
+/** Where a pattern stands among the six, left to right, or -1. */
+const tiroAt = (patterns, pattern) => patterns.indexOf(pattern);
+
+test('Tiro al bersaglio starts at 0200 with the six digits dark, and its target comes in at the right and goes off past the leftmost digit, as the page says', () => {
+    // "un bersaglio mobile che parte dalla destra del display per poi
+    // 'sparire' al di là dell'ultima cifra a sinistra".
+    const m = boardWith(TIRO);
+    runFrom(m, '0200');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
+    // From RAM as the emulator clears it the first target is 9 digits off
+    // the right, the program's digit 9, and steps every 13 passes, after a
+    // first wait of 256 from the cleared count at $D4.
+    const { seen } = tiroPasses(380);
+    const where = seen.map(({ patterns }) => tiroAt(patterns, 0x21));
+    assert.equal(where.slice(0, 294).filter((at) => at >= 0).length, 0);
+    const steps = [];
+    for (let pass = 1; pass < where.length; pass++) if (where[pass] !== where[pass - 1]) steps.push([pass, where[pass]]);
+    assert.deepEqual(steps, [[294, 5], [307, 4], [320, 3], [333, 2], [346, 1], [359, 0], [372, -1]]);
+    // The target is the top bar and the upper left one, a and f, and every
+    // other digit is dark.
+    for (const { patterns } of seen.slice(294, 372)) assert.deepEqual(patterns.filter((p) => p !== 0), [0x21]);
+    // A pass is 12,751 or 12,752 cycles, about 12.75 ms; ten cycles more
+    // where the target steps, and 107 where a new one is made.
+    const cycles = new Map();
+    for (const pass of seen.slice(1)) cycles.set(pass.cycles, (cycles.get(pass.cycles) ?? 0) + 1);
+    assert.deepEqual([...cycles].sort((a, b) => a[0] - b[0]), [[12751, 296], [12752, 72], [12761, 4], [12762, 6], [12858, 1]]);
+});
+
+test('Tiro al bersaglio makes each target at 8 to 11 digits off the right, stepping every 12 to 15, 28 to 31, 44 to 47 or 60 to 63 passes', () => {
+    // The program's own code from $0215 to $0222, made to run 2,048 times:
+    // a number from the routine at $02B6, its low six bits and $0C the
+    // passes to a step, and of those the bits of $0B the start.
+    const m = boardWith(TIRO);
+    const speeds = new Set();
+    const starts = new Set();
+    for (let i = 0; i < 2048; i++) {
+        m.cpu.PC = 0x0215;
+        m.cpu.SP = 0xff;
+        tombolaUntil(m, [0x0222], 500);
+        const [speed, start] = [m.cpu.memory[0xd3], m.cpu.memory[0xd2]];
+        speeds.add(speed);
+        starts.add(start);
+        assert.equal(start, speed & 0x0b);
+    }
+    const expected = [];
+    for (const high of [0x00, 0x10, 0x20, 0x30]) for (let low = 0x0c; low <= 0x0f; low++) expected.push(high | low);
+    assert.deepEqual([...speeds].sort((a, b) => a - b), expected);
+    assert.deepEqual([...starts].sort((a, b) => a - b), [8, 9, 10, 11]);
+    // The routine is Il gioco del 21's at $03EC, and the Corsa dei cavalli's,
+    // to its DEX, with LDA $0092 before its RTS.
+    const tiro = listing(TIRO)[0].bytes;
+    const blackjack = listing('gioco-del-21-0200.hex')[0].bytes;
+    assert.deepEqual(tiro.slice(0xb6, 0xc6), blackjack.slice(0x1ec, 0x1fc));
+    assert.deepEqual(tiro.slice(0xc6, 0xcc), [0x10, 0xf9, 0xad, 0x92, 0x00, 0x60]);
+});
+
+test('Tiro al bersaglio fires at a hex key: the shot comes in on the bottom bars at the right 8 passes later, rises to the middle bar and the top bar at the last two digits, and is gone 56 passes after the key', () => {
+    // The key is read at the end of a pass, after the six digits; the shot
+    // starts at the program's digit 6, off the right, and steps every 8.
+    const { seen } = tiroPasses(140, [[40, 43, '5']]);
+    const shot = seen.map(({ patterns }) => patterns.findIndex((p) => p === 0x08 || p === 0x40 || p === 0x01));
+    assert.equal(shot.slice(0, 49).filter((at) => at >= 0).length, 0);
+    const steps = [];
+    for (let pass = 1; pass < shot.length; pass++) if (shot[pass] !== shot[pass - 1]) steps.push([pass, shot[pass]]);
+    assert.deepEqual(steps, [[49, 5], [57, 4], [65, 3], [73, 2], [81, 1], [89, 0], [97, -1]]);
+    assert.deepEqual(seen[60].patterns, [0, 0, 0, 0, 0x08, 0]);
+    assert.deepEqual(seen[85].patterns, [0, 0x40, 0, 0, 0, 0]);
+    assert.deepEqual(seen[90].patterns, [0x01, 0, 0, 0, 0, 0]);
+    assert.equal(seen[45].state[0], 0x12, 'a shot of the 20 gone');
+    // Where the shot and the target share a digit, both show: a, d and f,
+    // and at the second digit a, f and g.
+    const shared = tiroPasses(380, [[298, 301, '5']]).seen;
+    const patterns = new Set(shared.flatMap(({ patterns }) => patterns));
+    assert.ok(patterns.has(0x29) && patterns.has(0x61), [...patterns].map((p) => p.toString(16)).join(' '));
+    assert.ok(shared.every(({ score }) => score === 0));
+});
+
+test('Tiro al bersaglio has one shot at a time, fires once a press, passes over a key pressed while a shot flies, and over the function keys', () => {
+    // "si possono sparare anche in successione, ma senza sprecarli". The key
+    // read is kept at $D6, and only a key that is not the last read fires,
+    // when no shot is in flight.
+    const shots = (plan, passes = 200) => 0x13 - tiroPasses(passes, plan).m.cpu.memory[0xd0];
+    assert.equal(shots([[10, 190, '5']]), 1, 'held');
+    assert.equal(shots([[10, 13, '5'], [30, 33, '7']]), 1, 'a second key while the shot flies');
+    assert.equal(shots([[10, 13, '5'], [30, 80, '7']]), 1, 'held from then until after the shot is gone');
+    assert.equal(shots([[10, 13, '5'], [70, 73, '7']]), 2, 'after the shot is gone');
+    assert.equal(shots([[10, 13, '5'], [70, 73, '5']]), 2, 'the same key again');
+    for (const key of ['ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) assert.equal(shots([[10, 13, key]], 30), 0, key);
+    for (const key of '0123456789abcdef') assert.equal(shots([[10, 13, key]], 30), 1, key);
+});
+
+test('Tiro al bersaglio scores only at the leftmost digit, where the shot and the target light all its segments, once a shot; then the shot goes on with the target', () => {
+    // "il proiettile [...] deve raggiungere il bersaglio mobile per colpirlo
+    // facendo accendere tutti i segmenti di quest'ultima cifra". The first
+    // target is at the leftmost digit from pass 359 to 371, and a shot is
+    // there 49 to 56 passes after its key.
+    for (const [key, scores] of [[302, false], [303, true], [322, true], [323, false]]) {
+        const { seen } = tiroPasses(380, [[key, key + 3, '5']]);
+        assert.equal(seen[seen.length - 1].score, scores ? 0x01 : 0x00, `fired at ${key}`);
+    }
+    const { seen } = tiroPasses(380, [[310, 313, '5']]);
+    const hit = seen.findIndex(({ patterns }) => patterns[0] === 0xff);
+    assert.equal(hit, 359);
+    // All of the leftmost digit's segments from then until the target goes,
+    // the score counted once, in decimal at $F9, and the shot with it.
+    for (let pass = 359; pass < 372; pass++) assert.deepEqual(seen[pass].patterns, [0xff, 0, 0, 0, 0, 0], `pass ${pass}`);
+    assert.equal(seen[360].score, 0x01);
+    assert.equal(seen[372].score, 0x01);
+    assert.deepEqual(seen[372].state.slice(1, 3), [0xff, 0xff], 'shot and target gone together');
+    // The page's 8: bit 7 lights no segment on the board, and the emulator drops it.
+    const m = boardWith(TIRO);
+    tiroPasses(360, [[310, 313, '5']], m);
+    tick(m, 5000);
+    assert.equal(m.getDisplay()[0], 0x7f);
+    // A shot that meets the target at any other digit passes through it.
+    const through = tiroPasses(380, [[298, 301, '5']]).seen;
+    assert.ok(through.some(({ patterns }) => patterns.slice(1).includes(0x29)));
+    assert.equal(through[through.length - 1].score, 0);
+});
+
+test('Tiro al bersaglio ends when the twentieth shot is gone: 0000 and the score in decimal until RUN, which starts again', () => {
+    // "I colpi a disposizione sono 20". The page does not say what comes
+    // after; the program shows the score with the monitor's SCAND1.
+    const plan = [];
+    for (let shot = 0; shot < 20; shot++) plan.push([310 + 64 * shot, 313 + 64 * shot, shot % 2 ? '7' : '5']);
+    const { m, seen } = tiroPasses(2000, plan);
+    assert.ok(seen[seen.length - 1].end);
+    assert.equal(seen.length, 310 + 64 * 19 + 58);
+    tick(m, 100000);
+    assert.equal(shown(m), '000002');
+    for (const key of ['5', 'ArrowUp', 'r', '+']) {
+        press(m, key);
+        assert.equal(shown(m), '000002', key);
+    }
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
+    assert.equal(m.cpu.memory[0xf9], 0);
+    assert.equal(m.cpu.memory[0xd0], 0x13);
+});
+
+test('Tiro al bersaglio stops at HLT, and the RUN that takes it up again finds the score lost: the monitor has put the halted address and its byte in the display bytes, and a hit adds to that byte in decimal', () => {
+    const m = boardWith(TIRO);
+    tiroPasses(380, [[310, 313, '5']], m);
+    assert.equal(m.cpu.memory[0xf9], 0x01);
+    tick(m, 12345);
+    m.hlt();
+    tick(m, 200000);
+    // Nearly all of a pass is the wait while a digit is lit, $0289-$028C:
+    // the halt shows 028B D0, or 0289 C6.
+    assert.equal(shown(m), '028BD0');
+    press(m, 'Enter');
+    assert.equal(m.cpu.memory[0xf9], 0xd0);
+    // D0 + 1 in decimal is 31 on the emulator: a sum of a byte that is not
+    // decimal, which nothing has checked against the chip.
+    const plan = [];
+    for (let shot = 0; shot < 19; shot++) plan.push([50 + 64 * shot, 53 + 64 * shot, shot % 2 ? '7' : '5']);
+    plan.started = true;
+    const { seen } = tiroPasses(2000, plan, m);
+    assert.ok(seen[seen.length - 1].end);
+    tick(m, 100000);
+    assert.equal(shown(m), '028B31', 'one of the nineteen hits');
+});
+
+test('Tiro al bersaglio reads only its own bytes and page zero, and is in decimal mode only from a hit to its next call of the monitor, never at its number or the keys', () => {
+    const m = boardWith(TIRO);
+    const pages = new Set();
+    const read = m.cpu.read.bind(m.cpu);
+    m.cpu.read = (address) => {
+        if (m.cpu.PC >= 0x0200 && m.cpu.PC < 0x02cc) pages.add(address >> 8);
+        return read(address);
+    };
+    const decimal = new Map();
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        if ([0x0215, 0x02b6, 0xfeda, 0xff57, 0xff0c, 0x0277, 0x023a].includes(m.cpu.PC)) {
+            const at = m.cpu.PC.toString(16);
+            decimal.set(at, (decimal.get(at) ?? new Set()).add(m.cpu.flags.D));
+        }
+        return step();
+    };
+    const plan = [];
+    for (let shot = 0; shot < 20; shot++) plan.push([310 + 64 * shot, 313 + 64 * shot, shot % 2 ? '7' : '5']);
+    tiroPasses(2000, plan, m);
+    tick(m, 100000);
+    assert.deepEqual([...pages].sort(), [0x00, 0x02]);
+    for (const at of ['215', '2b6', 'feda', 'ff57', 'ff0c', '277']) assert.deepEqual([...decimal.get(at)], [0], at);
+    assert.deepEqual([...decimal.get('23a')].sort(), [0, 1], 'the CLD after a hit clears it');
+    // Run by RUN with decimal mode in the status the monitor keeps, as a
+    // program halted in decimal mode leaves it (the monitor review, bug 1),
+    // its first number is made in decimal mode; from cleared RAM it comes
+    // out the same.
+    const d = boardWith(TIRO);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(d, key);
+    d.cpu.memory[0xfd] |= 0x08;
+    const first = [];
+    const stepD = d.cpu.step;
+    d.cpu.step = () => {
+        if (d.cpu.PC === 0x02b6) first.push(d.cpu.flags.D);
+        return stepD();
+    };
+    press(d, 'Enter');
+    assert.deepEqual(first, [1]);
+    assert.deepEqual([d.cpu.memory[0xd2], d.cpu.memory[0xd3]], [0x09, 0x0d]);
 });

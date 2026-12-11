@@ -16,7 +16,7 @@ section matters to the emulator project.
 | `CAPITOLO VI - I numeri negativi` | 53 | Arithmetic, status flags, branching, indexed addressing, games. Page 62, its last, prints Programma 2, the master mind, and how to play it; transcribed in `listings/`. |
 | `CAPITOLO VII - Registro indice Y e Stack Pointer` | 63 | Y register, stack pointer, subroutines, shift/rotate, multiplication. Page 73, near its end, describes a game, La corsa dei cavalli, and page 74 prints its bytes; transcribed in `listings/`. |
 | `CAPITOLO VIII - Uso della porta utente` | 75 | 8255 usage, display and keyboard monitor routines, interrupts, single step. |
-| `CAPITOLO IX - Ultime istruzioni di indirizzamento` | 87 | Remaining addressing modes and target-practice example. |
+| `CAPITOLO IX - Ultime istruzioni di indirizzamento` | 87 | Remaining addressing modes and target-practice example. Page 89, its last, prints the tiro al bersaglio, its bytes and how to play it; transcribed in `listings/`. |
 | `CAPITOLO X - Il Listing del monitor` | 91 | Monitor listing, labels, vectors, display/key routines. High-value emulator reference. |
 | `APPENDICE 1 - Sommario istruzioni 6502` | 95 | Italian 6502 instruction summary. Useful for historical documentation, less important than external CPU conformance tests. |
 | `APPENDICE 2 - Programmi applicativi per il microcomputer AMICO 2000` | 97 | Main source of runnable example programs for emulator validation. |

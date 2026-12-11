@@ -98,6 +98,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Amico has no routines. 507 bytes against the original's 243, below the
   vectors. `tests/amico-games.test.js` races the two from the same random
   bytes with the same keys held, and gains a test for each difference.
+- The supplement's Tiro al bersaglio, read off the scan and run (#93):
+  `docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex`, the 204
+  bytes the last page of Capitolo IX prints, verified by four readings on
+  Claude models and an assisted transcription of the magazine's printing,
+  every byte where they differ settled on the scan enlarged and by the
+  code. A target crosses the displays from the right, and a hex key fires
+  a shot that hits only at the leftmost digit, lighting all its segments;
+  after 20 shots the score shows as `0000 NN` until RUN. Found running it:
+  the function keys do not fire, though the page says any key does; a key
+  pressed while a shot flies is lost; and HLT and RUN lose the score. The
+  listings' README has the whole, and `tests/manual-games.test.js` holds
+  it in eight tests and pins its bytes.
 
 ### Fixed
 - The 8255 emulation now clears the Port A, B and C output latches whenever

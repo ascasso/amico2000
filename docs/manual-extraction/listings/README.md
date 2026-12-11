@@ -63,6 +63,7 @@ They establish the workflow and are easier to check:
 | `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
 | `calcolatrice-0200.hex` | verified | PDF pages 97-99, Appendix 2 | `04DC` | A calculator of five decimal digits and a sign, with a memory; a sum can be 256 out or pass 99999 unseen, see below. |
 | `corsa-dei-cavalli-0200.hex` | verified | PDF page 74, Capitolo VII | `0200` | Three horses race on the displays' bars, whipped with the keys; the keys are not the page's, see below. |
+| `tiro-al-bersaglio-0200.hex` | verified | PDF page 89, Capitolo IX | `0200` | A target crosses the displays and is hit with a hex key at the leftmost digit; 20 shots, the score at the end, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -1088,3 +1089,136 @@ Nothing was tried on a board.
 It was written again in Amico as `horses.amico` (`compiler/examples/`).
 It keeps the original's rules, the faults above included, and says at
 its top what it does otherwise.
+
+## Tiro al bersaglio
+
+Issue #93. "Un gioco: il 'tiro al bersaglio'" ends Capitolo IX, on page
+89, the chapter's last: the game in a few lines of text, and its 204
+bytes, `$0200-$02CB`, in the box "Programma del tiro a bersaglio.
+Locazione di partenza del programma 0200." This is what reading and
+running it found; `tests/manual-games.test.js` holds it.
+
+**How it was read.** Read four times off the scan, on Claude Opus, Claude
+Sonnet, Claude Haiku and Claude Fable, none seeing another's reading, and
+compared afterwards with an assisted transcription of the magazine's
+printing, kept outside the repository, a fifth reading. The four agree on
+145 of the 204 bytes. The printer's dot matrix often leaves out its lowest
+row of dots and sometimes the one above, so a 6 looks like an A, a 2 like
+a 7, an E like an F, and an 8 and a B differ only in whether the bars meet
+the left side. Each glyph in doubt was settled on the scan enlarged
+against glyphs of the same page whose value the code fixes, and by the
+code:
+
+- **6 or A**, wherever the readers differed on one: `86` at `$0204`,
+  `$020D`, `$0251` and `$0253`, `B6` at `$0216`, `C6` six times, `D6`
+  twice, `06` at `$0250`, `69`, `F6`, `65`, `96` and `60`. This face's A
+  has its top dot centred over a `\` stroke; its 6 has the dot right of
+  centre over a `/` stroke, and its right side only in the lower half. The
+  code agrees at each: `8A` would be `TXA` followed by an opcode the NMOS
+  6502 does not document, `JSR $02BA` lands inside an instruction, `CA`
+  for `C6` turns `DEC` into `DEX` and shifts every instruction after it,
+  and `F6` at `$02AC`, the branch back at the end, is the one that waits
+  for RUN: `FA` would branch into an operand, `$02A7`, an undocumented
+  opcode on which the emulator stops. The 6 at `$0250` and the D6 at
+  `$0242` and `$0246` the code does not fix: `$0250` is where a shot
+  starts, `06` the place just off the right edge and `0A` four places
+  further, and `$D6` or `$DA` is only where the last key is kept. Both
+  were read as the scan shows them.
+- **2 or 7**, at `$0254`, `$0274`, `$0282`. `D7` at all three: a shot sets
+  the flag at `$D7` that lets one hit count, and the hit tests and sets
+  it. With `D2` at `$0254`, a shot would put the target back at the right,
+  and the shot could never meet it at the left.
+- **E or F**, at `$0262`, `$0269` and `$0291`. `E4`, `CPX`, at the two
+  first, where no lowest row printed: `F4` is not a documented opcode.
+  `CE` at `$0291`, where one dot of the lowest row shows, and `CF` would
+  branch into the operand of `LDA #$00`.
+- **8 or B**, at `$021F`, `$0237`, `$0266`, `$0267` and `$02B2-$02B5`.
+  Where the left side is one straight stroke from top to bottom it is a B:
+  `0B` at `$021F`, where Sonnet's 8 would start every target 8 places off;
+  `BD B0`, `LDA $02B0,X`, the table of the shot's shapes. Where the top
+  and middle bars stop short of the left side it is an 8: `08` at `$0237`,
+  a step of the shot every 8 passes, and `08` four times in the table, the
+  bottom bar.
+- `$02B9` is `65`, `ADC`, as in the same routine in Il gioco del 21, where
+  `LDA` would throw the first byte away; `$023A` is `D8`, `CLD`, with the
+  square corner of a D.
+
+The fifth reading agrees with what was settled on all 204 bytes. It has
+ten bytes more, `$02CC-$02D5`, after the `RTS`, which its notes call left
+over and never reached; the page prints none of them, and after `$02CB`
+only the monitor's prompt. It asks for two places to be checked on paper:
+`$021E-$021F`, `29 0B`, which the scan has, as above; and `$0271-$0272`,
+`D0 10`, which all four readers read and the code needs, the branch past
+the hit.
+
+**The game.** AD 0200 RUN: the six digits dark. A target, the top bar and
+the upper left one, comes in at the right and goes left a digit at a time,
+and out past the leftmost, "un bersaglio mobile che parte dalla destra del
+display per poi 'sparire' al di là dell'ultima cifra a sinistra". Then the
+next. A hex key fires: 8 passes later the shot comes in at the right, and
+goes left a digit every 8 passes: the bottom bar of the four right-hand
+digits, the middle bar of the second from the left and the top bar of the
+leftmost, rising as it goes; it is gone 56 passes after the key. Where it
+shares a digit with the target both show, and nothing more. Only at the
+leftmost digit does it hit: there the shot's top bar and the target make
+all the segments lit, "facendo accendere tutti i segmenti di quest'ultima
+cifra", and the score goes up one, in decimal at `$F9`. The score is not
+shown during the game. After the twentieth shot is gone, "I colpi a
+disposizione sono 20", the program shows the score with the monitor's
+SCAND1, `0000` and the hits, and waits for RUN, which starts a new game.
+The page does not say what comes after the twentieth shot.
+
+**How it runs.** A pass makes a target when there is none, moves the
+target and the shot when their counts run out, calls the monitor's INIZIO
+and TASTO for a key, then lights the six digits one after another, each
+for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
+12,752 cycles, about 12.75 ms, ten more when the target steps.
+
+- **The target.** A number from the routine at `$02B6`, its low six bits
+  ORed with `$0C`, is the passes to each of the target's steps: 12 to 15,
+  28 to 31, 44 to 47 or 60 to 63, 0.15 to 0.80 s a digit. Those bits ANDed
+  with `$0B` are where it starts, 8 to 11, so two to five steps off the
+  right edge before it shows. The routine is Il gioco del 21's at `$03EC`,
+  the Corsa dei cavalli's at `$02C5`, to its `DEX`; here the `BPL` back is
+  followed by `LDA $0092` before the `RTS`. From RAM as the emulator
+  clears it the first target is at 9 and steps every 13 passes, after a
+  first wait of 256 from the count at `$D4`, which nothing sets at the
+  start; a board's RAM gives another.
+- **The shots.** A key fires only if it is not the last key read, kept at
+  `$D6`, and no shot is in flight: one shot at a time, and a key held
+  fires once. A key pressed while a shot flies is read, and so does not
+  fire when the shot is gone; it has to be let go and pressed again. "si
+  possono sparare anche in successione, ma senza sprecarli". The page says
+  "un tasto qualsiasi"; AD, DA, +, RUN and REG do not fire, since the
+  program takes only codes below `$10`.
+- **A hit,** found as the shot's `01` and the target's `21` XORed to `20`,
+  is counted once a shot, by the flag at `$D7` the shot sets. The leftmost
+  digit stays all lit while both are there, and the shot then goes with
+  the target: both leave together, and the next shot can be fired only
+  then. To meet a target that steps every 13 passes, as the first does
+  from cleared RAM, the key has to come at one of 20 passes, a quarter of
+  a second: the 13 the target is at the leftmost digit and 7 more.
+- **HLT and RUN lose the score.** The monitor's NMI routine puts the
+  address of the halt at `$FA-$FB` and the byte there at `$F9`, the score.
+  The halt is nearly always in the wait while a digit is lit, at
+  `$0289-$028C`, so HLT shows `028B D0` or `0289 C6`, about two times in
+  three the first, RUN goes on with the game, and the end shows that
+  address and a score that began at its byte. The next hit adds 1 to `D0`
+  in decimal, which on the emulator gives `31`, or to `C6`, `27`: a sum of
+  a byte that is not decimal, for which the emulator's arithmetic has not
+  been checked against the chip ([6502
+  conformance](../../6502-conformance.md)).
+- **Decimal mode** is set for a hit's sum and stays set to the `CLD`
+  before the program next calls the monitor; it is clear at every call of
+  INIZIO, TASTO and SCAND1 and at every new number. Only the first number
+  of a game is made in whatever mode RUN gives, and the monitor gives
+  decimal mode to the next program RUN after one halted in it (the
+  [monitor review](../../monitor-rom-review.md), bug 1); from cleared RAM
+  the number is the same.
+
+**What may not be as on a board.** It reads nothing but its own bytes and
+page zero, and every read of the keys follows INIZIO's mode word `$99`, so
+neither #88 nor #99 touches it. Its timing is all its own loops. The first
+target and its speed come from RAM the program never sets, `$91-$96` and
+`$D4`, which a board fills with whatever it powers up with. Nothing was
+tried on a board.

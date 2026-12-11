@@ -1,0 +1,28 @@
+# Title: Programma del tiro a bersaglio
+# Source: Sperimentare supplement, PDF page 89, the last of Capitolo IX:
+# "Locazione di partenza del programma 0200." Its use is in the same page's
+# "Un gioco: il 'tiro al bersaglio'".
+# Status: verified (four independent readings of the scan, on Claude
+# models, and an assisted transcription of the magazine's printing, kept
+# outside the repository; every byte where they differ settled on the scan
+# enlarged and by the code)
+# Load address: 0200
+# Entry point: 0200
+# Notes: 204 bytes, 0200-02CB; the page prints nothing after 02CB but the
+# monitor's prompt. Calls the monitor's INIZIO (FEDA), SCAND1 (FF0C) and
+# TASTO (FF57). The print's 6 and A, 2 and 7, 8 and B and E and F differ by
+# a dot or two; how each was told is in README.md, Tiro al bersaglio.
+@0200
+A2 00 86 F9 86 FA 86 FB A9 13 85 D0 CA 86 D1 86
+D2 A5 D2 10 0D 20 B6 02 29 3F 09 0C 85 D3 29 0B
+85 D2 C6 D4 D0 06 A5 D3 85 D4 C6 D2 A5 D1 30 06
+C6 D5 D0 06 C6 D1 A9 08 85 D5 D8 20 DA FE 20 57
+FF C5 D6 F0 12 85 D6 C9 10 B0 0C A5 D1 10 08 A2
+06 86 D1 86 D7 C6 D0 A9 89 8D 03 FD A2 05 A0 13
+A9 00 E4 D1 D0 03 BD B0 02 E4 D2 D0 02 49 21 C9
+20 D0 10 A5 D7 30 0C F8 18 A5 F9 69 01 85 F9 A9
+FF 85 D7 8D 00 FD 8C 01 FD C6 D8 D0 FC 88 88 CA
+10 CE C9 FF D0 04 A5 D4 85 D5 A5 D1 25 D0 30 03
+4C 11 02 20 0C FF 20 57 FF C9 13 D0 F6 4C 00 02
+01 40 08 08 08 08 38 A5 92 65 95 65 96 85 91 A2
+04 B5 91 95 92 CA 10 F9 AD 92 00 60
