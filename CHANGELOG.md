@@ -127,6 +127,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   review that planted defects in the listing found six that passed every
   test, each a check moved by one or looking at the wrong byte; each new
   case fails on one of them.
+- Two tests of Tiro al bersaglio that could not see what they claimed
+  (#93). None ran the original from AD 0200 RUN, as the page starts it, to
+  its end, so the instruction that clears `$FB`, where the monitor leaves
+  02, could be lost with no test failing; the end test now plays such a
+  game and reads `000003`. And the test of what it reads took each read
+  as the instruction's at PC when the read was made, which for the `RTS`
+  at `$02CB` is already past the program; reads are now the instruction's
+  that began the step, and the stack shows among them.
 
 ### Fixed
 - Tests of the three supplement programs read on 2026-12-10 that could

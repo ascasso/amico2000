@@ -3067,6 +3067,20 @@ test('Tiro al bersaglio ends when the twentieth shot is gone: 0000 and the score
     assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
     assert.equal(m.cpu.memory[0xf9], 0);
     assert.equal(m.cpu.memory[0xd0], 0x13);
+    // Started as the page says, AD 0200 RUN, which leaves 02 at $FB: the
+    // program clears $FA and $FB, and the end shows 0000 and the hits.
+    const keyed = boardWith(TIRO);
+    runFrom(keyed, '0200');
+    assert.equal(keyed.cpu.memory[0xfb], 0);
+    for (let shot = 0; shot < 20; shot++) {
+        for (let pass = 0; keyed.cpu.memory[0xd1] < 0x80; pass++) {
+            if (pass > 100) assert.fail(`shot ${shot} still in flight after 100 passes`);
+            tick(keyed, 12763);
+        }
+        press(keyed, shot % 2 ? '7' : '5', 30000);
+    }
+    tick(keyed, 3e6);
+    assert.equal(shown(keyed), '000003');
 });
 
 test('Tiro al bersaglio stops at HLT, and the RUN that takes it up again finds the score lost: the monitor has put the halted address and its byte in the display bytes, and a hit adds to that byte in decimal', () => {
@@ -3092,17 +3106,21 @@ test('Tiro al bersaglio stops at HLT, and the RUN that takes it up again finds t
     assert.equal(shown(m), '028B31', 'one of the nineteen hits');
 });
 
-test('Tiro al bersaglio reads only its own bytes and page zero, and is in decimal mode only from a hit to its next call of the monitor, never at its number or the keys', () => {
+test('Tiro al bersaglio reads only its own bytes, page zero and the stack, and is in decimal mode only from a hit to its next call of the monitor, never at its number or the keys', () => {
     const m = boardWith(TIRO);
     const pages = new Set();
+    // A read is the instruction's that was at PC when the step began: the
+    // RTS at $02CB reads the stack with PC already past it.
+    let at = 0;
     const read = m.cpu.read.bind(m.cpu);
     m.cpu.read = (address) => {
-        if (m.cpu.PC >= 0x0200 && m.cpu.PC < 0x02cc) pages.add(address >> 8);
+        if (at >= 0x0200 && at < 0x02cc) pages.add(address >> 8);
         return read(address);
     };
     const decimal = new Map();
     const step = m.cpu.step;
     m.cpu.step = () => {
+        at = m.cpu.PC;
         if ([0x0215, 0x02b6, 0xfeda, 0xff57, 0xff0c, 0x0277, 0x023a].includes(m.cpu.PC)) {
             const at = m.cpu.PC.toString(16);
             decimal.set(at, (decimal.get(at) ?? new Set()).add(m.cpu.flags.D));
@@ -3113,7 +3131,8 @@ test('Tiro al bersaglio reads only its own bytes and page zero, and is in decima
     for (let shot = 0; shot < 20; shot++) plan.push([310 + 64 * shot, 313 + 64 * shot, shot % 2 ? '7' : '5']);
     tiroPasses(2000, plan, m);
     tick(m, 100000);
-    assert.deepEqual([...pages].sort(), [0x00, 0x02]);
+    // Page one is the stack, which its JSRs and RTS use.
+    assert.deepEqual([...pages].sort(), [0x00, 0x01, 0x02]);
     for (const at of ['215', '2b6', 'feda', 'ff57', 'ff0c', '277']) assert.deepEqual([...decimal.get(at)], [0], at);
     assert.deepEqual([...decimal.get('23a')].sort(), [0, 1], 'the CLD after a hit clears it');
     // Run by RUN with decimal mode in the status the monitor keeps, as a

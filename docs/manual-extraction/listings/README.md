@@ -1216,8 +1216,8 @@ for a wait of 256 times round a `DEC` and `BNE`. A pass is 12,751 or
   [monitor review](../../monitor-rom-review.md), bug 1); from cleared RAM
   the number is the same.
 
-**What may not be as on a board.** It reads nothing but its own bytes and
-page zero, and every read of the keys follows INIZIO's mode word `$99`, so
+**What may not be as on a board.** It reads nothing but its own bytes,
+page zero and the stack, and every read of the keys follows INIZIO's mode word `$99`, so
 neither #88 nor #99 touches it. Its timing is all its own loops. The first
 target and its speed come from RAM the program never sets, `$91-$96` and
 `$D4`, which a board fills with whatever it powers up with. Nothing was
