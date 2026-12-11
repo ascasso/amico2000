@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A specification of Amico, `compiler/specification.md`, beside its README
+  (#104). It says which texts are programs: the grammar, in the W3C's EBNF
+  from its characters to its blocks, and the rules a program keeps beyond
+  it, each with the compiler's words, with the limits of size and memory
+  apart, the refusals of shape and the one warning. It is normative on
+  which programs are valid, and the README stays normative on what a valid
+  program does, as the owner decided on 2026-12-10; the two link to each
+  other, and `docs/amico-design.md` records the three decisions. It writes
+  down what the compiler did and the README never said: a lone carriage
+  return and Unicode's line and paragraph separators end a line,
+  indentation means nothing, and `at` and `segments` are names outside a
+  declaration. The README no longer says that a constant may stand
+  wherever a literal may: `call` and `byte ... at` take an address only as
+  a number, and the README now lists where a constant does stand. The
+  compiler is unchanged.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added

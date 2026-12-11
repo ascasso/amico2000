@@ -2,10 +2,13 @@
 
 `compiler/` holds Amico, a small language for the AMICO 2000 in which every
 value is a byte, and `amicoc`, which compiles it under Node into 6502 code
-for `$0200`, as a listing, a binary or a tape. Three documents describe it,
+for `$0200`, as a listing, a binary or a tape. Four documents describe it,
 and each has its own job:
 
-- `compiler/README.md` is the reference for the language as it is.
+- `compiler/README.md` is the reference for the language as it is: what a
+  program does.
+- `compiler/specification.md` says which texts are programs: the grammar,
+  and the rules beyond it (The specification, below).
 - `AGENTS.md`, under Amico, says how the compiler is built and tested, and
   what an agent has to know before touching it.
 - This document has what the owner decided, what the agent settled on the
@@ -120,6 +123,46 @@ What the supplement has on the matter, each read on the scan:
   on `10 F9 60` where this row has the board's vectors, and the game
   stops at its start (the listings' README, Il gioco del 21 and Il
   labirinto).
+
+### The specification
+
+Decided on 2026-12-10, when the owner had a formal specification of the
+language written (GitHub issue #104), in three answers, each chosen among
+options the session offered:
+
+- **Where.** A file of its own, `compiler/specification.md`, beside the
+  README, each linking the other. The README stays the readable reference,
+  with its examples; the specification is compact.
+- **Which wins.** Split by kind. The specification is normative on which
+  programs are valid: the grammar, and the rules beyond it. The README stays
+  normative on what a valid program does, since the reference interpreter of
+  the differential test, `tests/helpers/amico-reference.js`, is written from
+  it alone.
+- **The test.** Dependency-free. It reads the grammar out of the
+  specification itself, with no second copy of it, accepts every example
+  and every program the differential test's generator makes, and refuses
+  the lines that are nearly statements that the compiler refuses:
+  `tests/amico-specification.test.js`.
+
+What the specification holds the compiler to is one sentence: `amicoc`
+accepts a program if and only if it derives from the grammar and breaks none
+of the rules and limits the specification lists.
+
+The agent's choices within that:
+
+- The grammar is in the W3C's EBNF, from XML 1.0, and is over characters,
+  with no separate list of tokens, so that where a space is needed and where
+  it may stand is in the grammar and nothing else.
+- What the grammar says is what the compiler does, also where the README
+  says nothing: a lone carriage return and Unicode's two separators end a
+  line, indentation means nothing, and `at` and `segments` are names
+  outside a declaration.
+- Declarations before the first statement, an `end` for every block, and
+  the alphabet of a text for the displays are the grammar's. A name declared
+  twice, a name read before it is assigned, `break` outside a loop, a
+  statement that cannot be reached, a number too large and an index past a
+  row are rules. Refusals about size or memory are a list of their own,
+  Limits.
 
 ## A Page of Its Own
 
