@@ -445,9 +445,12 @@ test('where the word begins, and what the list holds, in order and in the langua
         'builtin', 'builtin', 'builtin', 'variable', 'location', 'variable', 'row']);
     assert.deepEqual(result.options.map((option) => option.insert), labels(result));
     // Every option, however many: asked for with no word, a value place
-    // lists the built-in names and then every name of the program.
-    assert.deepEqual(labels(complete('', source, 'en', true)), [...STATEMENT_WORDS, 'display.data', 'display.low',
-        'display.high', 'display.segment', 'display.scan()', 'display.hold()', 'display.show()', 'done', 'dial', 'digit', 'drow']);
+    // lists the built-in names and then every name of the program. Of the
+    // statement words, those the compiler takes on some line of it: none
+    // opens a block, so not `else`, `end`, `break` or `next` (#70).
+    assert.deepEqual(labels(complete('', source, 'en', true)), [...STATEMENT_WORDS.filter((word) => !['else', 'end', 'break', 'next'].includes(word)),
+        'display.data', 'display.low', 'display.high', 'display.segment', 'display.scan()', 'display.hold()', 'display.show()',
+        'done', 'dial', 'digit', 'drow']);
     const values = labels(complete('x = ', source, 'en', true));
     assert.deepEqual(values.slice(-6), ['k', 'done', 'dial', 'digit', 'drow', 'dt']);
     assert.equal(values.length, 12 + 6);
@@ -634,7 +637,8 @@ function takes(source, at, prefix, option) {
 // first and assigns every name before it, so where a block is and the flow
 // rules never refuse an offer here; and only prefixes of lines that compile
 // are tried, for which "nothing is offered after a start of a line the
-// compiler already refuses", below, makes up in part.
+// compiler already refuses", below, makes up in part. The tests after this
+// one try offers in the real program, on the line where they are typed.
 test('every option offered at every prefix of every line is one the compiler takes there', () => {
     const sources = [...examples, { file: 'places', source: PLACES }];
     assert.equal(refusal(PLACES), null, 'the hand-written program compiles');
@@ -643,7 +647,6 @@ test('every option offered at every prefix of every line is one the compiler tak
     const tried = new Map();
     let probes = 0;
     let offered = 0;
-    let inRange = 0;
     for (const { file, source } of sources) {
         const lines = linesOf(source);
         lines.forEach((line, at) => {
@@ -673,11 +676,11 @@ test('every option offered at every prefix of every line is one the compiler tak
                         const outcome = takes(source, at, prefix, option);
                         tried.set(key, outcome);
                         if (outcome.taken) continue;
-                        // A constant that is a good index for one row may be
-                        // past the end of another, and the compiler checks a
-                        // constant index. Nothing else is let through.
-                        const constant = option.kind === 'constant' || option.insert.startsWith('keypad.') && !option.insert.endsWith(')');
-                        if (constant && outcome.said.some((why) => /out of range/.test(why))) { inRange++; continue; }
+                        // Nothing is let through. A constant offered as an
+                        // index is inside its row or table; before #70 a
+                        // key's name was offered past the end of
+                        // display.segment and of short rows, and was let
+                        // through here.
                         assert.fail(`${file} line ${at + 1}, after ${JSON.stringify(prefix)}: ${option.insert} is refused: ${outcome.said[0]}`);
                     }
                 }
@@ -691,7 +694,230 @@ test('every option offered at every prefix of every line is one the compiler tak
     assert.deepEqual([...offeredBuiltins].sort(), BUILTINS.map((each) => each.name).sort());
     // So that a count that falls is seen.
     assert.ok(probes > 3000 && offered > 10000 && tried.size > 1500, `probes ${probes}, offered ${offered}, compiled ${tried.size}`);
-    assert.ok(inRange < tried.size / 50, 'let through for an index out of range: ' + inRange);
+});
+
+// ---------------------------------------------------------------------------
+// What the compiler takes on the line where a word is typed (#70)
+//
+// Each of these types a line into a real program, as the page has it while
+// the line is typed, and asks the compiler of each word whether it refuses
+// that line with the word in place.
+
+const KEYS = BUILTINS.filter((each) => each.name.startsWith('keypad.') && !each.call).map((each) => each.name);
+
+/** `source` with `texts` in place of its line `k`, counted from 0, or put before that line with `insert`. */
+function edited(source, k, texts, insert = false) {
+    const lines = linesOf(source);
+    lines.splice(k, insert ? 0 : 1, ...texts);
+    return lines.join('\n');
+}
+
+/** The compiler's refusal of `program` when it names one of the `count` lines from line `k`, counted from 0; null otherwise. */
+function refusedOn(program, k, count = 1) {
+    const why = refusal(program);
+    const line = why === null ? NaN : Number((/^Line (\d+):/.exec(why) || [])[1]);
+    return line > k && line <= k + count ? why : null;
+}
+
+/** What is offered at the end of `before` typed as line `k` of `source`, in place of the line there or put before it. */
+function typedAt(source, k, before, { forced = true, insert = false } = {}) {
+    return complete(before, edited(source, k, [before], insert), 'en', forced);
+}
+
+const exampleNamed = (file) => examples.find((each) => each.file === file).source;
+
+test('a name is offered only below the line that declares it, and a variable read only below its first assignment (#70)', () => {
+    const slide = exampleNamed('slide.amico');
+    const lines = linesOf(slide);
+    const text = lines.findIndex((line) => line.startsWith('const text'));
+    const counting = lines.findIndex((line) => line.trim().startsWith('for start'));
+    const from = lines.findIndex((line) => line.trim().startsWith('from = '));
+    // The issue's case: on the line of `const text`, with the cursor after
+    // its `=`, `last` was offered, and it is declared on the line below.
+    assert.deepEqual(labels(complete('const text = ', slide, 'en', true)), ['table', ...KEYS]);
+    assert.equal(typedAt(slide, text, 'const text = l', { forced: false }), null);
+    assert.match(refusedOn(edited(slide, text, ['const text = last']), text), /another constant, not last$/);
+    for (const key of KEYS) assert.equal(refusedOn(edited(slide, text, ['const text = ' + key]), text), null, key);
+    // Below it, it is offered.
+    assert.deepEqual(labels(typedAt(slide, counting, '    for start in 0..l', { forced: false })), ['last']);
+    // A value read: not `from` on its own line, nor `showing` further down.
+    // The compiler agrees, name by name.
+    const before = lines[from].slice(0, lines[from].indexOf('=') + 2);
+    const read = labels(typedAt(slide, from, before));
+    assert.deepEqual(read.filter((label) => !label.includes('.')), ['text', 'last', 'start', 'digit']);
+    for (const each of names(slide)) {
+        const taken = ['', '[0]'].some((tail) => refusedOn(edited(slide, from, [before + each.name + tail]), from) === null);
+        assert.equal(read.includes(each.name), taken, each.name);
+    }
+    // A variable given a value needs none before, so on a new line there
+    // `showing`, first given one further down, is offered still, and taken.
+    const margin = /^ */.exec(lines[from])[0];
+    assert.deepEqual(labels(typedAt(slide, from, margin + 's', { forced: false, insert: true })), ['stop', 'start', 'showing']);
+    assert.equal(refusedOn(edited(slide, from, [margin + 'showing = 1'], true), from), null);
+});
+
+test('at the start of a line, the statement words are those the compiler takes there, by the blocks above (#70)', () => {
+    // What each word is put in as, on a new line: a block brings its end.
+    const as = {
+        if: ['if keypad.read() == 1', 'end'], else: ['else'], end: ['end'], loop: ['loop', 'break', 'end'],
+        for: ['for zzf in 0..1', 'end'], decimal: ['decimal', 'end'], break: ['break'], next: ['next'], stop: ['stop'],
+        const: ['const zzc = 1'], byte: ['byte zzb at $80'], call: ['call $ff0c']
+    };
+    assert.deepEqual(Object.keys(as), STATEMENT_WORDS);
+    const letters = [...new Set(STATEMENT_WORDS.map((word) => word[0]))];
+    const heldBack = new Set();
+    let places = 0;
+    for (const source of [PLACES, ...['slide.amico', 'matches.amico', 'clock.amico'].map(exampleNamed)]) {
+        assert.equal(refusal(source), null);
+        for (let k = 0; k <= linesOf(source).length; k++) {
+            places++;
+            // A word as it is typed: its first letter, on a new line put in
+            // before line k.
+            const offered = new Set();
+            for (const letter of letters) {
+                const result = typedAt(source, k, letter, { forced: false, insert: true });
+                for (const option of result ? result.options : []) if (option.kind === 'word') offered.add(option.insert);
+            }
+            for (const word of STATEMENT_WORDS) {
+                const why = refusedOn(edited(source, k, as[word], true), k, as[word].length);
+                const where = `line ${k + 1} of ${source.slice(0, 30).replace(/\n/g, ' ')}...: ${word}`;
+                if (why === null) {
+                    assert.ok(offered.has(word), where + ' is taken and not offered');
+                } else if (offered.has(word)) {
+                    // A case left: whether a line can be reached is not
+                    // asked, so after a stop, a break, a next or a
+                    // display.hold() every word is offered still.
+                    assert.match(why, /Unreachable statement/, where + ' is offered and refused');
+                } else {
+                    heldBack.add(word);
+                }
+            }
+        }
+    }
+    // Each word that the blocks above decide is held back somewhere.
+    assert.deepEqual([...heldBack].sort(), ['break', 'byte', 'const', 'decimal', 'else', 'end', 'next']);
+    assert.ok(places > 120, 'places: ' + places);
+});
+
+test('told which line is typed, the list is that line\'s alone where two lines read alike (#70)', () => {
+    // Two blank lines with the same margin, the third inside the loop and
+    // the sixth outside it. Looked for by its text, the line may be either,
+    // and what either takes is offered; the page's box says which it is.
+    const source = ['count = 0', 'loop', '    ', '    count = count + 1', 'end', '    ', 'later = 1'].join('\n');
+    const words = (found) => found.options.filter((option) => option.kind === 'word').map((option) => option.label);
+    const inside = words(complete('    ', source, 'en', true, 3));
+    const outside = words(complete('    ', source, 'en', true, 6));
+    const either = words(complete('    ', source, 'en', true));
+    for (const word of ['end', 'break', 'next']) {
+        assert.ok(inside.includes(word), word + ' is offered inside the loop');
+        assert.ok(!outside.includes(word), word + ' is not offered after the loop\'s end');
+        assert.ok(either.includes(word), word + ' is offered where the line may be either');
+    }
+    // Neither line is in an if, and neither comes before the first statement.
+    for (const word of ['else', 'const', 'byte']) assert.ok(!inside.includes(word) && !outside.includes(word) && !either.includes(word), word);
+    assert.deepEqual(either, inside, 'either is both together, and the inner line takes all the outer does');
+
+    // The names, too. Two lines that read alike up to the cursor: on the
+    // third, `seen` has no value yet, and on the sixth it has the third's.
+    // `later` is assigned below both, and is read on neither.
+    const reading = ['count = 0', 'loop', '    seen = ', '    count = count + 1', 'end', '    seen = ', 'later = 1'].join('\n');
+    const names = (found) => found.options.filter((option) => option.kind === 'variable').map((option) => option.label).sort();
+    assert.deepEqual(names(complete('    seen = ', reading, 'en', true, 3)), ['count']);
+    assert.deepEqual(names(complete('    seen = ', reading, 'en', true, 6)), ['count', 'seen']);
+    assert.deepEqual(names(complete('    seen = ', reading, 'en', true)), ['count', 'seen'], 'looked for, it may be the lower');
+
+    // A number that is no line's, or the number of a line that does not
+    // begin with what is before the cursor, is a caller's mistake: the line
+    // is looked for, as with no number.
+    for (const wrong of [0, 8, 1, 2.5, NaN, '3', null]) {
+        assert.deepEqual(words(complete('    ', source, 'en', true, wrong)), either, String(wrong));
+    }
+});
+
+test('a constant offered as a fixed index is inside its row or table, and one offered as a row\'s count is 1 to 256 (#70)', () => {
+    const source = [
+        'const zero = 0',
+        'const one = 1',
+        'const k = 3',
+        'const four = 4',
+        'const six = 6',
+        'const seven = 7',
+        'const big = $ff',
+        'byte r[k] at $90',
+        'const t = table byte = 1, 2',
+        'const f = table byte [n in 0..k] = n',
+        'const w = table segments "CIAO dA"',
+        'x = 1',
+        'display.data = x'
+    ].join('\n');
+    assert.equal(refusal(source), null);
+    const constants = ['zero', 'one', 'k', 'four', 'six', 'seven', 'big', ...KEYS];
+    const end = linesOf(source).length;
+    // Each a new line at the end, typed up to the index, and each length
+    // tried at its edge: r has 3 bytes, display.segment 6, t 2, f 4 and w 7.
+    // The issue's case is the key names: keypad.ad is 16, past the end of a
+    // short row.
+    const fitting = {
+        'r[': ['zero', 'one'], 'x = r[': ['zero', 'one'], 'if r[': ['zero', 'one'],
+        'display.segment[': ['zero', 'one', 'k', 'four'], 'x = display.segment[': ['zero', 'one', 'k', 'four'],
+        'x = t[': ['zero', 'one'], 'x = f[': ['zero', 'one', 'k'], 'x = w[': ['zero', 'one', 'k', 'four', 'six']
+    };
+    for (const [before, expected] of Object.entries(fitting)) {
+        const offered = labels(typedAt(source, end, before, { insert: true }));
+        assert.deepEqual(offered.filter((label) => constants.includes(label)), expected, before);
+        // A variable is not checked, and is offered still.
+        assert.ok(offered.includes('x'), before);
+        const tail = before.startsWith('if') ? '] == 1' : before.startsWith('x') ? ']' : '] = 1';
+        for (const each of constants) {
+            const lines = [before + each + tail, ...(before.startsWith('if') ? ['end'] : [])];
+            assert.equal(refusedOn(edited(source, end, lines, true), end) === null, expected.includes(each), before + each);
+        }
+    }
+    // A row's count, on a new line among the declarations: not a constant
+    // of zero. The key names are counts the compiler takes.
+    const among = linesOf(source).findIndex((line) => line.startsWith('const t'));
+    const counts = labels(typedAt(source, among, 'byte q[', { insert: true }));
+    assert.deepEqual(counts, [...KEYS, 'one', 'k', 'four', 'six', 'seven', 'big']);
+    for (const each of constants) {
+        assert.equal(refusedOn(edited(source, among, [`byte q[${each}] at $b0`], true), among) === null, counts.includes(each), each);
+    }
+    // Each key's code, at the edge of a row: offered where the compiler
+    // takes it, which holds the editor's codes to the compiler's.
+    for (let length = 16; length <= 22; length++) {
+        const program = `byte long[${length}] at $a0\nx = 1\ndisplay.data = x`;
+        const offered = labels(typedAt(program, 3, 'x = long[', { insert: true }));
+        for (const key of KEYS) {
+            assert.equal(offered.includes(key), refusedOn(edited(program, 3, [`x = long[${key}]`], true), 3) === null, length + ' ' + key);
+        }
+        assert.equal(offered.filter((label) => KEYS.includes(label)).length, length - 16, 'length ' + length);
+    }
+});
+
+test('after byte name[, only the constants declared above the line, from 1 to 256 (#70)', () => {
+    const source = [
+        'const one = 1',
+        'const zero = 0',
+        'const most = 255',
+        'byte r[one] at $90',
+        'const later = 4',
+        'display.data = r[0]'
+    ].join('\n');
+    assert.equal(refusal(source), null);
+    const row = 3;
+    const offered = labels(typedAt(source, row, 'byte r['));
+    assert.deepEqual(offered, [...KEYS, 'one', 'most']);
+    for (const each of ['one', 'zero', 'most', 'later', ...KEYS]) {
+        assert.equal(refusedOn(edited(source, row, [`byte r[${each}] at $90`]), row) === null, offered.includes(each), each);
+    }
+    // Typed as a new line, the line is found the same way.
+    assert.deepEqual(labels(typedAt(source, row, 'byte s[', { insert: true })), [...KEYS, 'one', 'most']);
+    assert.deepEqual(labels(typedAt(source, row, 'byte s[l', { forced: false, insert: true })), null);
+    // A constant the compiler refuses has no value, and is not offered
+    // where its value has to fit: 256 is no byte, and `odd` has no value
+    // since `wide` has none.
+    const wrong = edited(source, row, ['const wide = 256', 'const odd = wide'], true);
+    assert.match(refusal(wrong), /^Line 4: Byte literal out of range: 256$/);
+    assert.deepEqual(labels(typedAt(wrong, row + 2, 'byte r[')), [...KEYS, 'one', 'most']);
 });
 
 // ---------------------------------------------------------------------------

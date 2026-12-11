@@ -379,7 +379,9 @@ Application initialization and UI:
   written: `index.html#program=0200.<bytes in base64url>`. `setupHandoff()`
   puts the bytes in memory, at startup and whenever such a fragment arrives
   while the page is open, clears the fragment and says in an alert what to
-  key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
+  key, and leaves a shorter form of the same words on the tape's status line
+  (#69), for a browser that stops a page's dialogs. It starts nothing: the
+  visitor keys `AD 0200 RUN`. The fragment is
   text that anyone can write, so `programFromHash()` reads it strictly: one
   shape, a decoder of its own that takes only the canonical text for its
   bytes, and a block that lies inside `$0200-$07FF`, from where a program
@@ -1629,7 +1631,14 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   the sound to the PROM's own LOAD routine.
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
-  copied. `tests/editor-language.test.js` compiles every word it offers.
+  copied. What the list of words needs of the lines above the one typed
+  (#70), the blocks they leave open, the values of their constants and the
+  lengths of their rows and tables, is written there, small, each with the
+  rule of `compiler/specification.md` it follows. The box tells
+  `complete()` the number of the line being typed; a caller that gives
+  none has the line found in the program by its text.
+  `tests/editor-language.test.js` compiles every word it offers, in a
+  program built for it and on the line where it is typed.
   The coloured box takes its colours, its list of words and its margins
   from it; the plain box does not use it.
 - `box.js`: the coloured box, `AmicoBox`. The `<textarea>` does all the
@@ -1644,7 +1653,11 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   out with the box says.
   `attach()` measures whether the two draw every character in the same
   place and, where they do not, gives back the plain `<textarea>`, also
-  later if the page restyles it. Its styles are the block between
+  later if the page restyles it. It looks again after each edit,
+  resize and font load, when the textarea takes the focus, and every
+  two seconds while the page is in sight (#71). Given back after it
+  was made, the textarea keeps the view the box had. Its styles are the
+  block between
   `/* box:begin */` and `/* box:end */` in the page's `<style>`, every
   rule under `.amico-box`. `tests/editor-box.test.js` holds what it makes
   of the text before it is drawn and the contrast of its colours, read
@@ -1663,7 +1676,13 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 in the window named `amico2000-emulator`, which `main.js` names its own.
 The home page opens the Amico page with `rel="opener"`, so that the name
 can be found; a page opened without its opener cannot find a window by
-name, and the program would open a second emulator. The emulator puts the
+name, and the program would open a second emulator. It opens the two
+guides with `rel="opener"` too (#69): each links to the Amico page in its
+own window, which would otherwise be a window without its opener. If the
+guide's own link back to the emulator is then followed, a second emulator
+loads in the guide's window and takes the same name; a program sent from
+the Amico page goes to the first one in Chrome, and no window opens. The
+emulator puts the
 bytes at `$0200` and starts nothing (`main.js`, above). The link back to
 the emulator at the top of the page finds the same window by name and
 brings it forward without loading it; only where there is none does it
@@ -1708,7 +1727,10 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   `amico-page-box-more.mjs` has what those two do not ask: taking and
   closing a word, the ways out of the box, the marks, going to a line,
   the band, the colours the browser gives, the language, a browser
-  without highlights.
+  without highlights. Its cases 71a to 71h cover the small ends of #71:
+  a rule that parts the layers seen with nothing happening and at the
+  focus, a line after a U+2028 far along a row, the view kept when the
+  box is taken down, and the highlights' names given back.
 - `box-failures.mjs`, on a page with the box's styles and scripts
   alone, has what the box leaves when the browser throws, under rules
   of the page marked `!important`, and with too much to colour.
@@ -1718,7 +1740,8 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   box was written against.
 
 Each case added for a finding failed on the box before its fix, and
-each case of the review failed on the defect it was written for. The
+each case of the review, and each guard added for #71, failed on the
+defect it was written for. The
 pictures cannot be compared on a real phone, where only a person can
 see whether the colours sit on the caret's text.
 

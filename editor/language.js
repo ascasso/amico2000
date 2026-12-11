@@ -19,7 +19,10 @@
  * What the lexicon does not hold is the language's grammar: which statement
  * begins with which word, and what may stand where. That is written here,
  * small, and tests/editor-language.test.js compiles what it offers to show
- * that the compiler takes it.
+ * that the compiler takes it. So is what the list needs of the lines above
+ * the one typed (#70): the blocks they leave open, in wordsTaken(), and the
+ * values of their constants and the lengths of their rows and tables, in
+ * declared().
  *
  * The keys give back one replacement, `{ from, to, insert, start, end }`:
  * replace text.slice(from, to) with insert, and the selection is then
@@ -140,8 +143,17 @@ const AmicoLanguage = (() => {
     ]);
     const BUILTIN = new Map(BUILTINS.map((each) => [each.name, each]));
     // display.segment is a row: it is read and written a byte at a time, by
-    // an index, and so cannot stand where a single byte has to.
-    const ROWS = new Set(['display.segment']);
+    // an index, and so cannot stand where a single byte has to. It has six
+    // bytes, one to a digit, and an index written as a number or a constant
+    // has to be one of them (#70).
+    const ROWS = new Map([['display.segment', 6]]);
+    // The values of the six key names, which are constants: the codes the
+    // monitor's key routine gives for the keys that are not hex digits, and
+    // for none. The compiler hands out no list of them; the tests hold these
+    // to the code it makes for each, and to where it takes each as an index
+    // or a row's count (#70).
+    const KEY_CODES = new Map([['keypad.ad', 0x10], ['keypad.da', 0x11], ['keypad.inc', 0x12],
+        ['keypad.run', 0x13], ['keypad.reg', 0x14], ['keypad.none', 0x15]]);
     // A key's code is a constant: it may stand wherever a number may.
     const isConstant = (each) => each.value && !each.start && !each.call;
     const isSingleByte = (each) => !each.call && !ROWS.has(each.name);
@@ -285,27 +297,37 @@ const AmicoLanguage = (() => {
     }
 
     // What may stand in each kind of place: some words, the builtins that
-    // pass a test, and the program's names of some kinds.
-    const place = (words, builtins, kinds) => ({ words, builtins, kinds: new Set(kinds) });
+    // pass a test, and the program's names of some kinds. Three things more
+    // for #70, where a place has them:
+    // - `assigns`: the place gives a variable its value, and so takes one
+    //   that has none yet, assigned further down or nowhere;
+    // - `least` and `most`: the values a constant there may have;
+    // - `index`: the row or table a constant there is an index into.
+    const place = (words, builtins, kinds, more = {}) => ({ words, builtins, kinds: new Set(kinds), ...more });
     const NOTHING = () => false;
     // The start of a statement: a word, or something to assign to or call.
-    const STATEMENT = place(STATEMENT_WORDS, (each) => each.start, ['variable', 'location', 'row']);
+    const STATEMENT = place(STATEMENT_WORDS, (each) => each.start, ['variable', 'location', 'row'], { assigns: true });
     // One value standing alone: the right of an operator or a comparison, an
     // index. A table, a row or a key read cannot stand there.
     const OPERAND = place([], (each) => each.value && isSingleByte(each), ['variable', 'constant', 'location']);
+    // The index of a byte of the row or table `name`.
+    const indexInto = (name) => ({ ...OPERAND, index: name });
     // The start of an expression: an operand, or a read by index, or a key read.
     const VALUE = place([], (each) => each.value, ['variable', 'constant', 'location', 'table', 'row']);
     // Where only a number will do, and so a constant.
     const NUMBER_PLACE = place([], isConstant, ['constant']);
+    // The count of a row, which has 1 to 256 bytes.
+    const ROW_COUNT = place([], isConstant, ['constant'], { least: 1, most: 256 });
     // The count of a for, which is a variable of the program's own.
-    const COUNTER = place([], NOTHING, ['variable']);
+    const COUNTER = place([], NOTHING, ['variable'], { assigns: true });
     const only = (...words) => place(words, NOTHING, []);
 
     // What can follow an expression's pieces so far: R is what stands after
     // the `=`, or after `if`, `and` or `or`.
     function expressionPlace(R) {
         if (R.length === 0) return VALUE;
-        if (R.length === 2 && isTerm(R[0]) && isMark(R[1]) && (ARITHMETIC.includes(R[1].text) || R[1].text === '[')) return OPERAND;
+        if (R.length === 2 && isTerm(R[0]) && isMark(R[1], '[')) return indexInto(R[0].text);
+        if (R.length === 2 && isTerm(R[0]) && isMark(R[1]) && ARITHMETIC.includes(R[1].text)) return OPERAND;
         return null;
     }
 
@@ -351,7 +373,7 @@ const AmicoLanguage = (() => {
             if (!isTerm(P[1])) return null;
             if (n === 2) return only('at');
             if (!isMark(P[2], '[')) return null;
-            if (n === 3) return NUMBER_PLACE;
+            if (n === 3) return ROW_COUNT;
             const close = P.findIndex((piece, k) => k >= 3 && isMark(piece, ']'));
             return close === n - 1 ? only('at') : null;
         }
@@ -375,10 +397,119 @@ const AmicoLanguage = (() => {
         }
         if (first === null || WORDS.has(first)) return null;
         // An assignment: a name, perhaps a byte of a row, and `=`.
-        if (n === 2 && isMark(P[1], '[')) return OPERAND;
+        if (n === 2 && isMark(P[1], '[')) return indexInto(first);
         const close = isMark(P[1], '[') ? P.findIndex((piece, k) => k >= 2 && isMark(piece, ']')) : 0;
         if (close < 0 || !isMark(P[close + 1], '=')) return null;
         return expressionPlace(P.slice(close + 2));
+    }
+
+    // Which lines of the program may be the one being typed (#70), for a
+    // caller that does not say which it is. The page's box does say, and
+    // this is not asked then. complete() is otherwise given the line up to
+    // the cursor and the whole program, and not where the line stands in
+    // it. What the compiler takes on a line depends on the lines above
+    // it, so the line is looked for. While a line is typed the cursor
+    // is at its end, and the line is then just what is before the cursor:
+    // those lines are taken first, and if there are none, as with the
+    // cursor inside a line, the lines that begin with it. More than one may
+    // be found, two blank lines say, and then what any of them would take is
+    // offered. None is found only when the program does not hold the line,
+    // and then nothing is held back for want of a place, as before. The
+    // lines are given from the top down.
+    function linesTyped(lines, before) {
+        const just = [];
+        const starting = [];
+        lines.forEach((text, k) => {
+            if (text === before) just.push(k);
+            if (text.startsWith(before)) starting.push(k);
+        });
+        return just.length ? just : starting;
+    }
+
+    // The words that begin a statement which the compiler takes on any of
+    // the lines `typed`, from what the lines above leave open (#70). It
+    // reads from the top, as the compiler does, and follows
+    // compiler/specification.md:
+    // - `end` closes a block open above, and `else` an `if` that has not
+    //   had its plain `else` (Program and blocks; Lines the Grammar Refuses:
+    //   "Unexpected end", "Unexpected else");
+    // - `break` and `next` stand inside a `loop` or a `for`, and a `decimal`
+    //   inside no other (Rules: Flow);
+    // - `const` and `byte` come before the first statement (Program and
+    //   blocks).
+    // A block is known by the first word of the line that opens it and by
+    // the `end` that closes it, as Enter knows it for the margins, so a line
+    // half written counts by its first word. Whether a line can be reached
+    // is not asked: after a `stop`, say, every word is offered still.
+    function wordsTaken(lines, typed) {
+        const taken = new Set();
+        const at = new Set(typed);
+        const blocks = [];
+        let started = false;
+        const inside = (...kinds) => blocks.some((block) => kinds.includes(block.kind));
+        for (let k = 0; k <= typed[typed.length - 1]; k++) {
+            if (at.has(k)) {
+                const top = blocks[blocks.length - 1];
+                for (const word of STATEMENT_WORDS) {
+                    if (word === 'end' && !top) continue;
+                    if (word === 'else' && !(top && top.kind === 'if' && !top.otherwise)) continue;
+                    if ((word === 'break' || word === 'next') && !inside('loop', 'for')) continue;
+                    if (word === 'decimal' && inside('decimal')) continue;
+                    if ((word === 'const' || word === 'byte') && started) continue;
+                    taken.add(word);
+                }
+            }
+            const P = piecesOf(withoutComment(lines[k]));
+            if (P.length === 0) continue;
+            const first = firstTerm(P);
+            if (first !== 'const' && first !== 'byte') started = true;
+            if (P.length === 1 && first === 'end') blocks.pop();
+            else if (P.length === 1 && first === 'else' && blocks.length) blocks[blocks.length - 1].otherwise = true;
+            else if (OPENERS.has(first)) blocks.push({ kind: first, otherwise: false });
+        }
+        return taken;
+    }
+
+    // The value of each constant the program declares, and the length of
+    // each row and table, worked out from the declarations in order as the
+    // compiler works them out (#70), for compiler/specification.md, Rules:
+    // Numbers, and Rows and tables. A constant is a number from 0 to 255, a
+    // key's name or a constant declared above it. A row has 1 to 256 bytes.
+    // A table written out has one byte more than it has commas, a formula's
+    // one to each index from 0 to its last, and a text's one to each
+    // character. A declaration the compiler would refuse gives nothing.
+    function declared(lines) {
+        const values = new Map(KEY_CODES);
+        const lengths = new Map(ROWS);
+        const valueOf = (piece) => {
+            if (!isTerm(piece)) return null;
+            if (values.has(piece.text)) return values.get(piece.text);
+            if (!NUMBER.test(piece.text)) return null;
+            return piece.text.startsWith('$') ? parseInt(piece.text.slice(1), 16) : Number(piece.text);
+        };
+        for (const raw of lines) {
+            const code = withoutComment(raw);
+            const P = piecesOf(code);
+            const made = madeOn(P);
+            if (made === null || values.has(made.name) || lengths.has(made.name)) continue;
+            let length = null;
+            if (made.kind === 'constant') {
+                const value = P.length === 4 ? valueOf(P[3]) : null;
+                if (value !== null && value <= 255) values.set(made.name, value);
+            } else if (made.kind === 'row') {
+                length = isMark(P[4], ']') ? valueOf(P[3]) : null;
+            } else if (made.kind === 'table' && isTerm(P[4], 'byte') && isMark(P[5], '=')) {
+                length = P.slice(6).filter((piece) => isMark(piece, ',')).length + 1;
+            } else if (made.kind === 'table' && isTerm(P[4], 'byte') && isMark(P[5], '[')) {
+                const last = valueOf(P[10]);
+                length = last === null || last > 255 ? null : last + 1;
+            } else if (made.kind === 'table' && isTerm(P[4], 'segments') && P[5] !== undefined && P[5].text === '"') {
+                const close = code.indexOf('"', P[5].at + 1);
+                length = close < 0 ? null : [...code.slice(P[5].at + 1, close)].length;
+            }
+            if (length !== null && length >= 1 && length <= 256) lengths.set(made.name, length);
+        }
+        return { values, lengths };
     }
 
     /**
@@ -388,9 +519,11 @@ const AmicoLanguage = (() => {
      * @param {string} source - the whole program, for its names
      * @param {string} language - 'en' or 'it'; anything else is 'en'
      * @param {boolean} forced - the list was asked for, as with Ctrl+Space
+     * @param {number} [lineNumber] - which line of the program it is, from
+     *     1; without it the line is looked for among the program's
      * @returns {null|{from: number, options: {label: string, insert: string, kind: string, hint: string}[]}}
      */
-    function complete(before, source, language, forced) {
+    function complete(before, source, language, forced, lineNumber) {
         const it = language === 'it' ? 1 : 0;
         const line = String(before);
         // Inside a comment or a text nothing is a word of the program.
@@ -420,16 +553,46 @@ const AmicoLanguage = (() => {
         // written: `const k = k` is refused.
         const declaring = firstTerm(P) === 'const' && isTerm(P[1]) ? P[1].text : null;
         const program = String(source ?? '');
+        // Where the line stands, as far as it can be found (#70). A name made
+        // on a line above the lowest of the lines it may be is offered: the
+        // compiler knows a name only once it has read the line that declares
+        // or assigns it. A variable is offered wherever it is given its
+        // value, since assigning or counting in one needs no value before.
+        const lines = program.split(LINE_END);
+        // The page's box says which line it is. Two lines can read alike up
+        // to the cursor, two blank ones above all, one inside a loop and one
+        // not, and only the line's number tells them apart. A number that
+        // is not the number of a line beginning so is a caller's mistake,
+        // and the line is looked for as if none were given.
+        const told = Number.isInteger(lineNumber) && lineNumber >= 1 && lineNumber <= lines.length
+            && lines[lineNumber - 1].startsWith(line);
+        const typed = told ? [lineNumber - 1] : linesTyped(lines, line);
+        const lowest = typed.length ? typed[typed.length - 1] : Infinity;
+        const taken = where === STATEMENT && typed.length ? wordsTaken(lines, typed) : null;
+        // Where a place bounds a constant's value, a constant outside the
+        // bounds is not offered, nor one whose value cannot be worked out;
+        // an index into a row or a table whose length is not known has none.
+        let bounds = where.least === undefined ? null : [where.least, where.most];
+        let values = null;
+        if (where.index !== undefined || bounds) {
+            const found = declared(lines);
+            values = found.values;
+            if (where.index !== undefined && found.lengths.has(where.index)) bounds = [0, found.lengths.get(where.index) - 1];
+        }
+        const fits = (name) => bounds === null || (values.has(name) && values.get(name) >= bounds[0] && values.get(name) <= bounds[1]);
         const options = [];
         for (const each of where.words) {
+            if (taken && !taken.has(each)) continue;
             options.push({ label: each, insert: each, kind: 'word', hint: WORD_HINTS[each][it] });
         }
         for (const each of BUILTINS) {
-            if (!where.builtins(each)) continue;
+            if (!where.builtins(each) || (isConstant(each) && !fits(each.name))) continue;
             const written = each.call ? each.name + '()' : each.name;
             options.push({ label: written, insert: written, kind: 'builtin', hint: it ? each.hint.it : each.hint.en });
         }
-        const made = names(program).filter((each) => where.kinds.has(each.kind));
+        const made = names(program).filter((each) => where.kinds.has(each.kind)
+            && (each.line <= lowest || (where.assigns && each.kind === 'variable'))
+            && (each.kind !== 'constant' || fits(each.name)));
         // A name met only once in the program, and that once the word being
         // typed, is this very word half written: offering it back is noise.
         const seenOnce = new Set();
