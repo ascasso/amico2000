@@ -3220,7 +3220,13 @@ function horsesRace(version, { seed, keys = () => [], most = Infinity, m = horse
     // The race is over when the laps go past 0, in the winner's step; it
     // is noted to the next showing.
     let over = null;
+    // A horse steps at least once in 256 showings, some 1.1 million
+    // cycles, and a race is some 31 million: a defect that stops the
+    // steps, or the end, fails here rather than running for ever.
+    let lastStep = start;
     while (steps.length < most && (over === null || showings.length === over)) {
+        if (over === null && m.cpu.cycles - lastStep > 2e6) assert.fail(`no step for 2e6 cycles after ${steps.length} steps`);
+        if (m.cpu.cycles - start > 1e8) assert.fail(`no end to the race in 1e8 cycles, ${steps.length} steps`);
         m.cpu.step();
         if (over === null && m.cpu.memory[base + 0x13] >= 0x80) over = showings.length;
         if (stepped !== null) {
@@ -3228,6 +3234,7 @@ function horsesRace(version, { seed, keys = () => [], most = Infinity, m = horse
             const h = stepped;
             steps.push([h, (mem[base + 7 + h] << 24) >> 24, mem[base + 0x10 + h], mem[base + 0x0d + h], hex(mem.slice(base, base + 6)), mem[base + 0x13]].join(' '));
             stepped = null;
+            lastStep = m.cpu.cycles;
             hold();
         }
         if (showings.length > noted) {
@@ -3495,7 +3502,11 @@ test('target shooting plays as the original, pass for pass: a game of twenty sho
     assert.deepEqual(keyed.getDisplay(), [0, 0, 0, 0, 0, 0]);
     // Twenty shots, each when the last has gone.
     for (let shot = 0; shot < 20; shot++) {
-        while (keyed.cpu.memory[0xd1] < 0x80) tick(keyed, 12763);
+        // A shot is gone 56 passes after its key.
+        for (let pass = 0; keyed.cpu.memory[0xd1] < 0x80; pass++) {
+            if (pass > 100) assert.fail(`shot ${shot} still in flight after 100 passes`);
+            tick(keyed, 12763);
+        }
         press(keyed, shot % 2 ? '7' : '5', 30000);
     }
     tick(keyed, 2e6);
@@ -3603,7 +3614,11 @@ test('target shooting leaves decimal mode clear at HLT after a hit, where the or
         const m = version === TIRO ? boardWith(TIRO) : amicoBoard(TARGET);
         targetGame(m, [[311, 314, '5']], 361);
         // The hit is at the last digit lit; then the wait while it is lit.
-        while (m.cpu.memory[0xf9] === 0) m.cpu.step();
+        const end = m.cpu.cycles + 1e6;
+        while (m.cpu.memory[0xf9] === 0) {
+            if (m.cpu.cycles > end) assert.fail(`${version}: no hit`);
+            m.cpu.step();
+        }
         tick(m, 600);
         assert.equal(m.cpu.flags.D << 3, decimal, version);
         m.hlt();

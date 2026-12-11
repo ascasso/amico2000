@@ -2369,7 +2369,7 @@ test('Calcolatrice elettronica divides a number over 99999 for ever when the quo
 
 test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms after it goes down, and shows it 40.8 ms after, the digits dark between; a key down for less is lost, and one held is one press', () => {
     let m = calculator();
-    while (m.cpu.PC !== 0x04e2) m.cpu.step();
+    tombolaUntil(m, [0x04e2], 100000);
     const start = m.cpu.cycles;
     m.keyDown('7');
     let read = null;
@@ -2541,6 +2541,9 @@ function cavalliRace(m, held = () => [], most = Infinity) {
     const steps = [];
     let down = [];
     while (!cavalliOver(m) && steps.length < most) {
+        // A race left alone is some 31 million cycles; a defect that keeps
+        // it from ending fails here, not by running for ever.
+        if (m.cpu.cycles - start > 1e8) assert.fail(`no end to the race in 1e8 cycles, ${steps.length} steps`);
         cavalliUntil(m, [0x029f, 0x020b]);
         if (m.cpu.PC !== 0x029f) {
             m.cpu.step();
@@ -2664,7 +2667,10 @@ test('La corsa dei cavalli reads a horse\'s key only at its step: a press betwee
     const steps = [];
     let horse;
     let up = Infinity;
+    const start = m.cpu.cycles;
     while (steps.length < 40) {
+        // Forty steps are some 8 million cycles of a race that has not ended.
+        if (cavalliOver(m) || m.cpu.cycles - start > 4e7) assert.fail(`${steps.length} steps, race over ${cavalliOver(m)}`);
         m.cpu.step();
         if (m.cpu.cycles >= up) {
             m.keyUp('6');
@@ -2782,7 +2788,11 @@ test('La corsa dei cavalli stops at HLT, and the RUN that takes it up again goes
         assert.match(shown(m), /^(FF[34]|02[0-2])/);
         press(m, 'Enter');
         assert.deepEqual([cavalliTrack(m), cavalliPlaces(m), cavalliPaces(m), m.cpu.memory[0x8f]], before);
-        while (!cavalliOver(m)) m.cpu.step();
+        const end = m.cpu.cycles + 1e8;
+        while (!cavalliOver(m)) {
+            if (m.cpu.cycles > end) assert.fail('no end to the race after RUN');
+            m.cpu.step();
+        }
         assert.deepEqual(cavalliPlaces(m), cavalliPlaces(alone));
         assert.equal(cavalliTrack(m), cavalliTrack(alone));
     }

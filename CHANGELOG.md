@@ -122,6 +122,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   original's 204. `tests/amico-games.test.js` gains seven tests.
 
 ### Fixed
+- Tests of the three supplement programs read on 2026-12-10 that could
+  run for ever no longer do (#93, #94, #95). Six loops over the processor
+  in `tests/manual-games.test.js` and `tests/amico-games.test.js` had no
+  bound: a defect that kept a race from ending, stopped its horses or
+  never let a shot hit left the suite running with no message, as a
+  review that planted defects found. Each now fails with a message at a
+  bound in cycles, steps or passes, well beyond what the game takes.
 - The 8255 emulation now clears the Port A, B and C output latches whenever
   a mode-set word is written; a Port C bit set/reset command leaves them
   alone. The data sheet says the output registers are reset "whenever the
