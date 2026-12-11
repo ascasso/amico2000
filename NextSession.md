@@ -5,8 +5,7 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 
 ## Next
 
-The supplement's programs not yet done, #93 to #96, in the order the
-owner chooses.
+#96, the last of the supplement's programs not yet done.
 
 ## Waiting for the Owner
 
@@ -15,7 +14,10 @@ owner chooses.
 - Amico's small print, not yet seen (`docs/amico-design.md`, Built).
 - The loudspeaker on Port C, heard by no person: Caccia al numero with the
   bench's Speaker On.
+- #95: whether to write the Calcolatrice elettronica again in Amico. It
+  is 1,120 bytes, of Amico's 1,532, and needs a 24-bit multiplication and
+  division and BCD conversions, none of which Amico has.
 - #99, the open bus that 21 fiammiferi reads at `$EAEA`, and since #75
   the `$FF` a read of `$FD03` gives in its place: planned in the log of
-  2026-12-09, for after #93 to #96.
+  2026-12-09, for after #96.
 - What is on `develop` goes live through the next pull request, when asked.
