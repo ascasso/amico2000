@@ -912,10 +912,13 @@ taken together.
   256 smaller: `256 +/- + 1 =` gives -511, `1 - 257 =` gives -0, `512 +/-
   + 1000 =` gives 232, and `0 +/- - 0 =` gives -256. Products and
   quotients are right.
-- **Sums from 131072 to 199998 pass with no OVR.** The check at `$039D`
+- **Sums from 131072 to 1048575 pass with no OVR.** The check at `$039D`
   shows OVR for a high byte of `$10` or more, and for `$01` above `86 9F`;
   a high byte of `$02` to `$0F` passes. `99999 + 99999 =` shows 99998,
-  its 1 kept behind the sign, and `- 99999 =` then gives 99999. The
+  its 1 kept behind the sign, and `- 99999 =` then gives 99999. Two
+  numbers of five digits come to 199998 at most; with a sixth digit keyed
+  after a result, `9 x 1 = 48576 + 99999 =` is 1048575 and shows 48575,
+  and one more is OVR. The
   product's check compares all three bytes and is right.
 - **A division with a quotient over 99999 never ends.** The quotient's
   check at `$024B` branches back to `$0229`, the start of the division,
@@ -943,7 +946,8 @@ taken together.
 - **+/- pressed twice can come back.** +/- counts up `$20`, and making
   the number binary shifts that byte right, so after +/- twice and an
   operation key the number behind the display is negative: `5 +/- +/- +
-  =` gives 0, and SM then stores -5.
+  =` gives 0, -5 + 5; and `5 +/- +/- + SM` stores -5, which RM then
+  shows.
 
 **The vectors.** Row `03F0` ends in `00 FE 6F F5`, a board's vectors,
 NMI `$FE00` and IRQ `$F56F`, as other listings' rows `03F0` do (Il gioco
@@ -1108,19 +1112,25 @@ Sonnet, Claude Haiku and Claude Fable, none seeing another's reading, and
 compared afterwards with an assisted transcription of the magazine's
 printing, kept outside the repository, a fifth reading. The four agree on
 145 of the 204 bytes. The printer's dot matrix often leaves out its lowest
-row of dots and sometimes the one above, so a 6 looks like an A, a 2 like
-a 7, an E like an F, and an 8 and a B differ only in whether the bars meet
-the left side. Each glyph in doubt was settled on the scan enlarged
-against glyphs of the same page whose value the code fixes, and by the
-code:
+row of dots and sometimes its second from the top, so a 6 looks like an
+A, a 2 like a 7, an E like an F, and an 8 and a B differ only in whether
+the bars meet the left side. Of the 59 bytes where the readings differ,
+24 are not named below: at each one reader alone differed, Haiku, or
+Sonnet at `$02C1`, and the scan bears out the other three: `$0215`,
+`$0218`, `$021E`, `$022B`, `$022F`, `$0233`, `$0238`, `$023D`, `$0259`,
+`$025C`, `$026B`, `$026C`, `$026E`, `$0270`, `$0277`, `$0278`, `$027D`,
+`$028A`, `$028E`, `$02A2`, `$02B6`, `$02BF`, `$02C1` and `$02C4`. The
+other 35, each glyph in doubt, were settled on the scan enlarged against
+glyphs of the same page whose value the code fixes, and by the code:
 
 - **6 or A**, wherever the readers differed on one: `86` at `$0204`,
   `$020D`, `$0251` and `$0253`, `B6` at `$0216`, `C6` six times, `D6`
   twice, `06` at `$0250`, `69`, `F6`, `65`, `96` and `60`. This face's A
   has its top dot centred over a `\` stroke; its 6 has the dot right of
   centre over a `/` stroke, and its right side only in the lower half. The
-  code agrees at each: `8A` would be `TXA` followed by an opcode the NMOS
-  6502 does not document, `JSR $02BA` lands inside an instruction, `CA`
+  code agrees at each: `8A` would be `TXA`, followed at `$0204` and
+  `$0253` by an opcode the NMOS 6502 does not document, and at `$020D`
+  and `$0251` by a `CMP (zp),Y` and then such an opcode, `JSR $02BA` lands inside an instruction, `CA`
   for `C6` turns `DEC` into `DEX` and shifts every instruction after it,
   and `F6` at `$02AC`, the branch back at the end, is the one that waits
   for RUN: `FA` would branch into an operand, `$02A7`, an undocumented
@@ -1129,9 +1139,10 @@ code:
   starts, `06` the place just off the right edge and `0A` four places
   further, and `$D6` or `$DA` is only where the last key is kept. Both
   were read as the scan shows them.
-- **2 or 7**, at `$0254`, `$0274`, `$0282`. `D7` at all three: a shot sets
-  the flag at `$D7` that lets one hit count, and the hit tests and sets
-  it. With `D2` at `$0254`, a shot would put the target back at the right,
+- **2 or 7**, at `$0254`, `$0274`, `$0282`. `D7` at all three. The scan
+  shows it: the 7's top bar is 25 to 26 pixels long at 400 dpi, a 2's on
+  the page 19 to 21. And the code: a shot sets the flag at `$D7` that
+  lets one hit count, and the hit tests and sets it. With `D2` at `$0254`, a shot would put the target back at the right,
   and the shot could never meet it at the left.
 - **E or F**, at `$0262`, `$0269` and `$0291`. `E4`, `CPX`, at the two
   first, where no lowest row printed: `F4` is not a documented opcode.
@@ -1145,7 +1156,8 @@ code:
   a step of the shot every 8 passes, and `08` four times in the table, the
   bottom bar.
 - `$02B9` is `65`, `ADC`, as in the same routine in Il gioco del 21, where
-  `LDA` would throw the first byte away; `$023A` is `D8`, `CLD`, with the
+  `LDA` would throw the first byte away, and the scan shows a 6, its bar on
+  the third row of dots; `$023A` is `D8`, `CLD`, with the
   square corner of a D.
 
 The fifth reading agrees with what was settled on all 204 bytes. It has

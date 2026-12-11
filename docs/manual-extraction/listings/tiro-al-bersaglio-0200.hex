@@ -11,7 +11,10 @@
 # Notes: 204 bytes, 0200-02CB; the page prints nothing after 02CB but the
 # monitor's prompt. Calls the monitor's INIZIO (FEDA), SCAND1 (FF0C) and
 # TASTO (FF57). The print's 6 and A, 2 and 7, 8 and B and E and F differ by
-# a dot or two; how each was told is in README.md, Tiro al bersaglio.
+# a dot or two; how the 59 bytes the readings differ on were told is in
+# README.md, Tiro al bersaglio. At 0262 and 0269 the scan shows an F, the
+# E's lowest row of dots not printed; E4, CPX, is the code's, since F4 is
+# not a documented opcode.
 @0200
 A2 00 86 F9 86 FA 86 FB A9 13 85 D0 CA 86 D1 86
 D2 A5 D2 10 0D 20 B6 02 29 3F 09 0C 85 D3 29 0B

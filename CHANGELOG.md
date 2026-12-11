@@ -59,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and it shows OVR and Error where the page says. It also has faults the
   page does not mention: a negative number that is a multiple of 256 is
   256 out in a sum, as its negation loses a carry; sums from 131072 to
-  199998 pass with no OVR, the sixth digit kept behind the sign; a
+  1048575 pass with no OVR, the sixth digit kept behind the sign; a
   division of such a number with a quotient over 99999 never ends; the
   RUN that starts it, or goes on after HLT, is taken for AM; and AM and
   MM do a pending operation into the memory. The page's "4 x 2 = 8;
@@ -277,6 +277,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on a board. The listings' README no longer says the original keeps
   nothing where the monitor writes. Each has a test in
   `tests/amico-games.test.js`.
+- The documents of the three listings read on 2026-12-10 say what was
+  found, where a review found them wrong (#93, #94, #95). The program
+  shelf counts eleven of Appendice 2's thirteen programs verified, the
+  calculator the last. The calculator lets sums through to 1048575, not
+  199998, with a sixth digit keyed after a result; and `5 +/- +/- + =`
+  gives 0, where SM in place of `=` stores -5. Tiro al bersaglio's
+  reading names all 59 bytes the readings differed on, says the scan
+  too settles its three 7s and its 6 at `$02B9`, that the print drops the
+  second row from the top, not the one above the lowest, and where an
+  `8A` would be followed by an undocumented opcode. The log of 2026-12-10
+  counts nine bytes against the first reading, not six, and a target's
+  start from the left.
 
 ## [2.1.0] - 2026-12-10
 
