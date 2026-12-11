@@ -62,6 +62,7 @@ They establish the workflow and are easier to check:
 | `labirinto-0200.hex` | verified | PDF page 105, Appendix 2 | `0200` | Butterfield's Multi-Maze, seen a column at a time; every maze can be left, see below. |
 | `tombola-0200.hex` | verified | PDF page 51, Capitolo V | `0230` | The board draws the 90 numbers of a tombola; E shows 56-E before the first, and near the end a key may need more than one press, see below. |
 | `calcolatrice-0200.hex` | verified | PDF pages 97-99, Appendix 2 | `04DC` | A calculator of five decimal digits and a sign, with a memory; a sum can be 256 out or pass 99999 unseen, see below. |
+| `corsa-dei-cavalli-0200.hex` | verified | PDF page 74, Capitolo VII | `0200` | Three horses race on the displays' bars, whipped with the keys; the keys are not the page's, see below. |
 
 Appendix 2 programs should be split into one file per program after visual
 verification of the OCR-heavy listings.
@@ -957,3 +958,129 @@ Nothing in it depends on the 8255 beyond the keys and the digits, and
 nothing was tried on a board. Of its NOPs, `$03FA-$03FB`, `$0455-$0457`,
 `$04AC-$04AE`, `$0594` and `$05A1-$05A3` are never reached. It was not
 written again in Amico: the issue leaves that to the owner.
+
+## La corsa dei cavalli
+
+"Un gioco: 'la corsa dei cavalli'" closes Capitolo VII: its description is
+the right-hand column of page 73, and page 74 prints its 243 bytes,
+`$0200-$02F2`, as "Programma della 'Corsa dei cavalli'". "Il programma
+viene dato come al solito nel codice oggetto e parte dalla locazione
+0200." It was taken on with Tiro al bersaglio and the calculator (#94,
+#93, #95). This is what reading and running it found;
+`tests/manual-games.test.js` holds it.
+
+**How it was read.** Cut from the scan at 400 dpi and read four times, on
+Claude Opus, Claude Sonnet, Claude Haiku and Claude Fable, none seeing
+another's reading. They agree on all 243 bytes. Where a reader wrote down
+a doubt, every reader had chosen the same: a speck under the C of `C5` at
+`$02B2`, like a cedilla, and marks by the `2A` at `$02C3` and the `65` at
+`$02CA`, all blemishes of the print; and the usual pairs of this face, B
+and 8, 0 and D, told apart on the page enlarged by the B's flat top and
+the 8's pointed one, the 0's round corners and the D's square left side.
+The code settles each of them too: `B6` at `$0235` and `B5` at `$0264`
+are loads where `B8` and `85` would be `CLV` and a store; `2B` at `$024D`
+and `0B` at `$0293` branch to instructions, where `28` and `08` would
+branch into operands; `1B` at `$0253` goes to the count of laps, where
+`18` would go into the loop that moves the track; `B0` at `$0298` is a
+branch where `B8` would be `CLV`; `38`, `98` and `18` at `$0258`, `$02AC`
+and `$02B9` are the `SEC`, `TYA` and `CLC` the arithmetic needs; and
+`FE BF F7` at `$02ED` clear the top, middle and bottom bars. Every
+branch lands on an instruction, and every address the code names is its
+own or the monitor's. No other transcription of this listing was known,
+and the owner's external folder has none.
+
+**The game.** AD 0200 RUN. Three horses race along the six digits, each
+one of their three bars: the top bar, the middle and the bottom, "i tre
+segmenti paralleli di ogni cifra". They start off the left, and each moves
+a digit to the right at its own pace, counted in showings of the
+displays: 128 at first, a step in 0.54 s, all three together for the first
+steps. A showing is 4,236 cycles, and a step adds some 390. A horse that
+reaches the seventh digit, off the right, takes the race with it: all
+three come back six digits, so the leader is on the left-hand digit again
+and the others are where they were behind it, off the left if they are a
+lap or more down. The eighth time this happens the right-hand digit shows
+a 1, bars b and c, "la barriera di arrivo", and the first horse to reach
+that digit ends the race, 54 steps from the start. The displays then stay
+as they are, the winner's bar beside the 1, and no key does anything until
+RES; AD 0200 RUN runs another.
+
+**The whip.** At each step of a horse the program looks at the keys, and
+if one of that horse's keys is down the horse's pace goes down by 1 or 0
+showings; if not it goes up by 0 or 1, so a horse left alone slows. Below
+its first pace of 128 a horse may break, "rompere": at each step a random
+number's bits 3 to 5 against those of its pace, none from 120 to 127, one
+chance in eight from 112 to 119, two from 104 to 111, and so on down. No
+horse takes more than the winner's 54 steps, so none is whipped below 74,
+where the chance is six in eight. A broken
+horse slows by 1 or 2 showings a step, and by 2 or 3 if it is whipped,
+"andateci piano allora", until a random number with bits 2 to 5 clear,
+one in sixteen, mends it. Left alone no horse breaks. Over 400 races left
+alone, each from five random bytes, the wins were 123, 141 and 136 for the
+top, middle and bottom horse, and a race took 31.0 to 33.1 s; from RAM
+as the emulator clears it, 31.2 s, and the bottom horse wins. Whipped at
+every other step a horse won 40 races of 40 against two left alone, and
+held to the whip throughout it still won 37, breaking 55 times in all.
+
+**The keys are not the page's.** "La frusta è rappresentata dai tasti [↑]
+per il cavallo in alto, [4] per quello di mezzo e [C] per quello in
+basso." TESTAS (`$FEEB`) gives the column bits of the keys that are down,
+in any row, and each horse looks at one of them: `01`, `02` and `04` at
+`$02F0`. The top horse is whipped by 6, D and REG, the middle by 5, C and
+RUN, the bottom by 4, B and ↑. So of the page's three, ↑ and 4 both whip
+the bottom horse, C whips the middle one, and the top horse has none.
+Keys of two columns held together whip two horses, as three players need.
+
+**What else running it found.**
+
+- **A key is read only at its horse's step**, once in some 0.54 s at
+  first, and a press that is down and up between two steps is lost. The
+  page says to press again and again, "pigiando ripetutamente"; holding
+  the key does the most.
+- **It reads the keys with Port A an output.** Every pass writes the mode
+  word `$89`, which makes Port A an output, and calls TESTAS without
+  making it an input; the monitor's own reads come after its mode word
+  `$99`. La tombola elettronica does this on a number already out; this
+  game does it at every step, and the whip is nothing but that read.
+  The emulator gives the keys whatever Port A's direction, and there the
+  game is as above. What a real 8255A gives back is not known (#88). On a
+  stand-in that gives back Port A's latch, which is a guess, the latch
+  holds the right-hand digit's pattern, whose low three bits are clear
+  unless the top horse or the barrier is lit there, and those read as
+  keys down: every horse is whipped at nearly every step whatever is
+  held, the first breaks within the race's first 40 steps, and no key
+  changes the race. The
+  page describes a whip that works; whether its author's board read the
+  pins, or the description was not tried against this listing, as its
+  keys suggest, the page does not say.
+- **Each race is the RAM's.** The random routine at `$02C5` works on five
+  bytes at `$92-$96` that the program never sets. From the same RAM and
+  the same keys at the same steps the race is the same; on the emulator,
+  whose RAM starts at zero, the first race after switching on is always
+  the same. RES keeps RAM, so the next race goes on from where the
+  numbers stopped.
+- **HLT and RUN** take the race up again as it was: the program keeps
+  nothing where the monitor writes.
+- Horses a lap or more behind are drawn in page zero below the displays'
+  bytes, at `$4B` at the lowest, where nothing else is; it is never seen.
+- In a showing the horses step from the bottom one up, so two can reach
+  the barrier in the same showing, by the code: the race ends at the
+  first, and the other is drawn beside it. None did in the 400 races.
+- `$02D8`, a `00` between the routine and the table it copies at the
+  start, is never read. Nothing reads an address where no chip answers
+  (#99), and nothing is done in decimal mode.
+
+**The routine Il gioco del 21 borrows.** The section on Il gioco del 21
+above supposes that the routine at its `$03EC` is this one at `$02C5`,
+sixteen bytes the same to the `DEX`, and that it goes on `10 F9 60`. The
+four readings confirm it for this program: `$02D5-$02D7` are `10 F9 60`,
+`BPL` back to the loop and `RTS`. Tiro al bersaglio, page 89, ends its
+listing with what looks like the same routine and, after the `DEX`,
+`10 F9 AD 92 00 60`, a `LDA $0092` before the `RTS`: so the poorly printed
+page reads at a glance, and so an assisted transcription kept outside the
+repository has it; that listing's own reading will say (#93). In the 21
+that ending would make `$03FC-$03FF` `10 F9 AD 92` and the `00 60` printed
+at `$0400` the routine's last two bytes, which the 21's section leaves
+unexplained. Either way the routine gives back the same number in A,
+since its loop has just stored it at `$92`.
+
+Nothing was tried on a board.

@@ -67,6 +67,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests/manual-games.test.js` gains thirteen tests, one of them a model
   of its arithmetic held to 200 sums keyed in, and pins the bytes.
 
+- La corsa dei cavalli, the game that closes the supplement's Capitolo
+  VII (pages 73 and 74), read off the scan and run on the emulated board
+  (#94). Four readings on Claude models agree on all 243 bytes. Three
+  horses, the displays' top, middle and bottom bars, race along the six
+  digits for eight laps and finish at a 1 lit on the right; a horse
+  whipped with its key goes faster, and whipped below its first pace may
+  break, as the page says. The keys are not the page's: each horse looks
+  at one column of the keypad, 6, D and REG for the top horse, 5, C and
+  RUN for the middle, 4, B and the increment key for the bottom, so the
+  page's increment key and 4 whip the same horse and none of its keys
+  whips the top one. A key is read only at its horse's step, so holding
+  it does more than pressing it again and again. The program reads the
+  keys with Port A an output, at every step, and on a stand-in for the
+  8255 that gives back the port's latch no key changes the race (#88). Its
+  random routine at `$02C5` ends `10 F9 60`, as the section on Il gioco
+  del 21, which borrows it, supposed. `tests/manual-games.test.js` gains
+  nine tests and pins the bytes.
+
 ### Fixed
 - The 8255 emulation now clears the Port A, B and C output latches whenever
   a mode-set word is written; a Port C bit set/reset command leaves them

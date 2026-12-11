@@ -7,8 +7,9 @@
 // (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
 // machine (111); from Capitolo V, La tombola elettronica (51), the
-// second program on side 2 of the kit's cassette; and from Capitolo VI,
-// the master mind (62), its Programma 2. The README there says
+// second program on side 2 of the kit's cassette; from Capitolo VI,
+// the master mind (62), its Programma 2; and from Capitolo VII, La corsa
+// dei cavalli (74). The README there says
 // what reading and running them found; this holds the transcriptions to
 // it, so that a finding written wrong shows, and pins their bytes, so that
 // a byte changed by mistake shows.
@@ -36,6 +37,7 @@ test('the twelve listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
     assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
     assert.deepEqual(lengths('calcolatrice-0200.hex'), [[0x0200, 1120]]);
+    assert.deepEqual(lengths('corsa-dei-cavalli-0200.hex'), [[0x0200, 243]]);
 });
 
 test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
@@ -60,6 +62,7 @@ test('the twelve listings hold the bytes read off the page, three readings or mo
     assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
     assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
     assert.equal(sha256('calcolatrice-0200.hex'), 'a9891481878d16fbbc7c84a4fa49e38de18579357a2fe7de3a403203e60931f2');
+    assert.equal(sha256('corsa-dei-cavalli-0200.hex'), '519eb960cc8e95c580bf9ec006dba3d4e0a0f01c7f6d3e0c928baa4c090db535');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -2485,4 +2488,360 @@ test('Calcolatrice elettronica runs all its instructions but twelve NOPs and the
         at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
     }
     assert.deepEqual(nops, ['3fa', '3fb', '455', '456', '457', '4ac', '4ad', '4ae', '594', '5a1', '5a2', '5a3']);
+});
+
+// ---- La corsa dei cavalli --------------------------------------------------
+
+const CAVALLI = 'corsa-dei-cavalli-0200.hex';
+/**
+ * The three horses' places, top, middle and bottom bar, as signed numbers:
+ * -1 before the start, 0 to 5 the digits from the left, 6 the seventh
+ * digit off the right for the moment before a lap, and below 0 a lap or
+ * more behind the leader.
+ */
+const cavalliPlaces = (m) => [...m.cpu.memory.slice(0x83, 0x86)].map((b) => (b << 24) >> 24);
+/** The showings of the displays to each horse's next step, and whether it is broken. */
+const cavalliPaces = (m) => [...m.cpu.memory.slice(0x8c, 0x8f)];
+const cavalliBroken = (m) => [...m.cpu.memory.slice(0x89, 0x8c)];
+/** The six digits' patterns as the program keeps them, $7C-$81. */
+const cavalliTrack = (m) => [...m.cpu.memory.slice(0x7c, 0x82)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+const cavalliOver = (m) => m.cpu.memory[0x8f] >= 0x80;
+/** Steps until PC is one of `pcs`, and gives the cycles it took; fails past `max` and at a halt. */
+function cavalliUntil(m, pcs, max = 4e7) {
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < max) {
+        m.cpu.step();
+        if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
+    }
+    return assert.fail(`none of ${pcs.map((pc) => pc.toString(16))} in ${max} cycles, PC ${m.cpu.PC.toString(16)}`);
+}
+/**
+ * The race, from the program's first instruction, with the random
+ * routine's five bytes at $92-$96 set to `seed` if given. The emulator
+ * clears them at power-on, and the program never sets them.
+ */
+function cavalli(seed, patch = {}) {
+    const m = boardWith(CAVALLI, patch);
+    if (seed) m.cpu.memory.set(seed, 0x92);
+    m.cpu.PC = 0x0200;
+    return m;
+}
+/**
+ * Runs a race to its end. Before each horse's step reads the keys, at
+ * $029F, `held(horse, m)` gives the keys to have down then, and they stay
+ * down until the next step's read. Gives the steps, each the horse, its
+ * place, its pace and whether it is broken after it, and the cycles the
+ * race took; or the first `most` steps of it.
+ */
+function cavalliRace(m, held = () => [], most = Infinity) {
+    const start = m.cpu.cycles;
+    const steps = [];
+    let down = [];
+    while (!cavalliOver(m) && steps.length < most) {
+        cavalliUntil(m, [0x029f, 0x020b]);
+        if (m.cpu.PC !== 0x029f) {
+            m.cpu.step();
+            continue;
+        }
+        const horse = m.cpu.memory[0x99];
+        const keys = held(horse, m);
+        for (const key of down) if (!keys.includes(key)) m.keyUp(key);
+        for (const key of keys) if (!down.includes(key)) m.keyDown(key);
+        down = keys;
+        cavalliUntil(m, [0x022a]);
+        steps.push({ horse, place: cavalliPlaces(m)[horse], pace: cavalliPaces(m)[horse], broken: cavalliBroken(m)[horse] });
+    }
+    for (const key of down) m.keyUp(key);
+    return { steps, cycles: m.cpu.cycles - start };
+}
+/** The random routine at $02C5 as a model: the five bytes after it, and the number it gives. */
+function cavalliRandom(bytes) {
+    const [b92, , , b95, b96] = bytes;
+    const first = b92 + b95 + 1;
+    const value = ((first & 0xff) + b96 + (first >> 8)) & 0xff;
+    return { bytes: [value, ...bytes.slice(0, 4)], value };
+}
+
+test('La corsa dei cavalli starts at 0200 with its three horses off the left, and moves them a digit at a time, together at first, a step each 128 showings', () => {
+    // "utilizza i tre segmenti paralleli di ogni cifra come se fossero dei
+    // 'cavalli' in corsa": the top, middle and bottom bars.
+    const m = cavalli();
+    assert.equal(cavalliUntil(m, [0x020b]), 263);
+    assert.equal(cavalliTrack(m), '80 80 80 80 80 80');
+    assert.deepEqual(cavalliPlaces(m), [-1, -1, -1]);
+    assert.deepEqual(cavalliPaces(m), [0x80, 0x80, 0x80]);
+    // A showing of the six digits and a look at the keys, 4,236 cycles,
+    // and the first step after 128 of them, from the bottom horse up.
+    assert.equal(cavalliUntil(m, [0x020b]), 4236);
+    assert.equal(cavalliUntil(m, [0x0231]) + 4236 + 263, 542439);
+    assert.equal(m.cpu.X, 2);
+    cavalliUntil(m, [0x020b]);
+    assert.equal(cavalliTrack(m), 'c9 80 80 80 80 80');
+    assert.deepEqual(cavalliPlaces(m), [0, 0, 0]);
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0x49, 0, 0, 0, 0, 0]);
+    // As the page has it, AD 0200 RUN.
+    const page = boardWith(CAVALLI);
+    runFrom(page, '0200');
+    tick(page, 500000);
+    assert.deepEqual(page.getDisplay(), [0x49, 0, 0, 0, 0, 0]);
+});
+
+test('La corsa dei cavalli left alone: each horse slows by 0 or 1 showing a step and never breaks; the leader laps at the seventh digit, the 1 of the barrier lights for the last lap, and the race stops at it, 54 steps on', () => {
+    const m = cavalli();
+    const laps = [];
+    const race = cavalliRace(m, (horse, board) => {
+        laps.push(board.cpu.memory[0x8f]);
+        return [];
+    });
+    // From RAM as the emulator clears it: the bottom horse, in 31.2 s.
+    assert.equal(race.cycles, 31212653);
+    assert.deepEqual(cavalliPlaces(m), [4, 2, 5]);
+    assert.equal(race.steps.filter(({ horse }) => horse === 2).length, 54);
+    const last = [0x80, 0x80, 0x80];
+    for (const { horse, pace, broken } of race.steps) {
+        assert.equal(broken, 0);
+        assert.ok(pace - last[horse] === 0 || pace - last[horse] === 1, `${pace} after ${last[horse]}`);
+        last[horse] = pace;
+    }
+    // Eight laps: the program counts them down from 8 at each wrap, and at
+    // 0 lights the barrier, bars b and c of the right-hand digit; the
+    // winner's step takes the count on to FF, and the race is over.
+    assert.deepEqual([...new Set(laps)], [8, 7, 6, 5, 4, 3, 2, 1, 0, 0xff]);
+    assert.equal(m.cpu.memory[0x8f], 0xff);
+    assert.equal(cavalliTrack(m), '80 80 c0 80 81 8e');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0x40, 0, 0x01, 0x0e]);
+    // Then it only shows them: no key does anything until RES.
+    for (const key of ['6', 'c', '4', 'Enter', 'f']) press(m, key);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0x40, 0, 0x01, 0x0e]);
+    assert.equal(cavalliTrack(m), '80 80 c0 80 81 8e');
+});
+
+test('La corsa dei cavalli whips a horse with any key of its column, read at its step: 6, D and REG the top horse, 5, C and RUN the middle, 4, B and + the bottom, where the page has +, 4 and C for top, middle and bottom', () => {
+    // "la frusta è rappresentata dai tasti [+] per il cavallo in alto, [4]
+    // per quello di mezzo e [C] per quello in basso". TESTAS gives the
+    // column bits of the keys down in any row, and each horse looks at one:
+    // 01, 02 and 04 at $02F0.
+    const whips = { 6: 0, d: 0, r: 0, 5: 1, c: 1, Enter: 1, 4: 2, b: 2, '+': 2 };
+    for (const key of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) {
+        const m = cavalli();
+        m.keyDown(key);
+        const whipped = [];
+        for (let step = 0; step < 3; step++) {
+            cavalliUntil(m, [0x029f]);
+            const horse = m.cpu.memory[0x99];
+            cavalliUntil(m, [0x02ac]);
+            if (m.cpu.Y === 0xfe) whipped.push(horse);
+            else assert.equal(m.cpu.Y, 0xff);
+        }
+        assert.deepEqual(whipped, key in whips ? [whips[key]] : [], key);
+    }
+    // A step whipped makes the next one 1 or 0 showings sooner, where left
+    // alone it is 0 or 1 later: held through a race, the top horse wins.
+    const m = cavalli();
+    const race = cavalliRace(m, () => ['6']);
+    const last = [0x80, 0x80, 0x80];
+    for (const { horse, pace, broken } of race.steps.slice(0, 30)) {
+        assert.equal(broken, 0);
+        assert.ok(pace - last[horse] === (horse === 0 ? -1 : 0) || pace - last[horse] === (horse === 0 ? 0 : 1));
+        last[horse] = pace;
+    }
+    assert.equal(cavalliPlaces(m)[0], 5);
+    assert.ok(race.cycles < 31212653);
+});
+
+test('La corsa dei cavalli reads a horse\'s key only at its step: a press between two steps is lost, so held is best where the page says to press again and again', () => {
+    // "Pigiando ripetutamente ognuno di questi tasti [...] si accelera
+    // l'andatura del rispettivo cavallo." Here 6 goes down just after each
+    // step of the top horse and up 10,000 cycles before the next: some 0.5
+    // s down in each 0.54, and never at a step.
+    const alone = cavalliRace(cavalli());
+    const m = cavalli();
+    const steps = [];
+    let horse;
+    let up = Infinity;
+    while (steps.length < 40) {
+        m.cpu.step();
+        if (m.cpu.cycles >= up) {
+            m.keyUp('6');
+            up = Infinity;
+        }
+        if (m.cpu.PC === 0x029f) horse = m.cpu.memory[0x99];
+        if (m.cpu.PC !== 0x022a || horse === undefined) continue;
+        steps.push({ horse, place: cavalliPlaces(m)[horse], pace: cavalliPaces(m)[horse], broken: cavalliBroken(m)[horse] });
+        if (horse === 0) {
+            m.keyDown('6');
+            up = m.cpu.cycles + cavalliPaces(m)[0] * 4236 - 10000;
+        }
+        horse = undefined;
+    }
+    assert.deepEqual(steps, alone.steps.slice(0, 40));
+});
+
+test('La corsa dei cavalli breaks a horse whipped below the pace it starts at, by bits 3-5 of a random number against its pace\'s; broken, it slows by 1 or 2 a step, whipped by 2 or 3, until a random number has bits 2-5 clear', () => {
+    // "se lo si frusta troppo [...] potrebbe come si dice in gergo
+    // 'rompere' e attardarsi nella corsa invece di accelerare". Each case
+    // runs a step's code from $0279, the step's look at whether the horse
+    // is broken, to $022A, the next horse, against a model of the code.
+    const m = cavalli();
+    cavalliUntil(m, [0x0231]);
+    let bytes = [0x12, 0x34, 0x56, 0x78, 0x9a];
+    let seen = { broke: 0, mended: 0, kept: 0, never: 0 };
+    for (let pace = 0; pace < 256; pace++) {
+        for (const broken of [0x00, 0xff]) {
+            for (const whip of [false, true]) {
+                m.cpu.memory.set(bytes, 0x92);
+                m.cpu.memory[0x8c] = pace;
+                m.cpu.memory[0x89] = broken;
+                m.cpu.memory[0x99] = 0;
+                m.cpu.Y = 0;
+                m.cpu.PC = 0x0279;
+                if (whip) m.keyDown('6');
+                cavalliUntil(m, [0x022a], 2000);
+                if (whip) m.keyUp('6');
+                // The model: a look at mending, if broken; a look at
+                // breaking, if not broken or mended; then the pace.
+                let now = broken;
+                let draw = cavalliRandom(bytes);
+                if (now) {
+                    if ((draw.value & 0x3c) === 0) {
+                        now = 0;
+                        seen.mended++;
+                    } else seen.kept++;
+                    bytes = draw.bytes;
+                    draw = cavalliRandom(bytes);
+                }
+                if (!now) {
+                    if (pace < 0x80 && (pace & 0x38) < (draw.value & 0x38)) {
+                        now = 0xff;
+                        seen.broke++;
+                    } else if (pace < 0x80) seen.never += (pace & 0x38) === 0x38;
+                    bytes = draw.bytes;
+                }
+                draw = cavalliRandom(bytes);
+                bytes = draw.bytes;
+                const change = ((whip ? 0xfe : 0xff) ^ now) + 1 + (draw.value & 1);
+                const next = (pace + change) & 0xff;
+                const at = `pace ${pace}, broken ${broken}, whip ${whip}`;
+                assert.equal(m.cpu.memory[0x89], now, at);
+                assert.deepEqual([...m.cpu.memory.slice(0x92, 0x97)], bytes, at);
+                assert.equal(m.cpu.memory[0x8c], next, at);
+                assert.equal(m.cpu.memory[0x86], next, at);
+                // 0 or 1 later alone, 1 or 0 sooner whipped; broken, 1 or 2
+                // later alone and 2 or 3 whipped.
+                const by = ((next - pace + 128) & 0xff) - 128;
+                assert.ok(now ? (whip ? by === 2 || by === 3 : by === 1 || by === 2) : (whip ? by === -1 || by === 0 : by === 0 || by === 1), at);
+            }
+        }
+    }
+    assert.ok(seen.broke > 50 && seen.mended > 5 && seen.kept > 200, JSON.stringify(seen));
+    // Held through a race the top horse breaks, from cleared RAM first at
+    // a pace of 74 showings, where one draw in eight breaks it.
+    const held = cavalliRace(cavalli(), () => ['6']).steps.filter(({ horse }) => horse === 0);
+    const first = held.findIndex(({ broken }) => broken);
+    assert.equal(held[first - 1].pace, 0x74);
+});
+
+test('La corsa dei cavalli reads its keys with Port A an output: on the emulator, which gives the keys, the whip works; on a stand-in that gives Port A\'s latch, no key changes the race', () => {
+    // It writes the mode word 89 at the top of every pass and calls TESTAS
+    // without 99 (#88). What a real 8255A gives back there is not known.
+    // The latch then holds the right-hand digit's pattern, whose low three
+    // bits are low unless the top horse or the barrier is there: the keys
+    // read as down.
+    const latched = (patch) => {
+        const m = cavalli(undefined, patch);
+        const read = m._readPIA.bind(m);
+        m._readPIA = (addr) => ((addr & 3) === 0 && !(m.pia.control & 0x10) ? m.pia.portA : read(addr));
+        return m;
+    };
+    const alone = cavalliRace(latched(), () => [], 60);
+    for (const key of ['6', 'c', '4']) assert.deepEqual(cavalliRace(latched(), () => [key], 60), alone, key);
+    for (const key of ['6', 'c', '4']) assert.notDeepEqual(cavalliRace(cavalli(), () => [key], 60).steps, cavalliRace(cavalli(), () => [], 60).steps, key);
+    // There every horse is whipped at every step but where its bar or the
+    // barrier is lit on the right-hand digit: from the start each goes
+    // faster, and within 40 steps they break.
+    assert.ok(alone.steps.slice(0, 18).every(({ pace }) => pace < 0x80));
+    assert.ok(alone.steps.slice(0, 40).some(({ broken }) => broken));
+});
+
+test('La corsa dei cavalli stops at HLT, and the RUN that takes it up again goes on with the race as it was', () => {
+    const alone = cavalli();
+    cavalliRace(alone);
+    for (const at of [5e6, 12345678]) {
+        const m = boardWith(CAVALLI);
+        runFrom(m, '0200');
+        tick(m, at);
+        const before = [cavalliTrack(m), cavalliPlaces(m), cavalliPaces(m), m.cpu.memory[0x8f]];
+        m.hlt();
+        tick(m, 200000);
+        // The address digits show where it stopped, in DD or the program.
+        assert.match(shown(m), /^(FF[34]|02[0-2])/);
+        press(m, 'Enter');
+        assert.deepEqual([cavalliTrack(m), cavalliPlaces(m), cavalliPaces(m), m.cpu.memory[0x8f]], before);
+        while (!cavalliOver(m)) m.cpu.step();
+        assert.deepEqual(cavalliPlaces(m), cavalliPlaces(alone));
+        assert.equal(cavalliTrack(m), cavalliTrack(alone));
+    }
+});
+
+test('La corsa dei cavalli draws its numbers from five bytes at $92-$96 that it never sets: the same race from the same RAM, another after RES; its routine at $02C5 is the one Il gioco del 21 borrows at $03EC, and ends 10 F9 60', () => {
+    const m = boardWith(CAVALLI);
+    const twentyOne = listing('gioco-del-21-0200.hex')[0].bytes;
+    assert.deepEqual([...m.cpu.memory.slice(0x02c5, 0x02d5)], twentyOne.slice(0x03ec - 0x0200, 0x03fc - 0x0200));
+    assert.deepEqual([...m.cpu.memory.slice(0x02d5, 0x02d8)], [0x10, 0xf9, 0x60]);
+    // SEC, $92 + $95 + $96 with the carries, to $91, and $91-$95 moved up a
+    // byte to $92-$96: the model above, from any five bytes.
+    let bytes = [0, 0, 0, 0, 0];
+    for (let n = 0; n < 2000; n++) {
+        m.cpu.memory.set(bytes, 0x92);
+        m.cpu.SP = 0xff;
+        m.cpu.PC = 0x02c5;
+        cavalliUntil(m, [0x02d7], 200);
+        const draw = cavalliRandom(bytes);
+        assert.equal(m.cpu.A, draw.value);
+        assert.deepEqual([...m.cpu.memory.slice(0x92, 0x97)], draw.bytes);
+        bytes = n % 7 ? draw.bytes : draw.bytes.map((b, i) => (b * 31 + n + i) & 0xff);
+    }
+    // From the same RAM the same race; after it, RES and AD 0200 RUN
+    // another, from where the numbers stopped.
+    const first = boardWith(CAVALLI);
+    runFrom(first, '0200');
+    const one = cavalliRace(first);
+    assert.deepEqual(cavalliRace(cavalli()).steps, one.steps);
+    first.res();
+    runFrom(first, '0200');
+    assert.notDeepEqual(cavalliRace(first).steps, one.steps);
+    // Left alone, the race is the five bytes': three sets, three winners.
+    const winners = [1, 2, 3].map((n) => {
+        const board = cavalli([n * 37, n * 11, n * 101, n * 7, n * 53].map((b) => b & 0xff));
+        cavalliRace(board);
+        return cavalliPlaces(board).indexOf(5);
+    });
+    assert.deepEqual(winners, [2, 0, 1]);
+});
+
+test('La corsa dei cavalli runs every instruction in a race with a horse held to the whip, and never reads $02D8', () => {
+    const m = cavalli();
+    const run = new Set();
+    const read = new Set();
+    const step = m.cpu.step.bind(m.cpu);
+    m.cpu.step = () => {
+        run.add(m.cpu.PC);
+        return step();
+    };
+    m.cpu.onRead(0x02d8, 0x02d8, (addr) => {
+        read.add(addr);
+        return 0x00;
+    });
+    const race = cavalliRace(m, () => ['6']);
+    assert.ok(race.steps.some(({ broken }) => broken));
+    const three = new Set([0x20, 0x4c, 0x8d, 0xb9, 0xbd, 0x99, 0x3d]);
+    const one = new Set([0x18, 0x38, 0x60, 0x88, 0x98, 0xc8, 0xca, 0xd8, 0xe8]);
+    for (let at = 0x0200; at <= 0x02d7;) {
+        const op = m.cpu.memory[at];
+        assert.ok(run.has(at), `${at.toString(16)} not run`);
+        at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
+    }
+    assert.equal(read.size, 0);
 });
