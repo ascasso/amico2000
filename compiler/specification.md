@@ -290,7 +290,7 @@ their words name no line.
 | Limit | The compiler's words |
 | --- | --- |
 | A program goes from `$0200` to `$07FF` at most, the vectors at `$03FC` among its bytes. One longer than the 508 bytes below the vectors needs the RAM expansion (README, The ROM and the memory budget). | `Program needs <number> bytes. Only 1536 fit from $0200 to the end of the RAM at $07FF, the interrupt vectors at $03FC among them.` |
-| The variables a program reads have the 96 bytes of `$20-$7F`. A variable that is assigned and never read has none. | `Program exceeds 96 bytes of variable storage.` |
+| The compiled program keeps 96 bytes at most in page zero, `$20-$7F`, and its listing names each at its top: one for every variable that one of its instructions takes from memory, and two that the routine of `keypad.press()` works in, in a program that calls it, however often. A variable that none takes from memory has no byte: one that is assigned and never read, and one that is read only where its value is still in A or X and is taken from there (README, The ROM and the memory budget). | `Program exceeds 96 bytes of variable storage.` |
 | A memory name keeps out of `$20-$7F`, where the compiler puts the variables. | `$20-$7F is where the compiler keeps the program's own variables; <number> is inside it` `$20-$7F is where the compiler keeps the program's own variables; <name> would overlap it` |
 | A memory name keeps off the program's own bytes. The vectors at `$03FC` are not the program's, and may be named. | `$0200-$<any> is where the program's own bytes are; <number> is inside it` `$0200-$<any> is where the program's own bytes are; <name> would overlap it` |
 | A row ends by `$FFFF`. | `<name> would run past $FFFF` |

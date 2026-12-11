@@ -18,6 +18,10 @@
 // - random derivations from the grammar, a kind of statement at a time,
 //   inside a program that declares and assigns what they use, compile or are
 //   refused with a rule's or a limit's words;
+// - the limit on page zero is held at its edge, from both sides, by the
+//   bytes the compiled program keeps: the two of keypad.press()'s routine
+//   are among the 96, and a variable no instruction takes from memory has
+//   none;
 // - a character at a time, the grammar's spaces, line ends, comments,
 //   names, numbers and alphabet are the compiler's, and so are its words;
 // - the programs of the first side, their pieces spread apart or squeezed
@@ -43,7 +47,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { compile, lexicon } = require('../compiler/compile');
-const { readSpecification, referenced, unlined, fenced } = require('./helpers/amico-grammar');
+const { readSpecification, referenced, unlined, fenced, spans } = require('./helpers/amico-grammar');
 const { MISTAKES, WARNED } = require('./helpers/amico-mistakes');
 const { generate } = require('./helpers/amico-programs');
 
@@ -512,6 +516,90 @@ test('every row of the document\'s tables is words the compiler says', () => {
     for (const source of nearStatements().refused) note(verdict(source));
     const unsaid = Object.values(spec.listed).flat().filter((row) => ![...seen].some((words) => row.matches(words)));
     assert.deepEqual(unsaid.map((row) => `line ${row.line}: ${row.pattern}`), []);
+});
+
+// ---- The limit on page zero ----------------------------------------------------
+
+// The review of pull request 105 found the document's row for this limit
+// leaving out the two bytes that the routine of keypad.press() works in: by
+// the row, 95 variables and a key waited for were within its 96 bytes, and
+// the compiler refuses them. Checking that found the other half: 200
+// variables, each read while A still held it, were more than the row's 96
+// bytes, and compile. The rest of this file could find neither: it holds the
+// compiler's words to the tables, and what a row says beside its words is
+// prose that nothing reads. So the limit is held here at its edge, from both
+// sides, and counted as the compiler counts it: by the bytes the compiled
+// program keeps, which are the rows its listing has at its top, and not by
+// the names the source reads.
+test('the limit on page zero is on the bytes the compiled program keeps, held at its edge from both sides', (t) => {
+    const names = (count) => Array.from({ length: count }, (_, k) => 'v' + k);
+    // Each name assigned and, only once all are, read: by then A holds
+    // another, so every one of them is taken from memory.
+    const readLater = (count, first) => [
+        ...names(count).map((name, k) => `${name} = ${k === 0 && first ? first : k}`),
+        ...names(count).map((name) => `display.data = ${name}`)
+    ].join('\n');
+    // Each name read on the line after the one that assigns it, while A
+    // still holds it.
+    const readAtOnce = (count) => names(count).map((name, k) => `${name} = ${k}\ndisplay.data = ${name}`).join('\n');
+    // The bytes of page zero that the compiled program keeps: the rows its
+    // listing has at its top, one to a name.
+    const kept = (source, what) => {
+        const said = verdict(source);
+        assert.ok(said.compiled, `${what} compile: ${said.message}`);
+        return compile(source).rows.filter((row) => row.kind === 'variable');
+    };
+    // A variable x of the program's is kept as var_x. The routine's two bytes
+    // have names with no such start, so a variable can never be one of them.
+    const own = (rows) => rows.filter((row) => row.name.startsWith('var_'));
+    // Refused by a limit and by nothing else: a program to the grammar, told
+    // words that name no line and that the document lists as one limit's.
+    // Gives back that limit's row of the document.
+    const refused = (source, what) => {
+        const said = verdict(source);
+        assert.ok(!said.compiled, what + ' are refused');
+        assert.equal(said.line, undefined, `${what} are refused in words that name no line: ${said.message}`);
+        assert.ok(reading(source).derives, what + ' derive from program');
+        const rows = listing(said.message).limit;
+        assert.equal(rows.length, 1, `${what} are refused in the words of one limit of the document: ${said.message}`);
+        return rows[0];
+    };
+
+    // Without the routine: 96 names have a byte each, and a 97th has none
+    // to have.
+    const full = kept(readLater(96), '96 names, each taken from memory,');
+    assert.equal(full.length, 96, '96 names, each taken from memory, keep 96 bytes');
+    assert.equal(own(full).length, 96, 'and each byte is a variable\'s');
+    const row = refused(readLater(97), '97 names, each taken from memory,');
+
+    // With it: the routine's two bytes are among the 96 however often it is
+    // called, so 94 names fill them and the 95th is one too many.
+    const routine = kept('display.data = keypad.press()\ndisplay.low = keypad.press()', 'two keys waited for');
+    assert.equal(routine.length, 2, 'a program that only waits for a key, twice, keeps the routine\'s two bytes');
+    assert.equal(own(routine).length, 0, 'and neither is a variable of the program\'s');
+    const pressed = kept(readLater(94, 'keypad.press()'), '94 names and a key waited for');
+    assert.equal(pressed.length, 96, '94 names and a key waited for keep 96 bytes');
+    assert.equal(own(pressed).length, 94, '94 of them the variables\'');
+    for (const { name } of routine) assert.ok(pressed.some((byte) => byte.name === name), 'and one of them ' + name);
+    assert.equal(refused(readLater(95, 'keypad.press()'), '95 names and a key waited for').line, row.line, '95 names and a key waited for are refused by the same limit');
+
+    // The other way: a variable that no instruction takes from memory has no
+    // byte, so any number of them fit. One read while A holds it, one never
+    // read, and one read as an index a second time, while X holds it.
+    assert.equal(kept(readAtOnce(200), '200 names, each read while A holds it,').length, 0, '200 names, each read while A holds it, keep no byte');
+    assert.equal(kept(names(200).map((name, k) => `${name} = ${k}`).join('\n') + '\nstop', '200 names, assigned and never read,').length, 0,
+        '200 names, assigned and never read, keep no byte');
+    assert.equal(kept('const t = table byte = 1, 2, 3, 4\ni = 2\ndisplay.data = t[i]\ndisplay.low = t[i]', 'a name read twice as an index').length, 0,
+        'a name read as an index while A holds it, and again while X does, keeps no byte');
+
+    // The document's row says so: it names the routine, so that it cannot go
+    // back to counting variables alone, and its bytes are the ones kept.
+    const said = spans(row.what);
+    assert.ok(said.includes('keypad.press()'), `the limit at line ${row.line} of the document names keypad.press(): ${row.what}`);
+    const at = (address) => '$' + address.toString(16).toUpperCase().padStart(2, '0');
+    const range = at(full[0].address) + '-' + at(full[95].address);
+    assert.ok(said.includes(range), `the limit at line ${row.line} of the document gives the bytes kept, ${range}: ${row.what}`);
+    t.diagnostic(`bytes kept in page zero: 96 by 96 names; 96 by 94 names and ${routine.map(({ name }) => name).join(' and ')}; none by 200 names read while A holds them`);
 });
 
 // ---- A character at a time -----------------------------------------------------

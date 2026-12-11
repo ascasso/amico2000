@@ -822,7 +822,9 @@ its end: the cassette PROM's
 routines lose the last byte of a block one byte longer than a whole number of
 pages, and their checksum does not notice. The emulator's Instant cassette
 hides that; its Real time cassette and a board do not. Program variables
-that require storage occupy `$20-$7F` in zero page. The 6502 hardware stack,
-monitor and cassette workspaces, and interrupt vectors keep their own locations.
+that require storage occupy `$20-$7F` in zero page: 96 bytes, the two that
+the routine of `keypad.press()` works in among them, in a program that calls
+it. The 6502 hardware stack, monitor and cassette workspaces, and interrupt
+vectors keep their own locations.
 The first compiler targets the original 1 KB configuration. Its types and
 control flow cover byte calculations, tables, and keypad programs.
