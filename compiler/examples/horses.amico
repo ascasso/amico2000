@@ -26,9 +26,10 @@
 #   the page's keys the top one.
 # - A horse's key is read only at its step, so a press between two steps
 #   is lost, and holding the key does the most.
-# - The race is the RAM's: the five bytes are never set, so on a board
-#   just switched on, or on the emulator, the first race is always the
-#   same, and RES goes on from where the numbers stopped.
+# - The race is the RAM's: the five bytes are never set, so on the
+#   emulator, whose RAM starts at zero, the first race after switching on
+#   is always the same; a board starts with whatever its RAM holds. RES
+#   goes on from where the numbers stopped.
 # What is not as there:
 # - The original asks the monitor's TESTAS which columns have a key down,
 #   with Port A still an output from its showing of the digits; what an
@@ -45,7 +46,14 @@
 #   the program drives the digits itself, with a wait of its own. A
 #   showing of the six digits is 4,235 cycles, against the original's
 #   4,236, and a step about 70 more than there, so a race takes up to
-#   three ten-thousandths longer than the original's.
+#   three ten-thousandths longer than the original's. Once the race is
+#   over a showing is 4,128 cycles, against the original's 4,191.
+# - HLT. The original keeps the digit it is lighting where the monitor's
+#   DD keeps its own, at $FC, so after HLT and RUN the showing that HLT
+#   stopped goes on from the digit the monitor left there, and may select
+#   a seventh that is not there. Here the digit is at $21, which the
+#   monitor leaves alone, and the showing goes on as it was. The race is
+#   the same either way.
 # 507 bytes, where the original is 243: it fits below the vectors, as the
 # original does.
 

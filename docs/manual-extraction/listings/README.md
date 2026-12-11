@@ -1059,8 +1059,13 @@ Keys of two columns held together whip two horses, as three players need.
   whose RAM starts at zero, the first race after switching on is always
   the same. RES keeps RAM, so the next race goes on from where the
   numbers stopped.
-- **HLT and RUN** take the race up again as it was: the program keeps
-  nothing where the monitor writes.
+- **HLT and RUN** take the race up again as it was, but for the rest of
+  the showing that HLT stopped. The program keeps the digit it is
+  lighting in Y, which the monitor's DD saves at `$FC` and takes back,
+  and the monitor's own showing after HLT leaves its own digit there; so
+  the showing goes on from another digit, and may select a seventh, `$15`
+  on Port B, where none is. Stopped at the third digit, it went on with
+  the fourth, fifth, sixth and that seventh. The race is not changed.
 - Horses a lap or more behind are drawn in page zero below the displays'
   bytes, at `$4B` at the lowest, where nothing else is; it is never seen.
 - In a showing the horses step from the bottom one up, so two can reach

@@ -90,11 +90,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   horse race", in Italian "La corsa dei cavalli" (#94). It races as the
   original, step for step, with the original's numbers in the same bytes
   moved up by `$40`, and keeps its faults: the keys that are not the
-  page's, a key read only at its horse's step, and a first race that is
+  page's, a key read only at its horse's step, and a race that is the
+  RAM's, so that on the emulator the first race after switching on is
   always the same. Where the original reads the keys with Port A an
   output, it makes Port A an input first, so its whips work on any 8255
   (#88). It drives the digits itself, a showing in 4,235 cycles against
-  the original's 4,236, and draws the random numbers in one loop, since
+  the original's 4,236 while the race runs and 4,128 against 4,191 once
+  it is over, and keeps the digit it is lighting where the monitor does
+  not write, so that HLT and RUN do not move the showing on; and draws the random numbers in one loop, since
   Amico has no routines. 507 bytes against the original's 243, below the
   vectors. `tests/amico-games.test.js` races the two from the same random
   bytes with the same keys held, and gains a test for each difference.
@@ -263,6 +266,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shot. A target is made 8 to 11 digits from the left, so three to six
   steps before it shows, not two to five. The listings' README, the top
   of `target.amico`, the compiler's README and the tests of both say so.
+- What `horses.amico` says it does otherwise than La corsa dei cavalli
+  now takes in HLT and the race's end (#94). The original keeps the
+  digit it is lighting where the monitor's DD keeps its own, at `$FC`,
+  so after HLT and RUN the showing that was stopped goes on from the
+  digit the monitor left there, and may select a seventh that is not
+  there; the Amico version goes on as it was. Once the race is over a
+  showing is 4,128 cycles against the original's 4,191. And the first
+  race is always the same on the emulator, whose RAM starts at zero, not
+  on a board. The listings' README no longer says the original keeps
+  nothing where the monitor writes. Each has a test in
+  `tests/amico-games.test.js`.
 
 ## [2.1.0] - 2026-12-10
 

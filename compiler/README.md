@@ -324,15 +324,20 @@ What reading and running the originals found, faults included, is in the
   faults as part of the game: the keys are not the page's, which gives +
   for the top horse and 4 for the middle, both of which whip the bottom
   one; a key is read only at its horse's step; and the random numbers
-  come from RAM the program never sets, so the first race after power-on
-  is always the same and RES races on from where they stopped. Where the
+  come from RAM the program never sets, so on the emulator the first race
+  after switching on is always the same, and RES races on from where they
+  stopped. Where the
   original asks the monitor's TESTAS for the keys with Port A still an
   output, which on a real 8255A may give back the segments (#88), it
   makes Port A an input first and reads the three rows itself. Amico has
   no routines, so it draws the step's random numbers in one loop, and
   looks at the keys before them, where the original looks after one or
   two. It drives the digits itself: a showing is 4,235 cycles against
-  the original's 4,236, and a race up to three ten-thousandths longer.
+  the original's 4,236, and a race up to three ten-thousandths longer;
+  once the race is over, 4,128 against 4,191. It keeps the digit it is
+  lighting where the monitor does not write, so HLT and RUN go on with
+  the showing as it was, where the original's goes on from the digit the
+  monitor left at `$FC`.
   507 bytes, where the original is 243: it fits below the vectors, as the
   original does.
   [Original listing](../docs/manual-extraction/listings/corsa-dei-cavalli-0200.hex)

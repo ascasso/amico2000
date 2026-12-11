@@ -3389,7 +3389,7 @@ test('La corsa dei cavalli looks at a horse\'s keys within 230 cycles of where t
     assert.ok(original.race.steps.some((step) => step.split(' ')[3] === '255'));
 });
 
-test('La corsa dei cavalli shows the six digits in 4,235 cycles where the original takes 4,236, and a race takes up to three ten-thousandths longer than the original, leaving the same numbers behind', () => {
+test('La corsa dei cavalli shows the six digits in 4,235 cycles where the original takes 4,236, and the winner in 4,128 where it takes 4,191, and a race takes up to three ten-thousandths longer than the original, leaving the same numbers behind', () => {
     const showings = (version) => {
         const { showings: at } = horsesRace(version, { most: 60 });
         const lengths = at.slice(1).map((t, i) => t - at[i]);
@@ -3409,7 +3409,65 @@ test('La corsa dei cavalli shows the six digits in 4,235 cycles where the origin
         // left them.
         const left = ({ m }, { base }) => hex(m.cpu.memory.slice(base, base + 0x1b));
         assert.equal(left(pair.amico, HORSES_AMICO), left(pair.original, HORSES_ORIGINAL));
+        // When the race is over neither steps a horse, and the showings
+        // are shorter: the race's note of each showing goes on.
+        const frozen = ({ m, showings: at }) => {
+            tick(m, 200000);
+            const last = at.slice(-20);
+            return new Set(last.slice(1).map((t, i) => t - last[i]));
+        };
+        assert.deepEqual([...frozen(pair.original)], [4191]);
+        assert.deepEqual([...frozen(pair.amico)], [4128]);
     }
+});
+
+test('La corsa dei cavalli goes on with the showing HLT stopped from the digit it was at, where the original goes on from the one the monitor leaves at $FC, and may select a seventh digit that is not there', () => {
+    // The original keeps the digit it is lighting in Y, which the
+    // monitor's DD saves at $FC and takes back; the monitor's own showing
+    // after HLT uses $FC too. Here the index is at $21, which it leaves.
+    const selects = {};
+    for (const version of [HORSES_ORIGINAL, HORSES_AMICO]) {
+        for (const halt of [false, true]) {
+            const m = horsesBoard(version);
+            runFrom(m, '0200');
+            const budget = m.cpu.cycles + 5e6;
+            const until = (done) => {
+                while (!done()) {
+                    if (m.cpu.cycles > budget) assert.fail(`${version.file}: not reached, PC ${m.cpu.PC.toString(16)}`);
+                    m.cpu.step();
+                }
+            };
+            // Mid-race, while the third digit is lit, in the wait.
+            until(() => m.cpu.memory[version.base + 7] === 2);
+            const wait = version === HORSES_ORIGINAL ? 0xff48 : 0x0235;
+            until(() => m.pia.portB === 0x0d && m.cpu.PC === wait);
+            if (halt) {
+                m.hlt();
+                tick(m, 120000);
+                // RUN: the monitor's RUNMOD at $FEC7, then back in the wait,
+                // which in the original is DD's, the monitor's own too.
+                m.keyDown('Enter');
+                until(() => m.cpu.PC === 0xfec7);
+                until(() => m.cpu.PC === wait);
+                m.keyUp('Enter');
+            }
+            // The digits selected from there to the next showing.
+            const seen = [];
+            const write = m.cpu.write.bind(m.cpu);
+            let next = false;
+            m.cpu.write = (address, value) => {
+                if (address === 0xfd01 && value >= 0x09) seen.push(value);
+                if (address === 0xfd03 && value === 0x89) next = true;
+                return write(address, value);
+            };
+            until(() => next);
+            selects[`${version.file} ${halt ? 'HLT' : 'alone'}`] = hex(seen);
+        }
+    }
+    assert.deepEqual(selects, {
+        [`${HORSES_ORIGINAL.file} alone`]: '0f1113', [`${HORSES_ORIGINAL.file} HLT`]: '0f111315',
+        [`${HORSES_AMICO.file} alone`]: '0f1113', [`${HORSES_AMICO.file} HLT`]: '0f1113'
+    });
 });
 
 test('La corsa dei cavalli races on from where the numbers stopped after RES, as the original does', () => {
