@@ -122,7 +122,11 @@ What the supplement has on the matter, each read on the scan:
   printed: the routine is the Corsa dei cavalli's of page 74, which goes
   on `10 F9 60` where this row has the board's vectors, and the game
   stops at its start (the listings' README, Il gioco del 21 and Il
-  labirinto).
+  labirinto). The Corsa, read off page 74 on 2026-12-10 (#94), has the
+  routine so. Tiro al bersaglio, read off page 89 the same day (#93), has
+  it end `10 F9 AD 92 00 60`, which in the 21 puts `10 F9 AD 92` under
+  the vectors and makes the `00 60` printed at `$0400` its last two
+  bytes; the 21's tests now use that.
 
 ### The specification
 
@@ -417,7 +421,13 @@ which the owner liked as a whole and did not take one by one.
   leave it for now, as the hardest thing on the list: registers to save,
   and the monitor's routines shared with the program it interrupts. Its
   form is not designed.
-- **Shifts** (#80), `a << 1` and `a >> 1`.
+- **Shifts** (#80), `a << 1` and `a >> 1`. The owner said in on
+  2026-12-10, once it was put plainly: not now, but wanted. The use is
+  `>>`, which Amico cannot write today: halving a byte, and `>> 4` for
+  its high digit, which five of the supplement's games written again
+  (Master Mind, the tombola, the 21, the slot machine and 21 fiammiferi)
+  get by counting sixteens or fours, or by a table. `<< 1` adds little,
+  since `a + a` doubles already, one byte longer than `ASL`.
 - **A key read or a table read as an operand** (#81):
   `k = keypad.read() & 15`.
 - **The listing as the manual's Tavola A** (#82). The supplement's page 15 has a
@@ -589,6 +599,71 @@ And it asks the key routine twice a pass, to look and to read, where the
 original asks the monitor's quick test, which answers in a register.
 Subroutines (issue #78) and a shift would bring it near its original.
 
+La corsa dei cavalli of Capitolo VII is 507 bytes against the original's
+243, one byte short of the vectors. The original leans on the monitor:
+DD lights a digit and TESTAS reads the key columns, where the Amico
+version writes the ports itself and waits in a loop of its own. Its
+random routine, called from three places, is one loop here, drawing the
+step's numbers one after another, with the carry of the original's `SEC`
+and first `ADC` made by a comparison. And the original walks
+its twenty bytes with X and Y, which in Amico is a variable loaded at
+every use. Subroutines (issue #78) would bring it near its original.
+
+The tiro al bersaglio of Capitolo IX is 330 bytes against the original's
+204, below the vectors as the original is. It does what the original
+does in the same order, and the bytes go to three things. Amico has no
+carry, so the random number, the sum of three bytes and one with the
+carries going on, is worked out a byte at a time with the carry kept in
+a variable, 45 bytes where the original's are 9; and since a byte of a
+row cannot be an operand (#81), the three bytes are named one by one
+beside the row. Amico takes nothing it knows from the flags, so each
+`DEC` is followed by a load, and each test of a byte's sign is a `CMP
+#$80` where the original has `BPL` or `BMI`. And the digit and its
+pattern are variables in memory, where the original keeps them in X and
+A, and the digit's Port B value comes from a table, where the original
+counts Y down by two. None of it changes what a pass shows, and the time
+it costs is 12 to 40 cycles in a pass of 12,751, and 105 to 122 in one
+that makes a target.
+
+The Calcolatrice elettronica of Appendice 2, written again on 2026-12-11
+when the owner decided it should be (#95), is 1,443 bytes against the
+original's 1,120, both over 1 KB and so on the RAM expansion. It is the
+one program of the shelf that does its sums another way. The original
+turns six decimal digits into 24-bit binary, adds, multiplies or divides
+by shifting, and turns the result back with decimal mode set. Amico has
+no shift (#80), no carry and no subroutine (#78), so the Amico version
+keeps a digit to a byte and reckons in decimal, seven digits at a time:
+one adder of seven digits, its pointers walking down a row, does every
+sum, and a product or a quotient is that adder run again and again, a
+digit of the display at a time. What the original shows depends on its
+binary, faults included, and those are worked out in decimal: a negative
+number is 256 out in a sum when its size leaves nothing over 256, which
+the adder finds from what each digit leaves over 256; and a sum over
+99999 shows OVR only below 131072 or beyond 1048575, two comparisons
+with those numbers. The one fault not kept whole is a quotient over 99999,
+which the original divides again with what was left over in front, 24
+bits up: by 1 it goes on for ever, and by 2 to 9 it ends with the right
+quotient, goes on for ever or ends with a number that is no quotient, by
+what each round leaves over. The Amico version divides again where
+nothing was left over, as the original does, and shows OVR where
+something was, since a number of 24 bits in front of the quotient is
+beyond its seven digits. The steps a
+key takes are a table, read by one loop, since Amico has no routines to
+call. It is up to twice as slow as the original in a product, a quotient
+and AM or MM, 0.17 s at most and more for a quotient divided again, and
+within a few milliseconds of it in a key and a sum.
+
+Operazioni aritmetico-logiche, page 100, also written again on
+2026-12-11 (#96), ends at the vectors. The print needs an RTS where
+the NMI vector begins. The Amico version fits in 507 bytes by keeping
+the words in one table, six segment patterns each. The index of a word
+also tells the program what to do after showing it. All four grades
+are consecutive, with RIPETI immediately after the last. Advancing by
+six for each time limit reached thus selects the right message without
+a separate branch for each grade. Amico cannot use the flags returned
+by SCAND1, so the program reads the keys again. The extra read costs
+about four percent of a scan while waiting for an answer.
+
 ## How a Step Is Done
 
 One unit to a commit, each with its test, and the finished series to
@@ -603,8 +678,7 @@ series' review found; none found wrong code in an ordinary program.
 Not verified by anyone: that 64tass accepts the listing, since it is not
 installed, though Codex reports that a copy it had built assembled three
 listings to the compiler's bytes; and a real board, and with it a real
-8255A, which clears its output latches when a mode word is written, where
-the emulator does not.
+8255A. The emulator now also clears its output latches on a mode word (#75).
 
 ## History
 
@@ -727,7 +801,7 @@ installed. Codex reports that a copy it had built assembled three
 listings to the compiler's bytes; the session that ran the check did
 not run it. Nor a real board, and with it a real 8255A, which clears
 its output latches when a mode word is written, where the emulator
-does not.
+does not. (Since #75, on 2026-12-10, the emulator does.)
 
 The owner's decisions on it, the same day: record this; bring the
 random-program tester and the oracle into `tests/`, as a net under

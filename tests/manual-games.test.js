@@ -1,14 +1,16 @@
 'use strict';
 
-// Twelve games of the Sperimentare supplement, as transcribed in
-// docs/manual-extraction/listings/, run on the emulated board with the
-// real monitor: from Appendice 2, Asteroidi (page 102), 21 fiammiferi
-// (103), Il gioco del 21
-// (104), Il labirinto (105), Duesette (106), Caccia al numero (107),
+// Fourteen games, a calculator and a drill from the Sperimentare supplement,
+// transcribed in docs/manual-extraction/listings/, run on the emulated
+// board with the real monitor: from Appendice 2, the Calcolatrice
+// elettronica (pages 98 and 99), Operazioni aritmetico-logiche (100),
+// Asteroidi (102), 21 fiammiferi (103), Il gioco del 21 (104),
+// Il labirinto (105), Duesette (106), Caccia al numero (107),
 // Atterraggio lunare (108), Filetto (109), Battaglia navale (110) and Slot
 // machine (111); from Capitolo V, La tombola elettronica (51), the
-// second program on side 2 of the kit's cassette; and from Capitolo VI,
-// the master mind (62), its Programma 2. The README there says
+// second program on side 2 of the kit's cassette; from Capitolo VI,
+// the master mind (62), its Programma 2; from Capitolo VII, La corsa
+// dei cavalli (74); and from Capitolo IX, the tiro al bersaglio (89). The README there says
 // what reading and running them found; this holds the transcriptions to
 // it, so that a finding written wrong shows, and pins their bytes, so that
 // a byte changed by mistake shows.
@@ -21,7 +23,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { listing, boardWith, tick, press, runFrom, shown } = require('./helpers/listings');
 
-test('the twelve listings are as long as the pages print them', () => {
+test('the sixteen listings are as long as the pages print them', () => {
     const lengths = (file) => listing(file).map(({ at, bytes }) => [at, bytes.length]);
     assert.deepEqual(lengths('atterraggio-lunare-0200.hex'), [[0x0200, 218]]);
     assert.deepEqual(lengths('filetto-0100.hex'), [[0x0100, 102], [0x0200, 512]]);
@@ -35,9 +37,13 @@ test('the twelve listings are as long as the pages print them', () => {
     assert.deepEqual(lengths('tombola-0200.hex'), [[0x0200, 512]]);
     assert.deepEqual(lengths('21-fiammiferi-0200.hex'), [[0x0200, 148]]);
     assert.deepEqual(lengths('master-mind-0200.hex'), [[0x0200, 251]]);
+    assert.deepEqual(lengths(DRILL), [[0x0200, 512]]);
+    assert.deepEqual(lengths('calcolatrice-0200.hex'), [[0x0200, 1120]]);
+    assert.deepEqual(lengths('corsa-dei-cavalli-0200.hex'), [[0x0200, 243]]);
+    assert.deepEqual(lengths('tiro-al-bersaglio-0200.hex'), [[0x0200, 204]]);
 });
 
-test('the twelve listings hold the bytes read off the page, three readings or more agreeing', () => {
+test('the sixteen listings hold the bytes settled on the page after at least three readings', () => {
     // Most of a listing's bytes change nothing that a test of the game can
     // see: a segment of Filetto's marks, its first IQ, a step of the
     // battleship. Change a byte here only after reading the page again.
@@ -58,6 +64,10 @@ test('the twelve listings hold the bytes read off the page, three readings or mo
     assert.equal(sha256('tombola-0200.hex'), '0fa962183f1f8628c725241e83393b50c0ce872a70ecffa101d89e730c865211');
     assert.equal(sha256('21-fiammiferi-0200.hex'), '47b5effb39e042639ad81af2d4f9ee425bf5edc2a104c34117201a6254d066d5');
     assert.equal(sha256('master-mind-0200.hex'), 'a1685bc88102932b889057eb348f2a34571bb43e23f86d752eba6c4ecd2c5b6e');
+    assert.equal(sha256(DRILL), 'cb70c75ac42cd3b8f64a8ce3af8db9fb3f10abd5f150de7067e1c5700297fc63');
+    assert.equal(sha256('calcolatrice-0200.hex'), 'a9891481878d16fbbc7c84a4fa49e38de18579357a2fe7de3a403203e60931f2');
+    assert.equal(sha256('corsa-dei-cavalli-0200.hex'), '519eb960cc8e95c580bf9ec006dba3d4e0a0f01c7f6d3e0c928baa4c090db535');
+    assert.equal(sha256('tiro-al-bersaglio-0200.hex'), '2c788584f8d1c08badf039b3aecdd886d2331332230939ea830d4c433901dfba');
 });
 
 // ---- Atterraggio lunare ------------------------------------------------
@@ -787,9 +797,11 @@ const onDisplays = (m) => {
     return letters(m.getDisplay());
 };
 
-// What the page lost under the vectors, as the Corsa dei cavalli on page 74
-// has the same routine end: BPL $03F7, RTS. The fourth byte is not known.
-const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0x60 };
+// What the page lost under the vectors, as Tiro al bersaglio on page 89 has
+// the same routine end: BPL $03F7 and LDA $0092, whose last byte and the
+// RTS are the `00 60` printed at $0400. The Corsa dei cavalli's, page 74,
+// ends BPL and RTS, and gives back the same number.
+const ROUTINE_END = { 0x3fc: 0x10, 0x3fd: 0xf9, 0x3fe: 0xad, 0x3ff: 0x92 };
 
 /**
  * Steps until PC is one of `pcs`; the cycles it took, or -1 past `max`. A
@@ -880,6 +892,10 @@ test('Il gioco del 21 with the routine\'s end: CArtE-, Pun?20, and a first hand 
     const m = boardWith('gioco-del-21-0200.hex', ROUTINE_END);
     assert.deepEqual([...m.cpu.memory.slice(0x3ec, 0x3fc)],
         [0x38, 0xa5, 0x92, 0x65, 0x95, 0x65, 0x96, 0x85, 0x91, 0xa2, 0x04, 0xb5, 0x91, 0x95, 0x92, 0xca]);
+    // The end put under the vectors and the `00 60` printed at $0400 are
+    // Tiro al bersaglio's, page 89, after its DEX.
+    const tiro = listing('tiro-al-bersaglio-0200.hex')[0].bytes;
+    assert.deepEqual([...m.cpu.memory.slice(0x3fc, 0x402)], tiro.slice(0xc6, 0xcc));
     runFrom(m, '0200');
     assert.notEqual(until(m, [0x0328, 0x0330]), -1);
     assert.equal(words21(m), 'CArtE-');
@@ -2076,4 +2092,1276 @@ test('Master Mind runs all its instructions but ten NOPs, at 0237-0239 and 0299-
         at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
     }
     assert.deepEqual(nops, ['237', '238', '239', '299', '29a', '29b', '29c', '29d', '29e', '29f']);
+});
+
+// ---- Calcolatrice elettronica ------------------------------------------
+
+const CALCOLATRICE = 'calcolatrice-0200.hex';
+
+// The keys as the page's table names them: the hex keys give the digits,
+// A to F = CL + - x :, and the function keys +/- SM RM AM MM.
+const CALC_KEYS = {
+    '=': 'a', CL: 'b', '+': 'c', '-': 'd', x: 'e', ':': 'f',
+    '+/-': 'ArrowUp', SM: 'ArrowDown', RM: '+', AM: 'Enter', MM: 'r',
+};
+/** The six displays as the eye sees them: digits, the minus sign, OVR and Error. */
+function calcSeen(m) {
+    const letters = new Map([[0x00, ' '], [0x40, '-'], [0x5c, 'o'], [0x1c, 'v'], [0x50, 'r']]);
+    for (let n = 0; n < 16; n++) letters.set(m.cpu.memory[0xffea + n] & 0x7f, n.toString(16).toUpperCase());
+    return m.getDisplay().map((p) => letters.get(p & 0x7f) ?? '?').join('');
+}
+/** Keys pressed one after another: names from CALC_KEYS, anything else digit by digit. */
+function calcKeys(m, keys) {
+    for (const key of keys.split(' ').filter(Boolean)) {
+        if (CALC_KEYS[key]) press(m, CALC_KEYS[key]);
+        else for (const digit of key) press(m, digit);
+    }
+    return calcSeen(m);
+}
+/** Started as the page says: AD 04DC RUN, then CL and SM. */
+function calculator(patch) {
+    const m = boardWith(CALCOLATRICE, patch);
+    runFrom(m, '04dc');
+    calcKeys(m, 'CL SM');
+    return m;
+}
+/** The keys that put a number on the display: its digits, and +/- after them if it is negative. */
+const calcNumber = (n) => (n < 0 || Object.is(n, -0) ? `${Math.abs(n)} +/-` : `${n}`);
+/** The memory, $25-$28: the sign's byte and three bytes of BCD. */
+const calcMemory = (m) => [...m.cpu.memory.slice(0x25, 0x29)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+
+// What the program computes, from its code. A number is a sign and five
+// decimal digits; the program makes it a sign and a magnitude in 24 bits
+// ($0400), and works on that.
+// - A sum ($037F) makes both numbers two's complement ($0366): a negative
+//   one has its bits inverted and 1 added to the low byte alone, the carry
+//   lost, and the sum is turned back the same way. So where the low byte
+//   of a negative number's magnitude is 0 it comes out 256 out.
+// - The sum's check ($039D) shows OVR for a magnitude whose high byte is
+//   0x10 or more, or 0x01 with the rest over 0x869F, which is 99999; a high
+//   byte of 0x02 to 0x0F passes, so 131072 to 1048575 are let through, to
+//   199998 from two numbers of five digits.
+// - A product ($0269) or a quotient ($021E) is of the magnitudes, with the
+//   sign of the two together; a product over 99999 is OVR, a quotient is
+//   rounded towards 0, and a division by 0 is ERROR ($0644).
+// The display shows the sign on the left-hand digit and five digits; a
+// sixth is kept behind the sign.
+function calcModel(a, op, b) {
+    const negative = (n) => n < 0 || Object.is(n, -0);
+    const twos = (neg, mag) => {
+        if (!neg) return mag;
+        const inverted = ~mag & 0xffffff;
+        return (inverted & 0xffff00) | ((inverted + 1) & 0xff);
+    };
+    const shown = (neg, mag) => (neg ? '-' : ' ') + (mag > 99999 ? String(mag % 100000).padStart(5, '0') : String(mag).padStart(5, ' '));
+    if (op === '+' || op === '-') {
+        const sum = (twos(negative(a), Math.abs(a)) + twos(negative(b) !== (op === '-'), Math.abs(b))) & 0xffffff;
+        let neg = false;
+        let mag = sum;
+        if (sum & 0x800000) {
+            neg = true;
+            mag = twos(true, sum & 0x7fffff) & 0x7fffff;
+        }
+        const high = mag >> 16;
+        if (high >= 0x10 || (high === 0x01 && (mag & 0xffff) > 0x869f)) return 'ovr   ';
+        return shown(neg, mag);
+    }
+    const neg = negative(a) !== negative(b);
+    if (op === 'x') return Math.abs(a) * Math.abs(b) > 99999 ? 'ovr   ' : shown(neg, Math.abs(a) * Math.abs(b));
+    if (b === 0) return ' Error';
+    return shown(neg, Math.floor(Math.abs(a) / Math.abs(b)));
+}
+
+test('Calcolatrice elettronica starts at 04DC with a 0 on the right-hand digit, takes the RUN still down for AM, and takes five digits at most, which come in from the right', () => {
+    // "Quindi si potrà impostare l'indirizzo 04 DC [...] premendo il tasto
+    // RUN seguito da quello CL e SM. Se tutto è a posto dovrà apparire uno
+    // zero sulla cifra più a destra".
+    const m = boardWith(CALCOLATRICE, { 0x25: 0x00, 0x26: 0x00, 0x27: 0x12, 0x28: 0x34 });
+    let am = 0;
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        if (m.cpu.PC === 0x05f6) am++;
+        return step();
+    };
+    runFrom(m, '04dc');
+    assert.equal(calcSeen(m), '     0');
+    // RUN is AM to the program, and it is still down when the program
+    // starts: it adds the display, 0, to the memory, which keeps it.
+    assert.equal(am, 1);
+    assert.equal(calcMemory(m), '00 00 12 34');
+    assert.equal(calcKeys(m, 'CL SM'), '     0');
+    assert.equal(calcMemory(m), '00 00 00 00');
+    // "Si inseriscono al massimo 5 cifre dopo di che le ulteriori vengono
+    // ignorate."
+    assert.equal(calcKeys(m, '1'), '     1');
+    assert.equal(calcKeys(m, '2'), '    12');
+    assert.equal(calcKeys(m, '3456'), ' 12345');
+    assert.equal(calcKeys(m, '+/-'), '-12345');
+    assert.equal(calcKeys(m, '+/-'), ' 12345');
+    assert.equal(calcKeys(m, '+ 1 ='), ' 12346');
+});
+
+test('Calcolatrice elettronica does the page\'s sums, in the order they are keyed, each operation key showing the result so far, and rounds a quotient towards 0', () => {
+    // "Esempio: 8 + 9 : 2 x 10 = 80. Basta premere = solo alla fine; un
+    // tasto di operazione provoca l'esecuzione dell'operazione precedente
+    // e ne mostra il risultato parziale."
+    let m = calculator();
+    assert.equal(calcKeys(m, '8 + 9'), '     9');
+    assert.equal(calcKeys(m, ':'), '    17');
+    assert.equal(calcKeys(m, '2 x'), '     8');
+    assert.equal(calcKeys(m, '10 ='), '    80');
+    // "4 x 2 = 8", and "19 : 5 = 3   31 : 6 = 5": "il risultato di una
+    // divisione è arrotondato per difetto".
+    for (const [keys, result] of [['4 x 2 =', '     8'], ['19 : 5 =', '     3'], ['31 : 6 =', '     5'],
+        ['1 : 2 =', '     0'], ['19 +/- : 5 =', '-    3'], ['7 +/- + 4 =', '-    3'], ['5 + =', '    10'], ['5 =', '     5']]) {
+        m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica puts a digit keyed after a result after it: 4 x 2 = then 43 shows 843, not the page\'s 438, and a sixth digit takes the sign\'s place', () => {
+    // "Per eseguire un nuovo conto bisogna prima cancellare il risultato
+    // precedente, altrimenti il vecchio numero viene semplicemente spostato
+    // a sinistra. Esempio: 4 x 2 = 8; premendo ora 43 sul display appare
+    // 438." The old number moves to the left, and the page's 438 is not
+    // what the program shows.
+    const m = calculator();
+    assert.equal(calcKeys(m, '4 x 2 ='), '     8');
+    assert.equal(calcKeys(m, '43'), '   843');
+    // After a result the limit of five digits is gone: the count of digits
+    // is 6 after =, and only a count of 5 refuses a digit.
+    assert.equal(calcKeys(m, '210'), '843210');
+    assert.equal(calcKeys(m, '9'), '432109');
+    // The sign covers the sixth digit, which the number keeps.
+    assert.equal(calcKeys(m, '+/-'), '-32109');
+    assert.equal(calcKeys(m, '+/- + 0 ='), ' 32109');
+    assert.deepEqual([...m.cpu.memory.slice(0x21, 0x24)], [0x43, 0x21, 0x09]);
+    // 432109 - 32109 is 400000: the 4 behind the sign, and no zero blanked,
+    // as the blanking stops at the first digit that is not 0.
+    assert.equal(calcKeys(m, '- 32109 ='), ' 00000');
+    assert.equal(calcKeys(m, ': 5 ='), ' 80000');
+});
+
+test('Calcolatrice elettronica works the page\'s example with the memory to 22, as SM, RM, AM and MM say; CL keeps the memory and CL SM clears it', () => {
+    // (4 + (8 x 2)) / ((-7 + 4) x (-9 + 11)), less, + 15 + 4 = 22, with
+    // the keys the page prints, read from left to right.
+    const m = calculator();
+    assert.equal(calcKeys(m, '7 +/- + 4 ='), '-    3');
+    calcKeys(m, 'SM');
+    assert.equal(calcMemory(m), '01 00 00 03');
+    assert.equal(calcKeys(m, 'CL 9 +/- + 11 ='), '     2');
+    // MM multiplies the memory by the display and leaves the display.
+    assert.equal(calcKeys(m, 'MM'), '     2');
+    assert.equal(calcMemory(m), '01 00 00 06');
+    assert.equal(calcKeys(m, 'CL 8 x 2 + 4 ='), '    20');
+    assert.equal(calcKeys(m, ': RM'), '-    6');
+    assert.equal(calcKeys(m, '='), '-    3');
+    assert.equal(calcKeys(m, '+/- SM CL 15'), '    15');
+    // AM adds the display to the memory and leaves the display.
+    assert.equal(calcKeys(m, 'AM'), '    15');
+    assert.equal(calcKeys(m, 'CL 4 AM'), '     4');
+    assert.equal(calcKeys(m, 'RM'), '    22');
+    // "CL Azzera il display [...] Non azzera la memoria." "Per azzerare la
+    // memoria è sufficiente premere i due tasti: CL SM".
+    assert.equal(calcKeys(m, 'CL'), '     0');
+    assert.equal(calcKeys(m, 'RM'), '    22');
+    assert.equal(calcKeys(m, 'CL SM 5 RM'), '     0');
+    // After AM and MM, as after =, a digit goes after the number shown.
+    assert.equal(calcKeys(m, '3 AM 5'), '    35');
+});
+
+test('Calcolatrice elettronica shows OVR for a result over 99999 and Error for a division by 0, and CL clears them; the memory keys say nothing and leave the memory\'s digits as they were, its sign\'s byte halved', () => {
+    for (const [keys, result] of [['99999 + 1 =', 'ovr   '], ['99999 +/- - 1 =', 'ovr   '], ['99999 + 0 =', ' 99999'],
+        ['316 x 316 =', ' 99856'], ['317 x 316 =', 'ovr   '], ['99999 x 99999 =', 'ovr   '],
+        ['5 : 0 =', ' Error'], ['0 : 0 =', ' Error'], ['0 : 7 =', '     0'],
+        // The product's check looks at all four of its bytes: 4096 x 4096
+        // is 2^24, nothing in the three below.
+        ['4096 x 4096 =', 'ovr   '],
+        // The divisor's check for 0 looks at its digits, not its sign: a
+        // divisor of d0000, whose low two bytes are 0, divides, and -0 does
+        // not.
+        ['50000 : 10000 =', '     5'], ['5 : 0 +/- =', ' Error']]) {
+        const m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+        assert.equal(calcKeys(m, 'CL'), '     0', keys);
+        assert.equal(calcKeys(m, '2 + 3 ='), '     5', keys);
+    }
+    // "Notare che le operazioni sulla memoria non danno segnalazioni di
+    // errore e quindi bisogna usare una certa cautela."
+    for (const keys of ['CL 1 AM', 'CL 2 MM']) {
+        const m = calculator();
+        calcKeys(m, '99999 SM');
+        assert.equal(calcKeys(m, keys), keys === 'CL 1 AM' ? '     1' : '     2');
+        assert.equal(calcMemory(m), '00 09 99 99', keys);
+    }
+    // The memory's sign's byte is halved, as every operation halves the
+    // display's: a negative memory comes back positive, and one whose
+    // byte +/- twice made 2 comes back negative.
+    for (const [before, keys, memory] of [['99999 +/- SM', 'CL 1 +/- AM', '00 09 99 99'], ['50000 +/- SM', 'CL 3 MM', '00 05 00 00'],
+        ['99999 SM +/- +/- SM', 'CL 1 AM', '01 09 99 99']]) {
+        const m = calculator();
+        calcKeys(m, before);
+        calcKeys(m, keys);
+        assert.equal(calcMemory(m), memory, keys);
+    }
+});
+
+test('Calcolatrice elettronica computes as a model of its code does, in 24 bits, the faults included: 50 numbers keyed for each of + - x and :', () => {
+    // Numbers chosen with a seeded generator: multiples of 256, numbers
+    // near 99999 and 65536, small ones and any, of either sign.
+    let seed = 95;
+    const random = (n) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return Math.floor((seed / 2147483648) * n);
+    };
+    const number = () => {
+        const kind = random(6);
+        const n = [256 * random(391), random(100000), random(1000), 99999 - random(50), 65536 + random(200), random(10)][kind];
+        return random(2) ? -n : n;
+    };
+    const kinds = { ovr: 0, error: 0, out: 0, hidden: 0 };
+    for (const op of ['+', '-', 'x', ':']) {
+        for (let i = 0; i < 50; i++) {
+            const a = number();
+            const b = op === ':' && random(8) === 0 ? 0 : number();
+            const expected = calcModel(a, op, b);
+            const m = calculator();
+            assert.equal(calcKeys(m, `${calcNumber(a)} ${op} ${calcNumber(b)} =`), expected, `${a} ${op} ${b}`);
+            if (expected === 'ovr   ') kinds.ovr++;
+            if (expected === ' Error') kinds.error++;
+            // Where a sum differs from the right one.
+            const right = op === '+' ? a + b : op === '-' ? a - b : null;
+            if (right !== null && expected !== 'ovr   ') {
+                if (Math.abs(right) > 99999) kinds.hidden++;
+                else if (expected !== (right < 0 ? '-' : ' ') + String(Math.abs(right)).padStart(5, ' ')) kinds.out++;
+            }
+        }
+    }
+    // The cases reach every outcome the model has: with this seed 49 OVR,
+    // 6 Error, 13 sums wrong by the lost carry and 14 let through over
+    // 99999.
+    assert.deepEqual(kinds, { ovr: 49, error: 6, out: 13, hidden: 14 });
+});
+
+test('Calcolatrice elettronica is 256 out where a number in a sum is negative and a multiple of 256, as its negation loses a carry', () => {
+    for (const [keys, result] of [
+        ['256 +/- + 1 =', '-  511'],
+        ['1 - 257 =', '-    0'],
+        ['1000 - 1256 =', '-    0'],
+        ['512 +/- + 1000 =', '   232'],
+        ['256 +/- - 1 =', '-  513'],
+        ['0 +/- - 0 =', '-  256'],
+        // Two such cancel: -256 + 0 is right.
+        ['256 +/- + 0 =', '-  256'],
+        // Products and quotients are of the magnitudes, and are right.
+        ['256 +/- x 1 =', '-  256'],
+        ['512 +/- : 2 =', '-  256'],
+    ]) {
+        const m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica lets a sum from 131072 to 1048575 through with no OVR, showing its last five digits and keeping the sixth', () => {
+    let m = calculator();
+    assert.equal(calcKeys(m, '99999 + 99999 ='), ' 99998');
+    assert.deepEqual([...m.cpu.memory.slice(0x21, 0x24)], [0x19, 0x99, 0x98]);
+    assert.equal(calcKeys(m, '- 99999 ='), ' 99999');
+    for (const [keys, result] of [['70000 + 70000 =', ' 40000'], ['65536 + 65536 =', ' 31072'], ['65535 + 65535 =', 'ovr   '],
+        ['65536 + 65535 =', 'ovr   '], ['99999 +/- - 99999 =', '-99998'], ['50000 + 50000 =', 'ovr   '],
+        // With a sixth digit keyed after a result, up to 1048575, $0FFFFF,
+        // the last a high byte under $10 lets through.
+        ['1 x 1 = 99999 + 99999 =', ' 99998'], ['9 x 1 = 48576 + 99999 =', ' 48575'], ['9 x 1 = 48577 + 99999 =', 'ovr   ']]) {
+        m = calculator();
+        assert.equal(calcKeys(m, keys), result, keys);
+    }
+});
+
+test('Calcolatrice elettronica divides again when the quotient is over 99999, what was left over in front of the quotient: by 1 for ever, the digits dark, until RES; by 2 to 9 it may end, with the quotient or with a number that is none, or not', () => {
+    // The quotient's check at $024B goes back to $0229, the start of the
+    // division, and not to $0227, SEC and RTS, which would show OVR. What
+    // it divides then is the 48 bits at $16-$1B: what was left over, at
+    // $16-$18, in front of the quotient, at $19-$1B.
+    const m = calculator();
+    calcKeys(m, '99999 + 99999 = : 1 =');
+    for (let second = 0; second < 10; second++) {
+        tick(m, 1e6);
+        assert.ok(m.cpu.PC >= 0x0200 && m.cpu.PC < 0x0269, m.cpu.PC.toString(16));
+    }
+    assert.equal(calcSeen(m), '      ');
+    m.res();
+    tick(m, 100000);
+    assert.equal(m.cpu.memory[0x1f], 0x0f, 'the division pending');
+    assert.match(calcSeen(m), /^[0-9A-F]{6}$/);
+    // A quotient of 99999 or less from such a number is right, and one of
+    // 100000, the first the check refuses, divides for ever too.
+    const n = calculator();
+    assert.equal(calcKeys(n, '99999 + 99999 = : 2 ='), ' 99999');
+    const edge = calculator();
+    calcKeys(edge, '1 x 1 = 00000 : 1 =');
+    tick(edge, 1e6);
+    assert.ok(edge.cpu.PC >= 0x0200 && edge.cpu.PC < 0x0269, edge.cpu.PC.toString(16));
+    assert.equal(calcSeen(edge), '      ');
+    // Nothing left over: the quotient is divided again, and 200000 : 2
+    // ends at 50000 in a second round, 800000 : 2 in a fourth.
+    assert.equal(calcKeys(calculator(), '2 x 1 = 00000 : 2 ='), ' 50000');
+    assert.equal(calcKeys(calculator(), '8 x 1 = 00000 : 2 ='), ' 50000');
+    // Something left over: 200003 : 2 goes on for ever, and 739061 : 3
+    // ends after eight rounds with a number that is no quotient.
+    const odd = calculator();
+    calcKeys(odd, '2 x 1 = 00003 : 2 =');
+    tick(odd, 1e6);
+    assert.ok(odd.cpu.PC >= 0x0200 && odd.cpu.PC < 0x0269, odd.cpu.PC.toString(16));
+    assert.equal(calcSeen(odd), '      ');
+    assert.equal(calcKeys(calculator(), '1 x 1 = 739061 +/- : 3 ='), '-38469');
+});
+
+test('Calcolatrice elettronica takes a key at its third look in a row, 12.6 ms after it goes down, and shows it 40.8 ms after, the digits dark between; a key down for less is lost, and one held is one press', () => {
+    let m = calculator();
+    tombolaUntil(m, [0x04e2], 100000);
+    const start = m.cpu.cycles;
+    m.keyDown('7');
+    let read = null;
+    let shownAt = null;
+    let dark = 0;
+    while (m.cpu.cycles - start < 60000) {
+        m.cpu.step();
+        if (m.cpu.PC === 0x0518 && read === null) read = m.cpu.cycles - start;
+        if (m.cpu.PC === 0x0545 && shownAt === null) {
+            shownAt = m.cpu.cycles - start;
+            dark = calcSeen(m) === '      ';
+        }
+    }
+    assert.ok(read > 12000 && read < 13300, String(read));
+    assert.ok(shownAt > 40000 && shownAt < 41600, String(shownAt));
+    assert.ok(dark, 'dark through the wait');
+    // A pass with no key is 4,218 cycles; a key must be seen three passes
+    // running before it is read.
+    for (const [hold, result] of [[6000, '     0'], [9000, '     0'], [12500, '     7'], [2e6, '     7']]) {
+        m = calculator();
+        m.keyDown('7');
+        tick(m, hold);
+        m.keyUp('7');
+        tick(m, 200000);
+        assert.equal(calcSeen(m), result, `held ${hold} cycles`);
+    }
+});
+
+test('Calcolatrice elettronica takes no key when the key seen at the last look is let go before its code is read', () => {
+    // TESTAS at $0513 sees 7 down; it is let go before GETKEY at $0518,
+    // which then gives $15, no key, and the program goes back to looking.
+    const m = calculator();
+    calcKeys(m, '12 +');
+    m.keyDown('7');
+    tombolaUntil(m, [0x0518], 2e6);
+    m.keyUp('7');
+    tick(m, 300000);
+    assert.equal(calcSeen(m), '    12');
+    assert.equal(calcKeys(m, '3 ='), '    15');
+});
+
+test('Calcolatrice elettronica: +/- pressed twice before an operation key leaves the number negative behind the display, and AM or MM with an operation pending does it into the memory', () => {
+    // +/- counts up the byte of the sign, whose bit 0 is the sign; making
+    // the number binary ($0400) shifts that byte right, so 2 becomes 1.
+    let m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- +'), '     5');
+    assert.equal(m.cpu.memory[0x20], 0x01);
+    assert.equal(calcKeys(m, '='), '     0');
+    m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- + +/-'), '     5');
+    m = calculator();
+    assert.equal(calcKeys(m, '5 +/- +/- + SM RM'), '-    5');
+    // AM: the display put aside, the pending + done, then the memory added
+    // to it, and the display put back: 5 + 3 goes into the memory, 3 shows.
+    m = calculator();
+    assert.equal(calcKeys(m, '5 + 3 AM'), '     3');
+    assert.equal(calcKeys(m, 'RM'), '     8');
+    m = calculator();
+    calcKeys(m, '2 SM CL 5 + 3 MM');
+    assert.equal(calcKeys(m, 'RM'), '    16');
+});
+
+test('Calcolatrice elettronica stops at HLT through the NMI vector its listing keys in, FE00, and the RUN that goes on is still down for AM, which does the pending operation into the memory', () => {
+    const m = calculator();
+    assert.deepEqual([...m.cpu.memory.slice(0x03fc, 0x0400)], [0x00, 0xfe, 0x6f, 0xf5]);
+    calcKeys(m, '12 + 3');
+    m.hlt();
+    tick(m, 200000);
+    // The monitor shows where it stopped, mostly in the showing of the digits.
+    assert.match(calcSeen(m), /^F[EF][0-9A-F]{4}$/);
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.equal(calcSeen(m), '     3');
+    // RUN is AM to the program, as at its start: 12 + 3 is done into the
+    // memory, and nothing is left pending.
+    assert.equal(calcMemory(m), '00 00 00 15');
+    assert.equal(m.cpu.memory[0x1f], 0);
+    assert.equal(calcKeys(m, '='), '     3');
+    assert.equal(calcKeys(m, 'RM'), '    15');
+});
+
+test('Calcolatrice elettronica runs all its instructions but twelve NOPs and the SEC and RTS at 0227, never runs the vectors at 03FC-03FF, reads nowhere that nothing answers, reads the keys with Port A an input, and adds in decimal only to make the digits', () => {
+    const m = boardWith(CALCOLATRICE);
+    const run = new Set();
+    const outside = new Set();
+    const decimal = new Set();
+    let keysAsOutput = 0;
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        run.add(m.cpu.PC);
+        if (m.cpu.flags.D && [0x65, 0x69, 0x75, 0x79, 0xe5, 0xe9, 0xf5, 0xf9].includes(m.cpu.memory[m.cpu.PC])) decimal.add(m.cpu.PC);
+        return step();
+    };
+    const read = m.cpu.read.bind(m.cpu);
+    m.cpu.read = (address) => {
+        if (!(address < 0x0800 || (address >= 0xfd00 && address <= 0xfd03) || address >= 0xfe00)) outside.add(address);
+        if (address === 0xfd00 && run.has(0x04dc) && !m.pia.portAInput) keysAsOutput++;
+        return read(address);
+    };
+    runFrom(m, '04dc');
+    calcKeys(m, 'CL SM 7 +/- + 4 = SM CL 9 +/- + 11 = MM CL 8 x 2 + 4 = : RM = +/- SM CL 15 AM CL 4 AM RM');
+    calcKeys(m, 'CL 99999 x 2 = CL 5 : 0 = CL 19 : 5 = 123456 - 1 = CL 12 + 34 x 5 : 6 = AM MM');
+    // Results whose high byte is 1, and 1 86, which each check compares
+    // byte by byte with 99999, 01 86 9F.
+    calcKeys(m, 'CL 300 x 300 = CL 2 x 49995 = CL 50000 + 50000 = CL 99990 + 1 = CL 99999 + 99999 = : 2 =');
+    // Only the monitor's showing writes Port A as an output, and the
+    // program makes it an input with the mode word $98 before each look.
+    assert.equal(keysAsOutput, 0);
+    assert.deepEqual([...outside], []);
+    // $0326, the binary number made decimal digits, is the one routine in
+    // decimal mode; every other that adds starts with CLD.
+    assert.deepEqual([...decimal].sort(), [0x0347, 0x0355]);
+    const three = new Set([0x20, 0x4c, 0x8d, 0x99, 0xb9, 0x79]);
+    const one = new Set([0x0a, 0x18, 0x38, 0x48, 0x4a, 0x60, 0x68, 0x88, 0x8a, 0x98, 0xaa, 0xca, 0xd8, 0xe8, 0xea, 0xf8]);
+    // $0227 is the division's answer to a divisor of 0, which $0644 has
+    // already refused with Error.
+    const nops = [];
+    for (let at = 0x0200; at <= 0x065f;) {
+        if (at === 0x0227) {
+            assert.ok(!run.has(0x0227) && !run.has(0x0228));
+            at = 0x0229;
+            continue;
+        }
+        if (at === 0x03fc) {
+            for (let v = 0x03fc; v < 0x0400; v++) assert.ok(!run.has(v), 'a vector byte run');
+            at = 0x0400;
+            continue;
+        }
+        const op = m.cpu.memory[at];
+        if (op === 0xea && !run.has(at)) nops.push(at.toString(16));
+        else assert.ok(run.has(at), `${at.toString(16)} not run`);
+        at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
+    }
+    assert.deepEqual(nops, ['3fa', '3fb', '455', '456', '457', '4ac', '4ad', '4ae', '594', '5a1', '5a2', '5a3']);
+});
+
+// ---- La corsa dei cavalli --------------------------------------------------
+
+const CAVALLI = 'corsa-dei-cavalli-0200.hex';
+/**
+ * The three horses' places, top, middle and bottom bar, as signed numbers:
+ * -1 before the start, 0 to 5 the digits from the left, 6 the seventh
+ * digit off the right for the moment before a lap, and below 0 a lap or
+ * more behind the leader.
+ */
+const cavalliPlaces = (m) => [...m.cpu.memory.slice(0x83, 0x86)].map((b) => (b << 24) >> 24);
+/** The showings of the displays to each horse's next step, and whether it is broken. */
+const cavalliPaces = (m) => [...m.cpu.memory.slice(0x8c, 0x8f)];
+const cavalliBroken = (m) => [...m.cpu.memory.slice(0x89, 0x8c)];
+/** The six digits' patterns as the program keeps them, $7C-$81. */
+const cavalliTrack = (m) => [...m.cpu.memory.slice(0x7c, 0x82)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+const cavalliOver = (m) => m.cpu.memory[0x8f] >= 0x80;
+/** Steps until PC is one of `pcs`, and gives the cycles it took; fails past `max` and at a halt. */
+function cavalliUntil(m, pcs, max = 4e7) {
+    const start = m.cpu.cycles;
+    while (m.cpu.cycles - start < max) {
+        m.cpu.step();
+        if (pcs.includes(m.cpu.PC)) return m.cpu.cycles - start;
+    }
+    return assert.fail(`none of ${pcs.map((pc) => pc.toString(16))} in ${max} cycles, PC ${m.cpu.PC.toString(16)}`);
+}
+/**
+ * The race, from the program's first instruction, with the random
+ * routine's five bytes at $92-$96 set to `seed` if given. The emulator
+ * clears them at power-on, and the program never sets them.
+ */
+function cavalli(seed, patch = {}) {
+    const m = boardWith(CAVALLI, patch);
+    if (seed) m.cpu.memory.set(seed, 0x92);
+    m.cpu.PC = 0x0200;
+    return m;
+}
+/**
+ * Runs a race to its end. Before each horse's step reads the keys, at
+ * $029F, `held(horse, m)` gives the keys to have down then, and they stay
+ * down until the next step's read. Gives the steps, each the horse, its
+ * place, its pace and whether it is broken after it, and the cycles the
+ * race took; or the first `most` steps of it.
+ */
+function cavalliRace(m, held = () => [], most = Infinity) {
+    const start = m.cpu.cycles;
+    const steps = [];
+    let down = [];
+    while (!cavalliOver(m) && steps.length < most) {
+        // A race left alone is some 31 million cycles; a defect that keeps
+        // it from ending fails here, not by running for ever.
+        if (m.cpu.cycles - start > 1e8) assert.fail(`no end to the race in 1e8 cycles, ${steps.length} steps`);
+        cavalliUntil(m, [0x029f, 0x020b]);
+        if (m.cpu.PC !== 0x029f) {
+            m.cpu.step();
+            continue;
+        }
+        const horse = m.cpu.memory[0x99];
+        const keys = held(horse, m);
+        for (const key of down) if (!keys.includes(key)) m.keyUp(key);
+        for (const key of keys) if (!down.includes(key)) m.keyDown(key);
+        down = keys;
+        cavalliUntil(m, [0x022a]);
+        steps.push({ horse, place: cavalliPlaces(m)[horse], pace: cavalliPaces(m)[horse], broken: cavalliBroken(m)[horse] });
+    }
+    for (const key of down) m.keyUp(key);
+    return { steps, cycles: m.cpu.cycles - start };
+}
+/** The random routine at $02C5 as a model: the five bytes after it, and the number it gives. */
+function cavalliRandom(bytes) {
+    const [b92, , , b95, b96] = bytes;
+    const first = b92 + b95 + 1;
+    const value = ((first & 0xff) + b96 + (first >> 8)) & 0xff;
+    return { bytes: [value, ...bytes.slice(0, 4)], value };
+}
+
+test('La corsa dei cavalli starts at 0200 with its three horses off the left, and moves them a digit at a time, together at first, a step each 128 showings', () => {
+    // "utilizza i tre segmenti paralleli di ogni cifra come se fossero dei
+    // 'cavalli' in corsa": the top, middle and bottom bars.
+    const m = cavalli();
+    assert.equal(cavalliUntil(m, [0x020b]), 263);
+    assert.equal(cavalliTrack(m), '80 80 80 80 80 80');
+    assert.deepEqual(cavalliPlaces(m), [-1, -1, -1]);
+    assert.deepEqual(cavalliPaces(m), [0x80, 0x80, 0x80]);
+    // A showing of the six digits and a look at the keys, 4,236 cycles,
+    // and the first step after 128 of them, from the bottom horse up.
+    assert.equal(cavalliUntil(m, [0x020b]), 4236);
+    assert.equal(cavalliUntil(m, [0x0231]) + 4236 + 263, 542439);
+    assert.equal(m.cpu.X, 2);
+    cavalliUntil(m, [0x020b]);
+    assert.equal(cavalliTrack(m), 'c9 80 80 80 80 80');
+    assert.deepEqual(cavalliPlaces(m), [0, 0, 0]);
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0x49, 0, 0, 0, 0, 0]);
+    // As the page has it, AD 0200 RUN.
+    const page = boardWith(CAVALLI);
+    runFrom(page, '0200');
+    tick(page, 500000);
+    assert.deepEqual(page.getDisplay(), [0x49, 0, 0, 0, 0, 0]);
+});
+
+test('La corsa dei cavalli left alone: each horse slows by 0 or 1 showing a step and never breaks; the leader laps at the seventh digit, the 1 of the barrier lights for the last lap, and the race stops at it, 54 steps on', () => {
+    const m = cavalli();
+    const laps = [];
+    const race = cavalliRace(m, (horse, board) => {
+        laps.push(board.cpu.memory[0x8f]);
+        return [];
+    });
+    // From RAM as the emulator clears it: the bottom horse, in 31.2 s.
+    assert.equal(race.cycles, 31212653);
+    assert.deepEqual(cavalliPlaces(m), [4, 2, 5]);
+    assert.equal(race.steps.filter(({ horse }) => horse === 2).length, 54);
+    const last = [0x80, 0x80, 0x80];
+    for (const { horse, pace, broken } of race.steps) {
+        assert.equal(broken, 0);
+        assert.ok(pace - last[horse] === 0 || pace - last[horse] === 1, `${pace} after ${last[horse]}`);
+        last[horse] = pace;
+    }
+    // Eight laps: the program counts them down from 8 at each wrap, and at
+    // 0 lights the barrier, bars b and c of the right-hand digit; the
+    // winner's step takes the count on to FF, and the race is over.
+    assert.deepEqual([...new Set(laps)], [8, 7, 6, 5, 4, 3, 2, 1, 0, 0xff]);
+    assert.equal(m.cpu.memory[0x8f], 0xff);
+    assert.equal(cavalliTrack(m), '80 80 c0 80 81 8e');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0x40, 0, 0x01, 0x0e]);
+    // Then it only shows them: no key does anything until RES.
+    for (const key of ['6', 'c', '4', 'Enter', 'f']) press(m, key);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0x40, 0, 0x01, 0x0e]);
+    assert.equal(cavalliTrack(m), '80 80 c0 80 81 8e');
+});
+
+test('La corsa dei cavalli whips a horse with any key of its column, read at its step: 6, D and REG the top horse, 5, C and RUN the middle, 4, B and + the bottom, where the page has +, 4 and C for top, middle and bottom', () => {
+    // "la frusta è rappresentata dai tasti [+] per il cavallo in alto, [4]
+    // per quello di mezzo e [C] per quello in basso". TESTAS gives the
+    // column bits of the keys down in any row, and each horse looks at one:
+    // 01, 02 and 04 at $02F0.
+    const whips = { 6: 0, d: 0, r: 0, 5: 1, c: 1, Enter: 1, 4: 2, b: 2, '+': 2 };
+    for (const key of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) {
+        const m = cavalli();
+        m.keyDown(key);
+        const whipped = [];
+        for (let step = 0; step < 3; step++) {
+            cavalliUntil(m, [0x029f]);
+            const horse = m.cpu.memory[0x99];
+            cavalliUntil(m, [0x02ac]);
+            if (m.cpu.Y === 0xfe) whipped.push(horse);
+            else assert.equal(m.cpu.Y, 0xff);
+        }
+        assert.deepEqual(whipped, key in whips ? [whips[key]] : [], key);
+    }
+    // A step whipped makes the next one 1 or 0 showings sooner, where left
+    // alone it is 0 or 1 later: held through a race, the top horse wins.
+    const m = cavalli();
+    const race = cavalliRace(m, () => ['6']);
+    const last = [0x80, 0x80, 0x80];
+    for (const { horse, pace, broken } of race.steps.slice(0, 30)) {
+        assert.equal(broken, 0);
+        assert.ok(pace - last[horse] === (horse === 0 ? -1 : 0) || pace - last[horse] === (horse === 0 ? 0 : 1));
+        last[horse] = pace;
+    }
+    assert.equal(cavalliPlaces(m)[0], 5);
+    assert.ok(race.cycles < 31212653);
+});
+
+test('La corsa dei cavalli reads a horse\'s key only at its step: a press between two steps is lost, so held is best where the page says to press again and again', () => {
+    // "Pigiando ripetutamente ognuno di questi tasti [...] si accelera
+    // l'andatura del rispettivo cavallo." Here 6 goes down just after each
+    // step of the top horse and up 10,000 cycles before the next: some 0.5
+    // s down in each 0.54, and never at a step.
+    const alone = cavalliRace(cavalli());
+    const m = cavalli();
+    const steps = [];
+    let horse;
+    let up = Infinity;
+    const start = m.cpu.cycles;
+    while (steps.length < 40) {
+        // Forty steps are some 8 million cycles of a race that has not ended.
+        if (cavalliOver(m) || m.cpu.cycles - start > 4e7) assert.fail(`${steps.length} steps, race over ${cavalliOver(m)}`);
+        m.cpu.step();
+        if (m.cpu.cycles >= up) {
+            m.keyUp('6');
+            up = Infinity;
+        }
+        if (m.cpu.PC === 0x029f) horse = m.cpu.memory[0x99];
+        if (m.cpu.PC !== 0x022a || horse === undefined) continue;
+        steps.push({ horse, place: cavalliPlaces(m)[horse], pace: cavalliPaces(m)[horse], broken: cavalliBroken(m)[horse] });
+        if (horse === 0) {
+            m.keyDown('6');
+            up = m.cpu.cycles + cavalliPaces(m)[0] * 4236 - 10000;
+        }
+        horse = undefined;
+    }
+    assert.deepEqual(steps, alone.steps.slice(0, 40));
+});
+
+test('La corsa dei cavalli breaks a horse whipped below the pace it starts at, by bits 3-5 of a random number against its pace\'s; broken, it slows by 1 or 2 a step, whipped by 2 or 3, until a random number has bits 2-5 clear', () => {
+    // "se lo si frusta troppo [...] potrebbe come si dice in gergo
+    // 'rompere' e attardarsi nella corsa invece di accelerare". Each case
+    // runs a step's code from $0279, the step's look at whether the horse
+    // is broken, to $022A, the next horse, against a model of the code.
+    const m = cavalli();
+    cavalliUntil(m, [0x0231]);
+    let bytes = [0x12, 0x34, 0x56, 0x78, 0x9a];
+    let seen = { broke: 0, mended: 0, kept: 0, never: 0 };
+    for (let pace = 0; pace < 256; pace++) {
+        for (const broken of [0x00, 0xff]) {
+            for (const whip of [false, true]) {
+                m.cpu.memory.set(bytes, 0x92);
+                m.cpu.memory[0x8c] = pace;
+                m.cpu.memory[0x89] = broken;
+                m.cpu.memory[0x99] = 0;
+                m.cpu.Y = 0;
+                m.cpu.PC = 0x0279;
+                if (whip) m.keyDown('6');
+                cavalliUntil(m, [0x022a], 2000);
+                if (whip) m.keyUp('6');
+                // The model: a look at mending, if broken; a look at
+                // breaking, if not broken or mended; then the pace.
+                let now = broken;
+                let draw = cavalliRandom(bytes);
+                if (now) {
+                    if ((draw.value & 0x3c) === 0) {
+                        now = 0;
+                        seen.mended++;
+                    } else seen.kept++;
+                    bytes = draw.bytes;
+                    draw = cavalliRandom(bytes);
+                }
+                if (!now) {
+                    if (pace < 0x80 && (pace & 0x38) < (draw.value & 0x38)) {
+                        now = 0xff;
+                        seen.broke++;
+                    } else if (pace < 0x80) seen.never += (pace & 0x38) === 0x38;
+                    bytes = draw.bytes;
+                }
+                draw = cavalliRandom(bytes);
+                bytes = draw.bytes;
+                const change = ((whip ? 0xfe : 0xff) ^ now) + 1 + (draw.value & 1);
+                const next = (pace + change) & 0xff;
+                const at = `pace ${pace}, broken ${broken}, whip ${whip}`;
+                assert.equal(m.cpu.memory[0x89], now, at);
+                assert.deepEqual([...m.cpu.memory.slice(0x92, 0x97)], bytes, at);
+                assert.equal(m.cpu.memory[0x8c], next, at);
+                assert.equal(m.cpu.memory[0x86], next, at);
+                // 0 or 1 later alone, 1 or 0 sooner whipped; broken, 1 or 2
+                // later alone and 2 or 3 whipped.
+                const by = ((next - pace + 128) & 0xff) - 128;
+                assert.ok(now ? (whip ? by === 2 || by === 3 : by === 1 || by === 2) : (whip ? by === -1 || by === 0 : by === 0 || by === 1), at);
+            }
+        }
+    }
+    assert.ok(seen.broke > 50 && seen.mended > 5 && seen.kept > 200, JSON.stringify(seen));
+    // Held through a race the top horse breaks, from cleared RAM first at
+    // a pace of 74 showings, where one draw in eight breaks it.
+    const held = cavalliRace(cavalli(), () => ['6']).steps.filter(({ horse }) => horse === 0);
+    const first = held.findIndex(({ broken }) => broken);
+    assert.equal(held[first - 1].pace, 0x74);
+});
+
+test('La corsa dei cavalli reads its keys with Port A an output: on the emulator, which gives the keys, the whip works; on a stand-in that gives Port A\'s latch, no key changes the race', () => {
+    // It writes the mode word 89 at the top of every pass and calls TESTAS
+    // without 99 (#88). What a real 8255A gives back there is not known.
+    // The latch then holds the right-hand digit's pattern, whose low three
+    // bits are low unless the top horse or the barrier is there: the keys
+    // read as down.
+    const latched = (patch) => {
+        const m = cavalli(undefined, patch);
+        const read = m._readPIA.bind(m);
+        m._readPIA = (addr) => ((addr & 3) === 0 && !(m.pia.control & 0x10) ? m.pia.portA : read(addr));
+        return m;
+    };
+    const alone = cavalliRace(latched(), () => [], 60);
+    for (const key of ['6', 'c', '4']) assert.deepEqual(cavalliRace(latched(), () => [key], 60), alone, key);
+    for (const key of ['6', 'c', '4']) assert.notDeepEqual(cavalliRace(cavalli(), () => [key], 60).steps, cavalliRace(cavalli(), () => [], 60).steps, key);
+    // There every horse is whipped at every step but where its bar or the
+    // barrier is lit on the right-hand digit: from the start each goes
+    // faster, and within 40 steps they break.
+    assert.ok(alone.steps.slice(0, 18).every(({ pace }) => pace < 0x80));
+    assert.ok(alone.steps.slice(0, 40).some(({ broken }) => broken));
+});
+
+test('La corsa dei cavalli stops at HLT, and the RUN that takes it up again goes on with the race as it was', () => {
+    const alone = cavalli();
+    cavalliRace(alone);
+    for (const at of [5e6, 12345678]) {
+        const m = boardWith(CAVALLI);
+        runFrom(m, '0200');
+        tick(m, at);
+        const before = [cavalliTrack(m), cavalliPlaces(m), cavalliPaces(m), m.cpu.memory[0x8f]];
+        m.hlt();
+        tick(m, 200000);
+        // The address digits show where it stopped, in DD or the program.
+        assert.match(shown(m), /^(FF[34]|02[0-2])/);
+        press(m, 'Enter');
+        assert.deepEqual([cavalliTrack(m), cavalliPlaces(m), cavalliPaces(m), m.cpu.memory[0x8f]], before);
+        const end = m.cpu.cycles + 1e8;
+        while (!cavalliOver(m)) {
+            if (m.cpu.cycles > end) assert.fail('no end to the race after RUN');
+            m.cpu.step();
+        }
+        assert.deepEqual(cavalliPlaces(m), cavalliPlaces(alone));
+        assert.equal(cavalliTrack(m), cavalliTrack(alone));
+    }
+});
+
+test('La corsa dei cavalli draws its numbers from five bytes at $92-$96 that it never sets: the same race from the same RAM, another after RES; its routine at $02C5 is the one Il gioco del 21 borrows at $03EC, and ends 10 F9 60', () => {
+    const m = boardWith(CAVALLI);
+    const twentyOne = listing('gioco-del-21-0200.hex')[0].bytes;
+    assert.deepEqual([...m.cpu.memory.slice(0x02c5, 0x02d5)], twentyOne.slice(0x03ec - 0x0200, 0x03fc - 0x0200));
+    assert.deepEqual([...m.cpu.memory.slice(0x02d5, 0x02d8)], [0x10, 0xf9, 0x60]);
+    // SEC, $92 + $95 + $96 with the carries, to $91, and $91-$95 moved up a
+    // byte to $92-$96: the model above, from any five bytes.
+    let bytes = [0, 0, 0, 0, 0];
+    for (let n = 0; n < 2000; n++) {
+        m.cpu.memory.set(bytes, 0x92);
+        m.cpu.SP = 0xff;
+        m.cpu.PC = 0x02c5;
+        cavalliUntil(m, [0x02d7], 200);
+        const draw = cavalliRandom(bytes);
+        assert.equal(m.cpu.A, draw.value);
+        assert.deepEqual([...m.cpu.memory.slice(0x92, 0x97)], draw.bytes);
+        bytes = n % 7 ? draw.bytes : draw.bytes.map((b, i) => (b * 31 + n + i) & 0xff);
+    }
+    // From the same RAM the same race; after it, RES and AD 0200 RUN
+    // another, from where the numbers stopped.
+    const first = boardWith(CAVALLI);
+    runFrom(first, '0200');
+    const one = cavalliRace(first);
+    assert.deepEqual(cavalliRace(cavalli()).steps, one.steps);
+    first.res();
+    runFrom(first, '0200');
+    assert.notDeepEqual(cavalliRace(first).steps, one.steps);
+    // Left alone, the race is the five bytes': three sets, three winners.
+    const winners = [1, 2, 3].map((n) => {
+        const board = cavalli([n * 37, n * 11, n * 101, n * 7, n * 53].map((b) => b & 0xff));
+        cavalliRace(board);
+        return cavalliPlaces(board).indexOf(5);
+    });
+    assert.deepEqual(winners, [2, 0, 1]);
+});
+
+test('La corsa dei cavalli runs every instruction in a race with a horse held to the whip, and never reads $02D8', () => {
+    const m = cavalli();
+    const run = new Set();
+    const read = new Set();
+    const step = m.cpu.step.bind(m.cpu);
+    m.cpu.step = () => {
+        run.add(m.cpu.PC);
+        return step();
+    };
+    m.cpu.onRead(0x02d8, 0x02d8, (addr) => {
+        read.add(addr);
+        return 0x00;
+    });
+    const race = cavalliRace(m, () => ['6']);
+    assert.ok(race.steps.some(({ broken }) => broken));
+    const three = new Set([0x20, 0x4c, 0x8d, 0xb9, 0xbd, 0x99, 0x3d]);
+    const one = new Set([0x18, 0x38, 0x60, 0x88, 0x98, 0xc8, 0xca, 0xd8, 0xe8]);
+    for (let at = 0x0200; at <= 0x02d7;) {
+        const op = m.cpu.memory[at];
+        assert.ok(run.has(at), `${at.toString(16)} not run`);
+        at += three.has(op) ? 3 : one.has(op) ? 1 : 2;
+    }
+    assert.equal(read.size, 0);
+});
+
+// ---- Tiro al bersaglio -----------------------------------------------------
+
+const TIRO = 'tiro-al-bersaglio-0200.hex';
+
+/**
+ * The game from its first instruction, as RUN at 0200 starts it, pass by
+ * pass: a pass begins where the program makes Port A an output, at $0257,
+ * and lights the six digits once. `plan` holds keys as [from, to, key],
+ * down from the pass `from` to the pass `to`. Gives back the board and, for
+ * each pass, the six patterns written to Port A, left to right, the cycles
+ * it took, and $D0-$D7 and the score at $F9 as it began.
+ */
+function tiroPasses(passes, plan = [], m = boardWith(TIRO)) {
+    const seen = [];
+    let patterns = [];
+    const write = m.cpu.write.bind(m.cpu);
+    m.cpu.write = (address, value) => {
+        if (address === 0xfd00) patterns.push(value);
+        return write(address, value);
+    };
+    if (!plan.started) m.cpu.PC = 0x0200;
+    tombolaUntil(m, [0x0257]);
+    for (let pass = 0; pass < passes; pass++) {
+        for (const [from, to, key] of plan) {
+            if (pass === from) m.keyDown(key);
+            if (pass === to) m.keyUp(key);
+        }
+        const state = [...m.cpu.memory.slice(0xd0, 0xd8)];
+        const score = m.cpu.memory[0xf9];
+        patterns = [];
+        const cycles = tombolaUntil(m, [0x0257, 0x02a3]);
+        // X counts 5 to 0, and digit 5 is the rightmost.
+        seen.push({ patterns: patterns.reverse(), cycles, state, score, end: m.cpu.PC === 0x02a3 });
+        if (m.cpu.PC === 0x02a3) break;
+    }
+    m.cpu.write = write;
+    return { m, seen };
+}
+/** Where a pattern stands among the six, left to right, or -1. */
+const tiroAt = (patterns, pattern) => patterns.indexOf(pattern);
+
+test('Tiro al bersaglio starts at 0200 with the six digits dark, and its target comes in at the right and goes off past the leftmost digit, as the page says', () => {
+    // "un bersaglio mobile che parte dalla destra del display per poi
+    // 'sparire' al di là dell'ultima cifra a sinistra".
+    const m = boardWith(TIRO);
+    runFrom(m, '0200');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
+    // From RAM as the emulator clears it the first target is 9 digits off
+    // the right, the program's digit 9, and steps every 13 passes, after a
+    // first wait of 256 from the cleared count at $D4.
+    const { seen } = tiroPasses(380);
+    const where = seen.map(({ patterns }) => tiroAt(patterns, 0x21));
+    assert.equal(where.slice(0, 294).filter((at) => at >= 0).length, 0);
+    const steps = [];
+    for (let pass = 1; pass < where.length; pass++) if (where[pass] !== where[pass - 1]) steps.push([pass, where[pass]]);
+    assert.deepEqual(steps, [[294, 5], [307, 4], [320, 3], [333, 2], [346, 1], [359, 0], [372, -1]]);
+    // The target is the top bar and the upper left one, a and f, and every
+    // other digit is dark.
+    for (const { patterns } of seen.slice(294, 372)) assert.deepEqual(patterns.filter((p) => p !== 0), [0x21]);
+    // A pass is 12,751 or 12,752 cycles, about 12.75 ms; ten cycles more
+    // where the target steps, and 107 where a new one is made.
+    const cycles = new Map();
+    for (const pass of seen.slice(1)) cycles.set(pass.cycles, (cycles.get(pass.cycles) ?? 0) + 1);
+    assert.deepEqual([...cycles].sort((a, b) => a[0] - b[0]), [[12751, 296], [12752, 72], [12761, 4], [12762, 6], [12858, 1]]);
+});
+
+test('Tiro al bersaglio makes each target 8 to 11 digits from the left, three to six steps before it shows, stepping every 12 to 15, 28 to 31, 44 to 47 or 60 to 63 passes', () => {
+    // The program's own code from $0215 to $0222, made to run 2,048 times:
+    // a number from the routine at $02B6, its low six bits and $0C the
+    // passes to a step, and of those the bits of $0B the start.
+    const m = boardWith(TIRO);
+    const speeds = new Set();
+    const starts = new Set();
+    for (let i = 0; i < 2048; i++) {
+        m.cpu.PC = 0x0215;
+        m.cpu.SP = 0xff;
+        tombolaUntil(m, [0x0222], 500);
+        const [speed, start] = [m.cpu.memory[0xd3], m.cpu.memory[0xd2]];
+        speeds.add(speed);
+        starts.add(start);
+        assert.equal(start, speed & 0x0b);
+    }
+    const expected = [];
+    for (const high of [0x00, 0x10, 0x20, 0x30]) for (let low = 0x0c; low <= 0x0f; low++) expected.push(high | low);
+    assert.deepEqual([...speeds].sort((a, b) => a - b), expected);
+    assert.deepEqual([...starts].sort((a, b) => a - b), [8, 9, 10, 11]);
+    // The rightmost digit is the program's 5, so a target shows 3 to 6
+    // steps after it is made: the first from cleared RAM, at 9, after 4.
+    const { seen } = tiroPasses(300);
+    assert.equal(seen[293].state[2], 6);
+    assert.equal(seen[294].state[2], 5);
+    assert.equal(seen[294].patterns[5], 0x21);
+    // The routine is Il gioco del 21's at $03EC, and the Corsa dei cavalli's,
+    // to its DEX, with LDA $0092 before its RTS.
+    const tiro = listing(TIRO)[0].bytes;
+    const blackjack = listing('gioco-del-21-0200.hex')[0].bytes;
+    assert.deepEqual(tiro.slice(0xb6, 0xc6), blackjack.slice(0x1ec, 0x1fc));
+    assert.deepEqual(tiro.slice(0xc6, 0xcc), [0x10, 0xf9, 0xad, 0x92, 0x00, 0x60]);
+});
+
+test('Tiro al bersaglio fires at a hex key: the shot comes in on the bottom bars at the right 8 passes later, rises to the middle bar and the top bar at the last two digits, and is gone 56 passes after the key', () => {
+    // The key is read at the end of a pass, after the six digits; the shot
+    // starts at the program's digit 6, off the right, and steps every 8.
+    const { seen } = tiroPasses(140, [[40, 43, '5']]);
+    const shot = seen.map(({ patterns }) => patterns.findIndex((p) => p === 0x08 || p === 0x40 || p === 0x01));
+    assert.equal(shot.slice(0, 49).filter((at) => at >= 0).length, 0);
+    const steps = [];
+    for (let pass = 1; pass < shot.length; pass++) if (shot[pass] !== shot[pass - 1]) steps.push([pass, shot[pass]]);
+    assert.deepEqual(steps, [[49, 5], [57, 4], [65, 3], [73, 2], [81, 1], [89, 0], [97, -1]]);
+    assert.deepEqual(seen[60].patterns, [0, 0, 0, 0, 0x08, 0]);
+    assert.deepEqual(seen[85].patterns, [0, 0x40, 0, 0, 0, 0]);
+    assert.deepEqual(seen[90].patterns, [0x01, 0, 0, 0, 0, 0]);
+    assert.equal(seen[45].state[0], 0x12, 'a shot of the 20 gone');
+    // Where the shot and the target share a digit, both show: a, d and f,
+    // and at the second digit a, f and g.
+    const shared = tiroPasses(380, [[298, 301, '5']]).seen;
+    const patterns = new Set(shared.flatMap(({ patterns }) => patterns));
+    assert.ok(patterns.has(0x29) && patterns.has(0x61), [...patterns].map((p) => p.toString(16)).join(' '));
+    assert.ok(shared.every(({ score }) => score === 0));
+});
+
+test('Tiro al bersaglio has one shot at a time, fires once a press, passes over a key pressed while a shot flies, and over the function keys', () => {
+    // "si possono sparare anche in successione, ma senza sprecarli". The key
+    // read is kept at $D6, and only a key that is not the last read fires,
+    // when no shot is in flight.
+    const shots = (plan, passes = 200) => 0x13 - tiroPasses(passes, plan).m.cpu.memory[0xd0];
+    assert.equal(shots([[10, 190, '5']]), 1, 'held');
+    assert.equal(shots([[10, 13, '5'], [30, 33, '7']]), 1, 'a second key while the shot flies');
+    assert.equal(shots([[10, 13, '5'], [30, 80, '7']]), 1, 'held from then until after the shot is gone');
+    assert.equal(shots([[10, 13, '5'], [70, 73, '7']]), 2, 'after the shot is gone');
+    assert.equal(shots([[10, 13, '5'], [70, 73, '5']]), 2, 'the same key again');
+    // What fires is a change in the key the monitor reads: 7 held under 5
+    // reads as 5 until 5 is let go, and then fires, with no new press.
+    assert.equal(shots([[10, 70, '5'], [20, 190, '7']]), 2, 'a key held under another, when the other is let go');
+    for (const key of ['ArrowUp', 'ArrowDown', '+', 'Enter', 'r']) assert.equal(shots([[10, 13, key]], 30), 0, key);
+    for (const key of '0123456789abcdef') assert.equal(shots([[10, 13, key]], 30), 1, key);
+});
+
+test('Tiro al bersaglio scores only at the leftmost digit, where the shot and the target light all its segments, once a shot; then the shot goes on with the target', () => {
+    // "il proiettile [...] deve raggiungere il bersaglio mobile per colpirlo
+    // facendo accendere tutti i segmenti di quest'ultima cifra". The first
+    // target is at the leftmost digit from pass 359 to 371, and a shot is
+    // there 49 to 56 passes after its key.
+    for (const [key, scores] of [[302, false], [303, true], [322, true], [323, false]]) {
+        const { seen } = tiroPasses(380, [[key, key + 3, '5']]);
+        assert.equal(seen[seen.length - 1].score, scores ? 0x01 : 0x00, `fired at ${key}`);
+    }
+    const { seen } = tiroPasses(380, [[310, 313, '5']]);
+    const hit = seen.findIndex(({ patterns }) => patterns[0] === 0xff);
+    assert.equal(hit, 359);
+    // All of the leftmost digit's segments from then until the target goes,
+    // the score counted once, in decimal at $F9, and the shot with it.
+    for (let pass = 359; pass < 372; pass++) assert.deepEqual(seen[pass].patterns, [0xff, 0, 0, 0, 0, 0], `pass ${pass}`);
+    assert.equal(seen[360].score, 0x01);
+    assert.equal(seen[372].score, 0x01);
+    assert.deepEqual(seen[372].state.slice(1, 3), [0xff, 0xff], 'shot and target gone together');
+    // The page's 8: bit 7 lights no segment on the board, and the emulator drops it.
+    const m = boardWith(TIRO);
+    tiroPasses(360, [[310, 313, '5']], m);
+    tick(m, 5000);
+    assert.equal(m.getDisplay()[0], 0x7f);
+    // A shot that meets the target at any other digit passes through it.
+    const through = tiroPasses(380, [[298, 301, '5']]).seen;
+    assert.ok(through.some(({ patterns }) => patterns.slice(1).includes(0x29)));
+    assert.equal(through[through.length - 1].score, 0);
+});
+
+test('Tiro al bersaglio ends when the twentieth shot is gone: 0000 and the score in decimal until RUN, which starts again', () => {
+    // "I colpi a disposizione sono 20". The page does not say what comes
+    // after; the program shows the score with the monitor's SCAND1.
+    const plan = [];
+    for (let shot = 0; shot < 20; shot++) plan.push([310 + 64 * shot, 313 + 64 * shot, shot % 2 ? '7' : '5']);
+    const { m, seen } = tiroPasses(2000, plan);
+    assert.ok(seen[seen.length - 1].end);
+    assert.equal(seen.length, 310 + 64 * 19 + 58);
+    tick(m, 100000);
+    assert.equal(shown(m), '000002');
+    for (const key of ['5', 'ArrowUp', 'r', '+']) {
+        press(m, key);
+        assert.equal(shown(m), '000002', key);
+    }
+    press(m, 'Enter');
+    tick(m, 100000);
+    assert.deepEqual(m.getDisplay(), [0, 0, 0, 0, 0, 0]);
+    assert.equal(m.cpu.memory[0xf9], 0);
+    assert.equal(m.cpu.memory[0xd0], 0x13);
+    // The end is a pass with no shot in flight and the count of shots
+    // past zero. A key down on the very pass the twentieth shot leaves is
+    // read after the shot has gone and before that test: a twenty-first
+    // shot, and the game goes on until it has gone too. Here the
+    // twentieth hits and leaves with the target in pass 1610.
+    const late = [];
+    for (let shot = 0; shot < 20; shot++) late.push([343 + 64 * shot, 346 + 64 * shot, shot % 2 ? '7' : '5']);
+    const ends = tiroPasses(1700, late).seen;
+    assert.equal(ends.length, 1612);
+    assert.ok(ends[1611].end);
+    for (const [key, passes] of [[1609, 1612], [1610, 1668], [1611, 1612]]) {
+        const more = tiroPasses(1700, [...late, [key, key + 3, '5']]).seen;
+        assert.equal(more.length, passes, `a key at pass ${key}`);
+        assert.ok(more[passes - 1].end);
+    }
+    assert.equal(tiroPasses(1700, [...late, [1610, 1613, '5']]).seen[1611].state[0], 0xfe, 'a twenty-first shot');
+    // Started as the page says, AD 0200 RUN, which leaves 02 at $FB: the
+    // program clears $FA and $FB, and the end shows 0000 and the hits.
+    const keyed = boardWith(TIRO);
+    runFrom(keyed, '0200');
+    assert.equal(keyed.cpu.memory[0xfb], 0);
+    for (let shot = 0; shot < 20; shot++) {
+        for (let pass = 0; keyed.cpu.memory[0xd1] < 0x80; pass++) {
+            if (pass > 100) assert.fail(`shot ${shot} still in flight after 100 passes`);
+            tick(keyed, 12763);
+        }
+        press(keyed, shot % 2 ? '7' : '5', 30000);
+    }
+    tick(keyed, 3e6);
+    assert.equal(shown(keyed), '000003');
+});
+
+test('Tiro al bersaglio stops at HLT, and the RUN that takes it up again finds the score lost: the monitor has put the halted address and its byte in the display bytes, and a hit adds to that byte in decimal', () => {
+    const m = boardWith(TIRO);
+    tiroPasses(380, [[310, 313, '5']], m);
+    assert.equal(m.cpu.memory[0xf9], 0x01);
+    tick(m, 12345);
+    m.hlt();
+    tick(m, 200000);
+    // Nearly all of a pass is the wait while a digit is lit, $0289-$028C:
+    // the halt shows 028B D0, or 0289 C6.
+    assert.equal(shown(m), '028BD0');
+    press(m, 'Enter');
+    assert.equal(m.cpu.memory[0xf9], 0xd0);
+    // D0 + 1 in decimal is 31 on the emulator: a sum of a byte that is not
+    // decimal, which nothing has checked against the chip.
+    const plan = [];
+    for (let shot = 0; shot < 19; shot++) plan.push([50 + 64 * shot, 53 + 64 * shot, shot % 2 ? '7' : '5']);
+    plan.started = true;
+    const { seen } = tiroPasses(2000, plan, m);
+    assert.ok(seen[seen.length - 1].end);
+    tick(m, 100000);
+    assert.equal(shown(m), '028B31', 'one of the nineteen hits');
+});
+
+test('Tiro al bersaglio reads only its own bytes, page zero and the stack, and is in decimal mode only from a hit to its next call of the monitor, never at its number or the keys', () => {
+    const m = boardWith(TIRO);
+    const pages = new Set();
+    // A read is the instruction's that was at PC when the step began: the
+    // RTS at $02CB reads the stack with PC already past it.
+    let at = 0;
+    const read = m.cpu.read.bind(m.cpu);
+    m.cpu.read = (address) => {
+        if (at >= 0x0200 && at < 0x02cc) pages.add(address >> 8);
+        return read(address);
+    };
+    const decimal = new Map();
+    const step = m.cpu.step;
+    m.cpu.step = () => {
+        at = m.cpu.PC;
+        if ([0x0215, 0x02b6, 0xfeda, 0xff57, 0xff0c, 0x0277, 0x023a].includes(m.cpu.PC)) {
+            const at = m.cpu.PC.toString(16);
+            decimal.set(at, (decimal.get(at) ?? new Set()).add(m.cpu.flags.D));
+        }
+        return step();
+    };
+    const plan = [];
+    for (let shot = 0; shot < 20; shot++) plan.push([310 + 64 * shot, 313 + 64 * shot, shot % 2 ? '7' : '5']);
+    tiroPasses(2000, plan, m);
+    tick(m, 100000);
+    // Page one is the stack, which its JSRs and RTS use.
+    assert.deepEqual([...pages].sort(), [0x00, 0x01, 0x02]);
+    for (const at of ['215', '2b6', 'feda', 'ff57', 'ff0c', '277']) assert.deepEqual([...decimal.get(at)], [0], at);
+    assert.deepEqual([...decimal.get('23a')].sort(), [0, 1], 'the CLD after a hit clears it');
+    // Run by RUN with decimal mode in the status the monitor keeps, as a
+    // program halted in decimal mode leaves it (the monitor review, bug 1),
+    // its first number is made in decimal mode; from cleared RAM it comes
+    // out the same.
+    const d = boardWith(TIRO);
+    for (const key of ['ArrowUp', '0', '2', '0', '0']) press(d, key);
+    d.cpu.memory[0xfd] |= 0x08;
+    const first = [];
+    const stepD = d.cpu.step;
+    d.cpu.step = () => {
+        if (d.cpu.PC === 0x02b6) first.push(d.cpu.flags.D);
+        return stepD();
+    };
+    press(d, 'Enter');
+    assert.deepEqual(first, [1]);
+    assert.deepEqual([d.cpu.memory[0xd2], d.cpu.memory[0xd3]], [0x09, 0x0d]);
+});
+
+// ---- Operazioni aritmetico-logiche --------------------------------------
+
+const DRILL = 'operazioni-aritmetico-logiche-0200.hex';
+// Two different Es, even in the same program. Read the lit bars themselves.
+const drillWords = {
+    PRONTO: [0x73, 0x31, 0x3f, 0x37, 0x78, 0x3f],
+    ESEGUI: [0x79, 0x6d, 0x79, 0x3d, 0x3e, 0x30],
+    add:    [0x5f, 0x5e, 0x5e, 0, 0, 0],
+    sott:   [0x6d, 0x3f, 0x78, 0x78, 0, 0],
+    and:    [0x5f, 0x37, 0x5e, 0, 0, 0],
+    or:     [0x3f, 0x31, 0, 0, 0, 0],
+    eor:    [0x7b, 0x3f, 0x31, 0, 0, 0],
+    ESATTO: [0x7b, 0x6d, 0x5f, 0x78, 0x78, 0x3f],
+    LODE:   [0x38, 0x3f, 0x5e, 0x7b, 0, 0],
+    BENE:   [0x7c, 0x7b, 0x37, 0x7b, 0, 0],
+    ERRATO: [0x7b, 0x31, 0x31, 0x5f, 0x78, 0x3f],
+    RIPETI: [0x31, 0x30, 0x73, 0x7b, 0x78, 0x30]
+};
+
+function drillQuestion(patch, delay = 0, operation = 'or') {
+    const m = boardWith(DRILL, patch);
+    runFrom(m, '0200');
+    assert.deepEqual(m.getDisplay(), drillWords.PRONTO);
+    if (delay) tick(m, delay);
+    press(m, 'r');
+    assert.deepEqual(m.getDisplay(), drillWords.ESEGUI);
+    tombolaUntil(m, [0x02e2], 3e6); // First turn of the clock.
+    assert.deepEqual(m.getDisplay(), drillWords[operation]);
+    return m;
+}
+
+test('Operazioni aritmetico-logiche chooses by the time of REG and sets all five operations', () => {
+    for (const [delay, name, numbers, answer] of [
+        [0, 'or', '111300', 0x13], [5000, 'eor', '161400', 0x02],
+        [10000, 'and', '171500', 0x15], [55000, 'add', '222000', 0x42],
+        [60000, 'sott', '232100', 0x02]
+    ]) {
+        const m = drillQuestion({}, delay, name);
+        tick(m);
+        assert.equal(shown(m), numbers);
+        assert.equal(m.cpu.memory[0x0a], answer);
+    }
+});
+
+test('Operazioni aritmetico-logiche can charge thirteen counts for holding 1 for 60 ms and none for 8', () => {
+    // BNE at $02FF goes to $02E1, the F9 of STA $F9. SBC $06E6,Y
+    // there, Y = 7, takes zero from 1, with carry clear for 1 and set
+    // for 8. A zero result goes on to INC $07. Neither increments $06.
+    for (const [key, ram, charge] of [['1', 0, 13], ['8', 0, 0], ['1', 1, 0], ['8', 1, 13]]) {
+        const m = drillQuestion({ 0x06ed: ram });
+        tick(m);
+        press(m, key);
+        assert.equal(shown(m), '11130' + key);
+        assert.deepEqual([...m.cpu.memory.slice(6, 8)], [30, charge]);
+    }
+    for (const [offset, grade] of [[0xe0, 'BENE'], [0xe1, 'LODE']]) {
+        const m = drillQuestion({ 0x0300: offset }); // E1 branches to INC $06.
+        tick(m);
+        press(m, '1');
+        press(m, '3');
+        assert.deepEqual(m.getDisplay(), drillWords.ESATTO);
+        tick(m, 1100000);
+        assert.deepEqual(m.getDisplay(), drillWords[grade]);
+        tick(m, 1100000);
+        assert.deepEqual(m.getDisplay(), drillWords.PRONTO);
+    }
+});
+
+test('Operazioni aritmetico-logiche shows the operation again at AD, keeps the digit and can charge twice', () => {
+    // AD increments $07 itself. BEQ at $0316 then takes the 05 of
+    // STA $05 for ORA $85 and goes on to the same SBC, this time Y = 6.
+    for (const [offset, ram, charge] of [[0xc7, 0, 2], [0xc7, 1, 1], [0xca, 0, 1]]) {
+        const m = drillQuestion({ 0x0317: offset, 0x06ec: ram });
+        tick(m);
+        press(m, '8');
+        press(m, 'ArrowUp');
+        assert.deepEqual(m.getDisplay(), drillWords.or);
+        tombolaUntil(m, [0x0316], 2e6);
+        tick(m);
+        assert.equal(shown(m), '111308');
+        assert.equal(m.cpu.memory[5], 1);
+        assert.equal(m.cpu.memory[7], charge);
+    }
+});
+
+function drillStop(m) {
+    tombolaUntil(m, [0x03fc], 2e6);
+    assert.deepEqual(m.getDisplay(), drillWords.RIPETI);
+    // BRK goes through the monitor and the printed IRQ vector.
+    for (const pc of [0xfe1f, 0xf56f]) {
+        m.cpu.step();
+        assert.equal(m.cpu.PC, pc);
+    }
+    const warn = console.warn;
+    try {
+        console.warn = () => {};
+        m.cpu.step();
+    } finally {
+        console.warn = warn;
+    }
+    assert.equal(m.cpu.halted, true);
+}
+
+test('Operazioni aritmetico-logiche stops after ERRATO and RIPETI. One RTS gives the same question again', () => {
+    for (const repair of [false, true]) {
+        const m = drillQuestion(repair ? { 0x03fc: 0x60 } : {});
+        tick(m);
+        press(m, 'a');
+        press(m, '0');
+        assert.deepEqual(m.getDisplay(), drillWords.ERRATO);
+        tombolaUntil(m, [0x03e3], 2e6);
+        if (!repair) {
+            drillStop(m);
+            continue;
+        }
+        tombolaUntil(m, [0x03fc], 2e6);
+        assert.deepEqual(m.getDisplay(), drillWords.RIPETI);
+        tick(m);
+        assert.deepEqual(m.getDisplay(), drillWords.ESEGUI);
+        tombolaUntil(m, [0x02e2], 3e6);
+        assert.deepEqual(m.getDisplay(), drillWords.or);
+        tick(m);
+        assert.equal(shown(m), '111300');
+        assert.equal(m.cpu.memory[5], 0);
+    }
+});
+
+test('Operazioni aritmetico-logiche left alone shows RIPETI after 65.445 s and stops there too', () => {
+    const m = drillQuestion();
+    assert.equal(tombolaUntil(m, [0x02e2], 5000), 4261);
+    assert.equal(tombolaUntil(m, [0x03e3], 66e6) + 4261, 65444960);
+    assert.deepEqual([...m.cpu.memory.slice(6, 8)], [0, 60]);
+    assert.equal(shown(m), '111300');
+    drillStop(m);
+});
+
+test('Operazioni aritmetico-logiche can stop even after ESATTO, one count past POCO', () => {
+    // The third caller of RIPETI, at $0383. Five more milliseconds on
+    // the first digit take the count from 50 to 51 on a cleared board.
+    for (const [hold, count] of [[220000, 50], [225000, 51]]) {
+        const m = drillQuestion();
+        tick(m);
+        press(m, '1', hold);
+        press(m, '3');
+        assert.equal(m.cpu.memory[7], count);
+        assert.deepEqual(m.getDisplay(), drillWords.ESATTO);
+        if (count === 50) {
+            tick(m, 1100000);
+            assert.deepEqual(m.getDisplay(), [0x73, 0x3f, 0x39, 0x3f, 0, 0]); // POCO
+        } else {
+            tombolaUntil(m, [0x0383], 2e6);
+            drillStop(m);
+        }
+    }
 });

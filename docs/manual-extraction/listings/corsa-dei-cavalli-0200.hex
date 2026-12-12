@@ -1,0 +1,32 @@
+# Title: La corsa dei cavalli
+# Source: Sperimentare supplement, PDF page 74, Capitolo VII: "Programma
+# della 'Corsa dei cavalli'". The game is described on page 73, right-hand
+# column, "Un gioco: 'la corsa dei cavalli'": "parte dalla locazione 0200".
+# Status: verified (four independent readings of the scan agree byte for
+# byte)
+# Load address: 0200
+# Entry point: 0200
+# Notes: 243 bytes, 0200-02F2. Calls the monitor's DD (FF3B), one digit
+# from a raw pattern, and TESTAS (FEEB), the column bits of the keys down.
+# It writes the mode word 89 at every pass, so it reads the keys with
+# Port A an output (#88). 02C5 is the random routine that Il gioco del 21
+# borrows at 03EC; it ends 10 F9 60. 02D9-02EC are the 20 bytes copied to
+# 7C-8F at the start; 02ED-02F2 the bars of the three horses, FE BF F7, and
+# their keys' column bits, 01 02 04. See README.md, La corsa dei cavalli.
+@0200
+D8 A2 13 BD D9 02 95 7C CA 10 F8 A9 89 8D 03 FD
+A2 09 A0 00 B9 7C 00 84 FC 20 3B FF C8 C0 06 90
+F3 20 EB FE A5 8F 30 E3 A2 03 CA 30 DE D6 86 D0
+F9 86 99 A4 99 B6 83 B9 ED 02 35 7C 95 7C E8 96
+83 B9 ED 02 49 FF 15 7C 95 7C E0 05 30 2B D0 06
+A5 8F F0 1B D0 23 A2 02 38 B5 83 E9 06 95 83 CA
+10 F6 A2 06 B5 7C 95 76 A9 80 95 7C CA D0 F5 C6
+8F D0 06 A5 81 09 06 85 81 B9 89 00 F0 0A 20 C5
+02 29 3C D0 1A 99 89 00 20 C5 02 29 38 85 9A B9
+8C 00 30 0B 29 38 C5 9A B0 05 A9 FF 99 89 00 20
+EB FE A0 FF A6 99 3D F0 02 F0 01 88 98 55 89 85
+9A 20 C5 02 38 29 01 65 9A 18 A6 99 75 8C 95 8C
+95 86 4C 2A 02 38 A5 92 65 95 65 96 85 91 A2 04
+B5 91 95 92 CA 10 F9 60 00 80 80 80 80 80 80 80
+FF FF FF 80 80 80 00 00 00 80 80 80 08 FE BF F7
+01 02 04

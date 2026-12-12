@@ -6,8 +6,9 @@
 # Entry point: 0200
 # Notes: runs across the RAM vectors at 03FC-03FF, where the page prints the
 # board's vectors, 00 FE 6F F5, in place of the routine's own bytes: as
-# printed the game stops at its start. See README.md, Il gioco del 21 and
-# Il labirinto.
+# printed the game stops at its start. The routine's end was most likely
+# 10 F9 AD 92 at 03FC, as Tiro al bersaglio has it, the 00 60 at 0400 its
+# last two bytes. See README.md, Il gioco del 21 and Il labirinto.
 @0200
 A2 33 8A 95 40 CA 10 FA A2 02 BD BB 03 95 75 CA
 10 F8 20 EC 03 85 80 D8 A6 76 E0 09 B0 34 A0 D8

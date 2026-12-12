@@ -161,13 +161,14 @@ test('CR LF and a CR alone end a line in both, as LF does', () => {
 // pieces, which the box drew whole after every change.
 const colouredCount = (lines) => lines.flat().filter((piece) => piece.kind !== null).length;
 
-// The games fill the memory, and have 333 to 1404 pieces each, the 21
-// the most, the one program that goes on into the second kilobyte: under
-// half the limit.
+// The games fill the memory, and have 333 to 1839 pieces each. The two
+// that go on into the second kilobyte have the most, the 21 1406 and the
+// calculator 1839 (#95), whose comments are a tenth of its pieces: under
+// two thirds of the limit, which leaves a thousand pieces for editing.
 test('every example is coloured, far inside the limit', () => {
     for (const { file, source } of AmicoExamples) {
         assert.deepEqual(colouredWithin(source), colouredLines(source), file);
-        assert.ok(colouredCount(colouredLines(source)) * 2 < MOST_PIECES, file);
+        assert.ok(colouredCount(colouredLines(source)) * 3 < MOST_PIECES * 2, file);
     }
 });
 
@@ -460,6 +461,16 @@ test('the list of words is for the word before the caret, on the compiler\'s lin
     const italian = completionAt(text, text.length, 'it');
     assert.deepEqual(italian.options.map((option) => option.insert), found.options.map((option) => option.insert));
     assert.notDeepEqual(italian.options.map((option) => option.hint), found.options.map((option) => option.hint));
+    // The box says which line the caret is on (#70): of two blank lines that
+    // read alike, the one inside the loop is offered its end and the one
+    // after it is not.
+    const alike = 'count = 0\nloop\n    \n    count = count + 1\nend\n    \nlater = 1';
+    const offered = (caret) => completionAt(alike, caret, 'en', true).options.map((option) => option.insert);
+    const inner = alike.indexOf('    \n') + 4;
+    const outer = alike.lastIndexOf('    \n') + 4;
+    assert.notEqual(inner, outer);
+    assert.ok(offered(inner).includes('end') && offered(inner).includes('break'));
+    assert.ok(!offered(outer).includes('end') && !offered(outer).includes('break'));
     // A U+2028 ends the compiler's line, though not the textarea's: the
     // word's line is the compiler's.
     const separated = 'loop\n    x = 1\u2028    dis';

@@ -80,14 +80,17 @@ Among the games the supplement prints in machine code are, in Appendice
 Duesette, Caccia al numero, Il labirinto, Il gioco del 21 and 21
 fiammiferi, and at the
 end of Capitolo V, the program on the kit's cassette, La tombola
-elettronica, and at the end of Capitolo VI, the master mind. Each written
+elettronica, at the end of Capitolo VI, the master mind, and at the end
+of Capitolo VII, La corsa dei cavalli, and at the end of Capitolo IX,
+the tiro al bersaglio. The first two programs of Appendice 2, the
+Calcolatrice elettronica and Operazioni aritmetico-logiche, are here too. Each written
 again here keeps as close to the original as
 the language allows, says at its top where it does not, and starts with
 `AD 0200 RUN`. `tests/amico-games.test.js` plays each on the emulated
 board: the lander, the battleship, the asteroids, the slot machine, the
 two sevens, the number hunt, the maze, the 21, the tombola, the 21
-matchsticks and the master mind against the
-original, the same keys to both, and Filetto in every position of the
+matchsticks, the master mind, the horse race, the target shooting,
+the calculator and the drill against the original, the same keys to both, and Filetto in every position of the
 game.
 What reading and running the originals found, faults included, is in the
 [listings' README](../docs/manual-extraction/listings/README.md).
@@ -307,6 +310,108 @@ What reading and running the originals found, faults included, is in the
   cycles, by the key, where the original's is 105 to 169. 436 bytes, where
   the original is 251: it fits below the vectors, as the original does.
   [Original listing](../docs/manual-extraction/listings/master-mind-0200.hex)
+- [horses.amico](examples/horses.amico) is La corsa dei cavalli, the game
+  that closes Capitolo VII, on pages 73 and 74. AD 0200 RUN puts three
+  horses off the left of the displays, each one of the digits' three bars,
+  and they race to the right; each time one reaches the seventh digit,
+  off the right, all three come back six, and the eighth time a 1 lights
+  on the right-hand digit and the first horse there wins. Up to three can
+  play, each with a whip, the keys of one column: 6, D or REG for the top
+  horse, 5, C or RUN for the middle one, 4, B or + for the bottom one. A
+  horse whipped goes faster, but whipped too hard it may break and fall
+  back until it mends. It races as the original, step for step, with the
+  original's numbers in the same bytes moved up by `$40`, `$BC-$D6`,
+  since Amico keeps its variables at `$20-$7F`. It keeps the original's
+  faults as part of the game: the keys are not the page's, which gives +
+  for the top horse and 4 for the middle, both of which whip the bottom
+  one; a key is read only at its horse's step; and the random numbers
+  come from RAM the program never sets, so on the emulator the first race
+  after switching on is always the same, and RES races on from where they
+  stopped. Where the
+  original asks the monitor's TESTAS for the keys with Port A still an
+  output, which on a real 8255A may give back the segments (#88), it
+  makes Port A an input first and reads the three rows itself. Amico has
+  no routines, so it draws the step's random numbers in one loop, and
+  looks at the keys before them, where the original looks after one or
+  two. It drives the digits itself: a showing is 4,235 cycles against
+  the original's 4,236, and a race up to three ten-thousandths longer;
+  once the race is over, 4,128 against 4,191. It keeps the digit it is
+  lighting where the monitor does not write, so HLT and RUN go on with
+  the showing as it was, where the original's goes on from the digit the
+  monitor left at `$FC`.
+  507 bytes, where the original is 243: it fits below the vectors, as the
+  original does.
+  [Original listing](../docs/manual-extraction/listings/corsa-dei-cavalli-0200.hex)
+- [target.amico](examples/target.amico) is the tiro al bersaglio, on page
+  89, the last of Capitolo IX. AD 0200 RUN: a target, the top bar and the
+  upper left one, crosses the displays from the right, and a hex key fires
+  a shot, which rises from the bottom bars to the top bar of the leftmost
+  digit. It hits only there, with the target, and lights all the digit's
+  segments. After twenty shots the displays show `0000` and the hits, in
+  decimal, until RUN plays again. It plays as the original, pass for pass,
+  with the original's numbers in the same bytes, `$D0-$D8`, `$91-$96` and
+  `$F9`, and makes the same targets from any bytes there when RUN starts
+  it with decimal mode clear; in decimal mode, which the monitor hands on
+  from a program halted in it, the original makes its first number in
+  that mode and Amico, which starts with `CLD`, in binary. It keeps the
+  original's faults as part of the game: the function keys do not fire,
+  though the page says any key does; a key pressed while a shot flies is
+  lost, and one held under another fires when the other is let go; a key
+  on the pass the twentieth shot leaves fires a twenty-first; and HLT and
+  RUN nearly always lose the hits. Amico has no carry,
+  so the random number is summed a byte at a time and a pass that makes a
+  target is 105 to 122 cycles longer than the original's; any other pass
+  of the game is 12 to 40 longer than the original's, 12,751 with no
+  shot, key or target on the digits. The original's first digit waits as
+  long as a byte it never sets says, Amico's as long as every other.
+  Decimal mode is set only for the sum of a hit, so HLT leaves it clear
+  unless it stops that sum. It also works in five bytes at `$20-$24`,
+  which the original leaves alone. 330 bytes, where the original is 204,
+  below the vectors.
+  [Original listing](../docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex)
+- [calculator.amico](examples/calculator.amico) is the Calcolatrice
+  elettronica, the first program of Appendice 2, on pages 97 to 99.
+  AD 0200 RUN, then CL and SM: a calculator of five decimal digits and a
+  sign, with a memory. The hex keys are the digits, A to F are = CL + -
+  x :, and the function keys +/- SM RM AM MM, as the page's table has
+  them; a result over 99999 shows OVR, a division by 0 Error. It shows
+  what the original shows, key for key, after every key: the page's
+  examples, every key, and keys pressed at random. The original keeps a
+  number as six decimal digits and works in 24-bit binary; this one keeps
+  a digit to a byte and reckons in decimal, seven digits at a time, and
+  works out where the original's binary goes wrong, so as to keep its
+  faults as part of the calculator: a negative multiple of 256 is 256
+  out in a sum; a sum from 131072 to 1048575 shows its last five digits
+  and no OVR; digits keyed after a result go after it; AM and MM do a
+  pending operation into the memory; and +/- pressed twice can come
+  back. One fault it keeps only in part: a quotient over 99999, which
+  only those faults can bring about, the original divides again with
+  what was left over in front. This one does too where nothing was left,
+  so by 1 it divides for ever, the digits dark until RES, as there, and
+  `2 x 1 = 00000 : 2 =` gives 50000; where something was it shows OVR,
+  and the original goes on for ever or ends with a number that is no
+  quotient. It looks at the keys every 4,312 cycles against the
+  original's 4,217 and shows a digit as soon, but a product, a quotient,
+  AM or MM takes up to twice the original's time, 0.17 s at most, and
+  longer for a quotient divided again. It never sets decimal mode, keeps its numbers at `$AE-$BB`
+  where the original's are at `$20-$28`, and its image sets the IRQ
+  vector to `FE30`, where the listing's sets `F56F`. 1,443 bytes, where
+  the original is 1,120: both need the RAM expansion, and this one goes
+  on over the vectors.
+  [Original listing](../docs/manual-extraction/listings/calcolatrice-0200.hex)
+
+- [drill.amico](examples/drill.amico) is Operazioni aritmetico-logiche
+  on page 100. At PRONTO press REG. Read the operation after ESEGUI,
+  then the two hex bytes. Key the low byte of their sum (add), left
+  minus right (sott), AND, OR or exclusive OR (Eor), in two digits.
+  For example, for Eor and `2B 29` key `02`. AD recalls the operation.
+  A quick right answer earns ESATTO and LODE. A mistake, a late answer
+  or a timeout brings the same question back after RIPETI. The print
+  stops there. This version also counts time normally while a key is
+  down and charges one count for AD. Its extra look at the keys stretches
+  the idle timeout from about 65 seconds to 68. It fits below the
+  interrupt vectors in 507 bytes.
+  [Original listing](../docs/manual-extraction/listings/operazioni-aritmetico-logiche-0200.hex)
 
 ## A sum, a word, the LEDs, a clock and a sliding text
 

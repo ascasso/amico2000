@@ -74,7 +74,9 @@ function openPage(options = {}, machine = bootedMachine()) {
         base64UrlFromBytes: evaluate('base64UrlFromBytes'),
         loadHandedProgram: evaluate('loadHandedProgram'),
         handedProgramSummary: evaluate('handedProgramSummary'),
-        setupHandoff: evaluate('setupHandoff')
+        setupHandoff: evaluate('setupHandoff'),
+        // What the tape's status line would say now, or null.
+        statusNote: evaluate('() => (tapeStatusNote ? tapeStatusNote() : null)')
     };
 }
 
@@ -429,6 +431,14 @@ test('the emulator takes the name of the window the Amico page sends its program
     const links = [...home.matchAll(/<a href="amico\.html[^"]*"([^>]*)>/g)].map(([, attributes]) => attributes);
     assert.equal(links.length, 2, 'one link in each language');
     for (const attributes of links) assert.match(attributes, /\srel="opener"/);
+    // So do the guides (#69): each links to the Amico page in its own
+    // window, so a guide window opened without its opener holds an Amico
+    // page that cannot find this one by name, and a program sent from it
+    // opens a second emulator. Not the links to other sites.
+    const guideLinks = [...home.matchAll(/<a href="(guid[ae]\.html[^"]*)"([^>]*)>/g)];
+    assert.equal(guideLinks.length, 4, 'two guides, each linked to twice');
+    for (const [, href, attributes] of guideLinks) assert.match(attributes, /\srel="opener"/, href);
+    assert.doesNotMatch(guideLinks.map(([whole]) => whole).join(' '), /noopener/);
     // A name the window already had is kept.
     const named = openPage();
     named.page.globals.window.name = 'elsewhere';
@@ -460,6 +470,43 @@ test('at startup the program is loaded at once, the fragment cleared, and the al
     }
     // The Italian is not the English.
     assert.notEqual(AmicoLang.t('load.program', {}, 'it'), AmicoLang.t('load.program', {}, 'en'));
+});
+
+test('the words about what to key stay on the status line, in the page\'s language (#69)', () => {
+    // A browser may offer to stop a page's dialogs; the line is what is left.
+    const { page, lang, setupHandoff, statusNote } = openPage({ hash: PROGRAM_LINK, languages: ['en-US'] });
+    assert.equal(statusNote(), null, 'nothing before a program arrives');
+    setupHandoff();
+    assert.equal(statusNote(), 'In memory from $0200: key AD 0200, then RUN', 'at once, not after the frames');
+    assert.deepEqual(page.alerts, [], 'before the alert');
+    lang.set('it');
+    assert.equal(statusNote(), 'In memoria da $0200: premiamo AD 0200 e RUN', 'a change of language rewords it');
+    twoFrames(page);
+    assert.equal(page.alerts.length, 1, 'and the alert is as it was');
+    assert.match(page.alerts[0], /con AD 0200, e premere RUN\.$/);
+
+    // Where it starts is what is said, and a second program replaces it.
+    page.navigate(link('0300', [0xEA, 0x60]));
+    page.runTasks();
+    assert.equal(statusNote(), 'In memoria da $0300: premiamo AD 0300 e RUN');
+});
+
+test('a refused program leaves its own words on the status line, not the keys to run it (#69)', () => {
+    const { page, setupHandoff, statusNote } = openPage({ hash: link('0800', [1, 2]), languages: ['en-US'] });
+    setupHandoff();
+    assert.equal(statusNote(), AmicoLang.t('load.linkOutside', { bytes: 2, start: '0800', end: '0801' }, 'en'));
+    assert.doesNotMatch(statusNote(), /key AD/);
+
+    const damaged = openPage({ hash: '#program=0200.qg==', languages: ['en-US'] });
+    damaged.setupHandoff();
+    assert.equal(damaged.statusNote(), AmicoLang.t('load.linkDamaged', {}, 'en'));
+
+    const machine = bootedMachine();
+    machine.loadProgram = () => { throw new Error('the machine says no'); };
+    const refused = openPage({ hash: PROGRAM_LINK, languages: ['en-US'] }, machine);
+    refused.setupHandoff();
+    assert.match(refused.statusNote(), /could not be put in memory: the machine says no/, 'nor after a refusal by the machine');
+    assert.doesNotMatch(refused.statusNote(), /key AD/);
 });
 
 test('the alert is worded in the language the page is in when it is shown', () => {
@@ -565,7 +612,7 @@ const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => m
 
 test('the alert\'s words are in both languages, and say how to run the program', () => {
     const keysOfHandoff = ['load.program', 'load.programOne', 'load.linkDamaged', 'load.linkOutside',
-        'load.linkOutsideOne', 'load.linkError'];
+        'load.linkOutsideOne', 'load.linkError', 'load.programLine'];
     for (const key of keysOfHandoff) {
         const entry = AmicoLang.STRINGS[key];
         assert.ok(entry, `lang.js has ${key}`);

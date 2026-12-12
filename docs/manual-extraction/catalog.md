@@ -14,9 +14,9 @@ section matters to the emulator project.
 | `CAPITOLO IV - Il sistema di indirizzamento` | 35 | Addressing, zero page, memory map, early AMICO exercises. |
 | `CAPITOLO V - L'uso del registratore a cassette` | 43 | Cassette interface and software behavior: IC10 at $FB00-$FCFF, LOAD at $FC54, SAVE at $FBBC, zero-page parameters, 300 bit/s tape rate, GND/IN/OUT wiring, and the tape record layout. Pages 47 and 48 describe La tombola elettronica, program 02 on side 2 of the kit's cassette, before the chapter's Software and Esercitazione, and page 51, its last printed page, prints its bytes; transcribed in `listings/`. |
 | `CAPITOLO VI - I numeri negativi` | 53 | Arithmetic, status flags, branching, indexed addressing, games. Page 62, its last, prints Programma 2, the master mind, and how to play it; transcribed in `listings/`. |
-| `CAPITOLO VII - Registro indice Y e Stack Pointer` | 63 | Y register, stack pointer, subroutines, shift/rotate, multiplication. |
+| `CAPITOLO VII - Registro indice Y e Stack Pointer` | 63 | Y register, stack pointer, subroutines, shift/rotate, multiplication. Page 73, near its end, describes a game, La corsa dei cavalli, and page 74 prints its bytes; transcribed in `listings/`. |
 | `CAPITOLO VIII - Uso della porta utente` | 75 | 8255 usage, display and keyboard monitor routines, interrupts, single step. |
-| `CAPITOLO IX - Ultime istruzioni di indirizzamento` | 87 | Remaining addressing modes and target-practice example. |
+| `CAPITOLO IX - Ultime istruzioni di indirizzamento` | 87 | Remaining addressing modes and target-practice example. Page 89, its last, prints the tiro al bersaglio, its bytes and how to play it; transcribed in `listings/`. |
 | `CAPITOLO X - Il Listing del monitor` | 91 | Monitor listing, labels, vectors, display/key routines. High-value emulator reference. |
 | `APPENDICE 1 - Sommario istruzioni 6502` | 95 | Italian 6502 instruction summary. Useful for historical documentation, less important than external CPU conformance tests. |
 | `APPENDICE 2 - Programmi applicativi per il microcomputer AMICO 2000` | 97 | Main source of runnable example programs for emulator validation. |
@@ -28,8 +28,8 @@ creating runnable program assets.
 
 | Italian title | Printed page | Start address observed | Notes |
 | --- | ---: | --- | --- |
-| `Calcolatrice elettronica` | 97 | `04DC` entry point, listing begins at `0200` | Large calculator program with fixed decimal behavior and error messages. |
-| `Operazioni aritmetico-logiche` | 100 | `0200` | Drill program for `add`, `sott`, `and`, `or`, `eor` operations. |
+| `Calcolatrice elettronica` | 97 | `04DC` entry point, listing begins at `0200` | Calculator of five decimal digits and a sign, with a memory, OVR and ERROR; 1,120 bytes, so it needs the RAM expansion. Transcribed in `listings/`. |
+| `Operazioni aritmetico-logiche` | 100 | `0200` | A timed hexadecimal drill in five operations. Transcribed in `listings/`. |
 | `Traduzione da notazione binaria in esadecimale e viceversa` | 101 | `0200` | Binary/hex conversion exercise; OCR is noisy in the listing. |
 | `Asteroidi` | 102 | `0200` | Game using display segments for an asteroid field. |
 | `21 fiammiferi` | 103 | `0200` | Matchstick game against AMICO 2000. Transcribed in `listings/`. |
@@ -75,3 +75,7 @@ rendered page images.
 | `gioco-del-21-0200.hex` | 104 | verified; stops at its start as printed |
 | `labirinto-0200.hex` | 105 | verified |
 | `tombola-0200.hex` | 51 | verified; starts at 0230, not at its first byte |
+| `calcolatrice-0200.hex` | 98-99 | verified; starts at 04DC, and a sum can be 256 out or pass 99999 |
+| `operazioni-aritmetico-logiche-0200.hex` | 100 | verified, halts after RIPETI as printed |
+| `corsa-dei-cavalli-0200.hex` | 74 | verified; its keys are not the page's |
+| `tiro-al-bersaglio-0200.hex` | 89 | verified; the function keys do not fire, though the page says any key does |

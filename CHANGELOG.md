@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-11
+
 ### Added
+- Arithmetic and logic / Operazioni aritmetico-logiche on the Amico
+  page (#96). The new `drill.amico` fits in 507 bytes, keeps the five
+  operations and four grades of page 100, and repeats the question
+  after RIPETI. Its header explains the repairs and the timing. Tests
+  compare it with the printed and repaired programs on the emulator.
+- The 512 bytes of Operazioni aritmetico-logiche on page 100 of the
+  Sperimentare supplement (#96), as printed. The listings' README and
+  `tests/manual-games.test.js` show why holding a key can cost a grade
+  and why the drill stops after RIPETI. The proposed repairs are kept
+  separate from the transcription.
 - A specification of Amico, `compiler/specification.md`, beside its README
   (#104). It says which texts are programs: the grammar, in the W3C's EBNF
   from its characters to its blocks, and the rules a program keeps beyond
@@ -47,6 +59,317 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   95 do not, and 200 that no instruction takes from memory fit. No copy of
   the grammar is kept in the test. AGENTS.md adds the specification and
   its test to what a new construct changes.
+- The Calcolatrice elettronica, the first program of the supplement's
+  Appendice 2 (pages 97-99), read off the scan and run on the emulated
+  board (#95): `docs/manual-extraction/listings/calcolatrice-0200.hex`,
+  1,120 bytes at `$0200-$065F`, started at `$04DC`. Four readings on
+  Claude models agree on every byte; an assisted transcription of the
+  magazine's printing kept outside the repository agrees on all but the
+  board's vectors at `$03FC-$03FF`, which it replaced with NOPs and the
+  file keeps as printed, `00 FE 6F F5`, since the program steps over
+  them. It does the page's sums, its example with the memory gives 22,
+  and it shows OVR and Error where the page says. It also has faults the
+  page does not mention: a negative number that is a multiple of 256 is
+  256 out in a sum, as its negation loses a carry; sums from 131072 to
+  1048575 pass with no OVR, the sixth digit kept behind the sign; a
+  division of such a number with a quotient over 99999 goes round again,
+  for ever by 1, and by 2 to 9 to the right quotient, for ever or to a
+  number that is no quotient, by what each round leaves over; the
+  RUN that starts it, or goes on after HLT, is taken for AM; and AM and
+  MM do a pending operation into the memory. The page's "4 x 2 = 8;
+  premendo ora 43 sul display appare 438" is 843 on the program.
+  `tests/manual-games.test.js` gains thirteen tests, one of them a model
+  of its arithmetic held to 200 sums keyed in, and pins the bytes.
+
+- La corsa dei cavalli, the game that closes the supplement's Capitolo
+  VII (pages 73 and 74), read off the scan and run on the emulated board
+  (#94). Four readings on Claude models agree on all 243 bytes. Three
+  horses, the displays' top, middle and bottom bars, race along the six
+  digits for eight laps and finish at a 1 lit on the right; a horse
+  whipped with its key goes faster, and whipped below its first pace may
+  break, as the page says. The keys are not the page's: each horse looks
+  at one column of the keypad, 6, D and REG for the top horse, 5, C and
+  RUN for the middle, 4, B and the increment key for the bottom, so the
+  page's increment key and 4 whip the same horse and none of its keys
+  whips the top one. A key is read only at its horse's step, so holding
+  it does more than pressing it again and again. The program reads the
+  keys with Port A an output, at every step, and on a stand-in for the
+  8255 that gives back the port's latch no key changes the race (#88). Its
+  random routine at `$02C5` ends `10 F9 60`, as the section on Il gioco
+  del 21, which borrows it, supposed. `tests/manual-games.test.js` gains
+  nine tests and pins the bytes.
+
+- La corsa dei cavalli written again in Amico, as
+  `compiler/examples/horses.amico`, on the Amico page's menu as "The
+  horse race", in Italian "La corsa dei cavalli" (#94). It races as the
+  original, step for step, with the original's numbers in the same bytes
+  moved up by `$40`, and keeps its faults: the keys that are not the
+  page's, a key read only at its horse's step, and a race that is the
+  RAM's, so that on the emulator the first race after switching on is
+  always the same. Where the original reads the keys with Port A an
+  output, it makes Port A an input first, so its whips work on any 8255
+  (#88). It drives the digits itself, a showing in 4,235 cycles against
+  the original's 4,236 while the race runs and 4,128 against 4,191 once
+  it is over, and keeps the digit it is lighting where the monitor does
+  not write, so that HLT and RUN do not move the showing on; and draws the random numbers in one loop, since
+  Amico has no routines. 507 bytes against the original's 243, below the
+  vectors. `tests/amico-games.test.js` races the two from the same random
+  bytes with the same keys held, and gains a test for each difference.
+- The supplement's Tiro al bersaglio, read off the scan and run (#93):
+  `docs/manual-extraction/listings/tiro-al-bersaglio-0200.hex`, the 204
+  bytes the last page of Capitolo IX prints, verified by four readings on
+  Claude models and an assisted transcription of the magazine's printing,
+  every byte where they differ settled on the scan enlarged and by the
+  code. A target crosses the displays from the right, and a hex key fires
+  a shot that hits only at the leftmost digit, lighting all its segments;
+  after 20 shots the score shows as `0000 NN` until RUN. Found running it:
+  the function keys do not fire, though the page says any key does; a key
+  pressed while a shot flies is lost, and one held under another fires
+  when the other is let go; a key on the pass the twentieth shot leaves
+  fires a twenty-first; and HLT and RUN nearly always lose the score. The
+  listings' README has the whole, and `tests/manual-games.test.js` holds
+  it in eight tests and pins its bytes.
+- Target shooting, the supplement's tiro al bersaglio written again in
+  Amico (#93): `compiler/examples/target.amico`, on the Amico page's menu
+  as "Target shooting" and "Il tiro al bersaglio". It plays as the
+  original, pass for pass, with the original's numbers in the same bytes,
+  makes the same targets from any bytes there when RUN starts it with
+  decimal mode clear, and keeps the original's faults. What it does
+  otherwise is at its top: its passes are 12 to 40 cycles longer, 105 to
+  122 where it makes a target, since Amico has no carry for the random
+  sum; its first digit waits as long as every other, where the original's
+  waits as a byte it never sets says; started in decimal mode it makes its
+  first number in binary; decimal mode is set for a hit's sum only, so
+  HLT leaves it clear unless it stops that sum; and it works in five
+  bytes at `$20-$24`. 330 bytes, below the vectors, against the
+  original's 204. `tests/amico-games.test.js` gains seven tests.
+- Tests of the Calcolatrice elettronica at the edges of its checks (#95):
+  a product of exactly 2^24, a divisor of 10000 and one of -0, a sum
+  keyed to 1048575 and one to 1048576, a quotient of exactly 100000, and a
+  key let go between the look that sees it and the read of its code. A
+  review that planted defects in the listing found six that passed every
+  test, each a check moved by one or looking at the wrong byte; each new
+  case fails on one of them.
+- Two tests of Tiro al bersaglio that could not see what they claimed
+  (#93). None ran the original from AD 0200 RUN, as the page starts it, to
+  its end, so the instruction that clears `$FB`, where the monitor leaves
+  02, could be lost with no test failing; the end test now plays such a
+  game and reads `000003`. And the test of what it reads took each read
+  as the instruction's at PC when the read was made, which for the `RTS`
+  at `$02CB` is already past the program; reads are now the instruction's
+  that began the step, and the stack shows among them.
+- A race of `horses.amico` against the original with a horse on the
+  second digit at a lap (#94). The lap moves every digit's pattern on,
+  the second's too; no race the tests ran had a horse there at a lap, so
+  a lap that left the second digit as it was passed them all. The race
+  with the top and middle horses whipped from the random bytes of 1 has
+  one, and the test now counts it.
+- Target shooting's tests now compare what the board shows, not only the
+  patterns the two programs write, and count hits past 9 (#93). A pass's
+  six digits, as the eye sees them over the pass, are compared with the
+  original's in every game the tests play, as the horse race's tests do;
+  a `target.amico` that lit its second and third digits the wrong way
+  round wrote the same patterns and passed. And a game with nine hits
+  before the first target's checks that the tenth makes `10`, not `0A`:
+  every test played three hits at most, so the `decimal` block could go.
+- The electronic calculator, the supplement's Calcolatrice elettronica
+  written again in Amico (#95), as the owner decided on 2026-12-11:
+  `compiler/examples/calculator.amico`, on the Amico page's menu as "The
+  electronic calculator" and "La calcolatrice elettronica". It shows what
+  the original shows, key for key, after every key, from the page's
+  examples to keys pressed at random, and keeps the original's faults: a
+  negative multiple of 256 is 256 out in a sum, a sum from 131072 to
+  1048575 shows no OVR, digits keyed after a result go after it, AM and
+  MM do a pending operation into the memory, and +/- pressed twice can
+  come back. Amico has no shift, so it reckons in decimal, a digit to a
+  byte, and works out where the original's binary goes wrong. What it does
+  otherwise is at its top: a quotient over 99999 that leaves something
+  over shows OVR, where the original divides it again with what was left
+  in front and goes on for ever or ends with a number that is no
+  quotient, though one that leaves nothing is divided again as there, for
+  ever by 1; it starts at 0200, not 04DC; a product, a quotient, AM or MM
+  takes up to twice the original's time, 0.17 s at most, more for a
+  quotient divided again, and a key is read up to some 2 ms sooner or
+  later; it never sets decimal mode; its numbers are at `$AE-$BB`, not
+  `$20-$28`; and its image sets the IRQ vector to `FE30`, not `F56F`.
+  1,443 bytes, over the vectors, against the original's 1,120.
+  `tests/amico-games.test.js` gains fifteen tests.
+
+### Fixed
+- The test that every example on the Amico page is coloured with room to
+  spare (#95). It asked for under half the box's limit of 3,000 coloured
+  pieces, and the calculator, the largest example, has 1,839, a tenth of
+  them comments; it now asks for under two thirds, which still leaves a
+  thousand pieces for editing. The calculator was coloured all along.
+- What the documents say of the Calcolatrice elettronica and its Amico
+  version (#95). An AM or MM that would pass 99999 does not leave the
+  memory as it was: it keeps the digits and halves the sign's byte, so a
+  negative memory comes back positive; the listings' README, the log of
+  2026-12-10 and a test's title said otherwise, and the test now holds
+  the halving. The Amico version's top names three more things that are
+  as there, each with its keys in a test: 00 AM shows 0, `12345 = 6`
+  stays 12345, and Error shows no sign. The log of 2026-12-11 gives the
+  keys of `-38469` as they are keyed, counts the defects its author
+  planted consistently, and no longer says that a bound of a negative
+  sum cannot show: one of 9000000 can. The changelog's entry says a key
+  is read up to some 2 ms sooner or later, not 0.3 ms later.
+- The calculator's tests gain what a review that planted defects found
+  missing (#95): minus by minus, a sign's byte above 1, what OVR and
+  Error leave behind, numbers of six digits at the edges of the faults,
+  the cases only one random sequence caught, a key that bounces, RAM that
+  is not zeros at RUN, the RUN that starts it seen as AM by the next
+  digit, the count of digits kept through HLT and RUN, and HLT at the two
+  moments where one trial alone caught a defect. A new test shows that
+  the Amico version reads a key up to some 2 ms sooner or later than the
+  original, by the moment it goes down, so HLT between the two reads
+  leaves the key to one and not the other, and that both pass over the
+  RUN after HLT when a key was still down at HLT; the top says both.
+- The calculator's tests of time hold it to the figures at its top, not to
+  the cycle (#95). They pinned cycle counts that any harmless byte moved,
+  as a review found by adding two that nothing reads; they now hold each
+  figure to the precision the top gives it, for every digit, not the 7
+  alone. The top pairs each figure with the keys that reach it, gives the
+  key's and the digit's times by the key, says that a sum that is OVR is
+  slower than the original's, and that the times hold for the code as it
+  lies: a page crossed by the pause's loop would add 2 ms.
+- Tests of the three supplement programs read on 2026-12-10 that could
+  run for ever no longer do (#93, #94, #95). Six loops over the processor
+  in `tests/manual-games.test.js` and `tests/amico-games.test.js` had no
+  bound: a defect that kept a race from ending, stopped its horses or
+  never let a shot hit left the suite running with no message, as a
+  review that planted defects found. Each now fails with a message at a
+  bound in cycles, steps or passes, well beyond what the game takes.
+- The 8255 emulation now clears the Port A, B and C output latches whenever
+  a mode-set word is written; a Port C bit set/reset command leaves them
+  alone. The data sheet says the output registers are reset "whenever the
+  mode is changed"; the emulator clears them at every mode-set word, the
+  same mode written again included, which is a reading of the sheet and has
+  not been seen on a chip. Reads of the write-only control register now
+  return `$FF` as a placeholder until open-bus behavior is modelled (#99).
+  Port A output reads remain unresolved in #88 (#75).
+- A program sent from the Amico page, reached by way of a guide, no longer
+  opens a second emulator (#69). The home page opened the two guides
+  without their opener, so the guide's window could not keep the emulator
+  as its own; the Amico page, loaded in that window by the guide's link to
+  it, could not find the window named `amico2000-emulator`. The four links
+  to the guides now keep the opener, as the link to the Amico page does,
+  and the program goes to the emulator the guide was opened from. A guide
+  opened on its own still has no emulator to find, and one opens. Taking
+  the guide's own link back to the emulator loads a second emulator in the
+  guide's window, with the same name; a program sent after that goes to the
+  first one, in Chrome, and no window opens. Each program sent also leaves
+  its words about what to key on the tape's status line, shortened to
+  "In memory from $0200: key AD 0200, then RUN" (in Italian, "In memoria
+  da $0200: premiamo AD 0200 e RUN"), so that they are on the page
+  whatever a browser does with the alert; a browser that stops a page's
+  dialogs when they come often would have left only the program in memory.
+- The coloured text box of the Amico page closes four of the small ends
+  that the reviews of 2026-12-08 left (#71).
+  - A rule of the page that parts the two layers is now seen with
+    nothing else happening. Before, it was seen only at the next edit,
+    resize or font load. The box looks at its fit again when the text box
+    takes the focus, and every two seconds while the page is in sight. A
+    look that finds the box as it was draws nothing. In headless Chrome
+    it took about 10 ms of the page's time on the largest example.
+  - Going to a line of the compiler's that starts after a U+2028 far
+    along a line of the text box now scrolls the box sideways to it.
+  - When the box gives the plain text box back after it was made, the
+    text box keeps the box's view: the columns that were in sight, and,
+    with the page scrolled down the program, the line that was at the
+    window's top, now at the top of the text box. Before, the text box
+    showed its first column and first line, above the window.
+  - The highlights' names are taken out of the page's registry when the
+    last box that used them is refused or taken down. Before, they were
+    left there registered and empty.
+
+  Eight cases in `tools/box/amico-page-box-more.mjs`, outside the
+  repository, check these. The first six failed on the box before the
+  change. The seventh guards the count of boxes that share the names.
+  The eighth reaches, for the first time, the guard that leaves alone an
+  edit replacing a stretch with what it already holds; it fails with that
+  guard taken out.
+- The list of words on the Amico page no longer offers words that the
+  compiler then refuses on the line where they are typed (#70). A name is
+  offered only below the line that declares it, so on the line of
+  `const text` in `slide.amico` the list no longer has `last`, which is
+  declared on the line below; a variable is offered to be read only below
+  the line that first assigns it, and to be assigned anywhere, as before.
+  At the start of a line `end` is offered only where a block is open above,
+  `else` only in an `if` that has not had its plain `else`, `break` and
+  `next` only inside a `loop` or a `for`, `decimal` only outside another,
+  and `const` and `byte` only before the first statement. A constant
+  offered as a fixed index is inside its row or table, so the key names, 16
+  and more, are no longer offered as an index of `display.segment` or of a
+  short row; one offered as a row's count is 1 to 256, so not a constant of
+  zero, and after `byte name[` only the constants declared above the line
+  are offered. The box tells the editor which line is being typed, so two
+  lines that read alike up to the cursor, two blank ones above all, one
+  inside a loop and one not, each get their own list; a caller that gives
+  no line has it looked for by its text. A line that cannot be reached,
+  after a `stop`, still has every word offered. It is a workaround, and
+  the issue says what is left. `tests/editor-language.test.js` tries the offers in
+  the real program, on the line where they are typed, against the
+  compiler, and its test that every offer compiles no longer lets a key
+  name through past the end of a row. Each new test fails without the fix,
+  and 23 defects planted one at a time were all caught.
+- What `target.amico` says it does otherwise than the original is now
+  all of it, and true (#93). A review by Codex found five differences the
+  top did not list and two claims it got wrong, each reproduced: the
+  original's first digit after RUN waits as long as `$D8` says, which it
+  never sets, and Amico's 183 times; a RUN in decimal mode, which the
+  monitor hands on from a program halted in it, makes the original's
+  first number in decimal and Amico's, which starts with `CLD`, in
+  binary; the eye's sixtieth of a second after RUN starts a new game may
+  show a digit of the hits a frame less; it works in five bytes at
+  `$20-$24`; and a pass that makes a target is up to 122 cycles longer,
+  not 116, with the pass that ends the game -1 to 5. HLT hands decimal
+  mode on if it stops the sum of a hit itself, and a halt between that
+  sum and its store keeps the hit, in both. The top, the compiler's
+  README, the listings' README and `docs/amico-design.md` say so, and
+  `tests/amico-games.test.js` has a test for each; the Amico page shows
+  the new top.
+- Two faults of Tiro al bersaglio, kept by `target.amico`, are now
+  described as they are (#93). What fires is a change in the key the
+  monitor reads, so a key held under another, which reads as the other,
+  fires when the other is let go, with no new press. And the game ends
+  on a pass with no shot in flight: a key pressed on the very pass the
+  twentieth shot leaves fires a twenty-first, and the game goes on until
+  that one has gone, so that kept up it may not end before the 276th
+  shot. A target is made 8 to 11 digits from the left, so three to six
+  steps before it shows, not two to five. The listings' README, the top
+  of `target.amico`, the compiler's README and the tests of both say so.
+- What `horses.amico` says it does otherwise than La corsa dei cavalli
+  now takes in HLT and the race's end (#94). The original keeps the
+  digit it is lighting where the monitor's DD keeps its own, at `$FC`,
+  so after HLT and RUN the showing that was stopped goes on from the
+  digit the monitor left there, and may select a seventh that is not
+  there; the Amico version goes on as it was. Once the race is over a
+  showing is 4,128 cycles against the original's 4,191. And the first
+  race is always the same on the emulator, whose RAM starts at zero, not
+  on a board. The listings' README no longer says the original keeps
+  nothing where the monitor writes. Each has a test in
+  `tests/amico-games.test.js`.
+- The documents of the three listings read on 2026-12-10 say what was
+  found, where a review found them wrong (#93, #94, #95). The program
+  shelf counts eleven of Appendice 2's thirteen programs verified, the
+  calculator the last. The calculator lets sums through to 1048575, not
+  199998, with a sixth digit keyed after a result; and `5 +/- +/- + =`
+  gives 0, where SM in place of `=` stores -5. Tiro al bersaglio's
+  reading names all 59 bytes the readings differed on, says the scan
+  too settles its three 7s and its 6 at `$02B9`, that the print drops the
+  second row from the top, not the one above the lowest, and where an
+  `8A` would be followed by an undocumented opcode. The log of 2026-12-10
+  counts nine bytes against the first reading, not six, and a target's
+  start from the left.
+- Il gioco del 21's lost bytes at `$03FC-$03FF` are now read as Tiro al
+  bersaglio has the same routine end (#93): `10 F9 AD 92`, a `LDA $0092`
+  before the `RTS`, so that the `00 60` the page prints at `$0400` are
+  the routine's last two bytes. The listings' README said `$03FE` was
+  very likely `60` and the `00 60` unexplained, while its section on the
+  Corsa dei cavalli pointed the other way. The page itself prints the
+  board's vectors there, and the 21's bytes are unchanged; the tests' stand-in,
+  `10 F9 60`, is now `10 F9 AD 92`, which gives back the same number,
+  and a test holds it to Tiro's bytes.
 
 ## [2.1.0] - 2026-12-10
 

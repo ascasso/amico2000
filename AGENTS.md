@@ -285,14 +285,16 @@ Machine emulation layer that connects CPU to hardware:
   - $FD02 (Port C): Expansion port. Nothing on the board uses it; a
     loudspeaker can be wired to it, `connectSpeaker()`
   - $FD03: Control register. A mode word sets the ports' directions: bit 4
-    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves. A word with
+    Port A's, bit 1 Port B's, bits 3 and 0 Port C's halves, and clears all
+    three output latches. Reading it returns `$FF` as a placeholder until
+    the undriven bus is modelled (#99). A word with
     bit 7 clear sets or clears the line of Port C its bits 3-1 name. Neither ROM
     makes Port B an input or Port C an output. A reset makes all three
     inputs. Port B's floating lines read high to the TTL they drive,
     selecting no digit and no key row, but for PB5 and PB6, which REG IN's
     resistors pull low: `$9F` (`docs/8255-data-sheet.md`)
 - What is taken from the 8255's data sheet and not from the board, and the
-  four places the emulator knowingly differs from the chip, are in
+  remaining differences from the chip, are in
   `docs/8255-data-sheet.md`, with the links. Use the Intel scan named there;
   a retyped copy that turns up first in a search has the sheet wrong
 - The cassette interface circuit (#20) is under Cassette Interface Circuit in
@@ -377,7 +379,9 @@ Application initialization and UI:
   written: `index.html#program=0200.<bytes in base64url>`. `setupHandoff()`
   puts the bytes in memory, at startup and whenever such a fragment arrives
   while the page is open, clears the fragment and says in an alert what to
-  key. It starts nothing: the visitor keys `AD 0200 RUN`. The fragment is
+  key, and leaves a shorter form of the same words on the tape's status line
+  (#69), for a browser that stops a page's dialogs. It starts nothing: the
+  visitor keys `AD 0200 RUN`. The fragment is
   text that anyone can write, so `programFromHash()` reads it strictly: one
   shape, a decoder of its own that takes only the canonical text for its
   bytes, and a block that lies inside `$0200-$07FF`, from where a program
@@ -935,9 +939,8 @@ connected, nothing stands in for the PROM:
   a LOAD for a program that is not on the tape waits until RES, a LOAD over a
   ROM loses bytes without a word, and the last byte of a block one byte
   longer than whole pages is lost.
-- A real 8255A clears its output latches when a mode word is written,
-  according to its data sheet (`docs/8255-data-sheet.md`). The emulator does
-  not. Nothing in either ROM depends on it: each writes the ports afresh
+- The 8255A clears its output latches when a mode word is written, as does
+  the emulator (`docs/8255-data-sheet.md`). Each ROM writes the ports afresh
   after every mode word.
 
 Covered by `tests/tape-audio.test.js`, `tests/cassette-tape-records.test.js`,
@@ -974,9 +977,8 @@ the board as far as the schematic shows and in the emulator as a fact, with
 - **Port A's direction.** While Port A is an input its lines are held high
   by the key columns' pull-ups, so with Port B at `$87` all four LEDs light
   whatever was written. A program therefore writes the mode word `$89`
-  first. A real 8255A clears its output latches at a mode word
-  (`docs/8255-data-sheet.md`), which the emulator does not, so the order
-  that works on both is the mode word and then the two ports.
+  first. The 8255A and emulator clear the output latches at a mode word
+  (`docs/8255-data-sheet.md`), so write the mode word before the two ports.
 - **The monitor takes the ports back.** After HLT, or single step, the
   monitor is scanning the displays and keys, never with bit 7 set, so the
   LEDs are out. RUN resumes the program but does not restore the ports: a
@@ -1533,7 +1535,16 @@ produces a listing, a binary or an `.amtape` image for the board:
   the same way at the owner's request of the same day (#91), beside
   `matches.amico`, the project's own earlier game after it.
   `mastermind.amico` is the master mind, Programma 2 of Capitolo VI,
-  written again the same way at the owner's request of the same day (#92).
+  written again the same way at the owner's request of the same day (#92),
+  `horses.amico` is La corsa dei cavalli, the game that closes
+  Capitolo VII, written again the same way on 2026-12-10 (#94),
+  `target.amico` is the tiro al bersaglio, the last page of Capitolo IX,
+  written again the same way the same day (#93), and `calculator.amico`
+  is the Calcolatrice elettronica, the first program of Appendice 2 and
+  no game, written again the same way at the owner's decision of
+  2026-12-11 (#95). The next program on page 100, Operazioni
+  aritmetico-logiche, is `drill.amico` (#96). It follows the proposed
+  repairs to the two branches and the missing return after RIPETI.
   Each says at its top what is not as in
   the original, and why. The originals are transcribed in
   `docs/manual-extraction/listings/`, whose README says what running them
@@ -1542,7 +1553,8 @@ produces a listing, a binary or an `.amtape` image for the board:
   `tests/amico-games.test.js` plays each game on the emulated board,
   through `tests/helpers/listings.js`: the lander, the battleship, the
   asteroids, the slot machine, the two sevens, the number hunt, the
-  maze, the 21, the tombola, the 21 matchsticks and the master mind against the original,
+  maze, the 21, the tombola, the 21 matchsticks, the master mind, the horse race,
+  the target shooting, the calculator and the drill against the original,
   the same keys to both, and Filetto, which does less than its original, in every position
   of the game. `tests/helpers/asteroids.js` is a pilot that flies the best
   path through a field, worked out from its bytes. A difference added to a
@@ -1629,7 +1641,14 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   the sound to the PROM's own LOAD routine.
 - `language.js`: what the editor knows of Amico, colours, completion and
   margins, read from the compiler's own account of a line and never
-  copied. `tests/editor-language.test.js` compiles every word it offers.
+  copied. What the list of words needs of the lines above the one typed
+  (#70), the blocks they leave open, the values of their constants and the
+  lengths of their rows and tables, is written there, small, each with the
+  rule of `compiler/specification.md` it follows. The box tells
+  `complete()` the number of the line being typed; a caller that gives
+  none has the line found in the program by its text.
+  `tests/editor-language.test.js` compiles every word it offers, in a
+  program built for it and on the line where it is typed.
   The coloured box takes its colours, its list of words and its margins
   from it; the plain box does not use it.
 - `box.js`: the coloured box, `AmicoBox`. The `<textarea>` does all the
@@ -1644,7 +1663,11 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   out with the box says.
   `attach()` measures whether the two draw every character in the same
   place and, where they do not, gives back the plain `<textarea>`, also
-  later if the page restyles it. Its styles are the block between
+  later if the page restyles it. It looks again after each edit,
+  resize and font load, when the textarea takes the focus, and every
+  two seconds while the page is in sight (#71). Given back after it
+  was made, the textarea keeps the view the box had. Its styles are the
+  block between
   `/* box:begin */` and `/* box:end */` in the page's `<style>`, every
   rule under `.amico-box`. `tests/editor-box.test.js` holds what it makes
   of the text before it is drawn and the contrast of its colours, read
@@ -1663,7 +1686,13 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
 in the window named `amico2000-emulator`, which `main.js` names its own.
 The home page opens the Amico page with `rel="opener"`, so that the name
 can be found; a page opened without its opener cannot find a window by
-name, and the program would open a second emulator. The emulator puts the
+name, and the program would open a second emulator. It opens the two
+guides with `rel="opener"` too (#69): each links to the Amico page in its
+own window, which would otherwise be a window without its opener. If the
+guide's own link back to the emulator is then followed, a second emulator
+loads in the guide's window and takes the same name; a program sent from
+the Amico page goes to the first one in Chrome, and no window opens. The
+emulator puts the
 bytes at `$0200` and starts nothing (`main.js`, above). The link back to
 the emulator at the top of the page finds the same window by name and
 brings it forward without loading it; only where there is none does it
@@ -1708,7 +1737,10 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   `amico-page-box-more.mjs` has what those two do not ask: taking and
   closing a word, the ways out of the box, the marks, going to a line,
   the band, the colours the browser gives, the language, a browser
-  without highlights.
+  without highlights. Its cases 71a to 71h cover the small ends of #71:
+  a rule that parts the layers seen with nothing happening and at the
+  focus, a line after a U+2028 far along a row, the view kept when the
+  box is taken down, and the highlights' names given back.
 - `box-failures.mjs`, on a page with the box's styles and scripts
   alone, has what the box leaves when the browser throws, under rules
   of the page marked `!important`, and with too much to colour.
@@ -1718,7 +1750,8 @@ rest were failing (the log of that day, The Box's Tests Reviewed).
   box was written against.
 
 Each case added for a finding failed on the box before its fix, and
-each case of the review failed on the defect it was written for. The
+each case of the review, and each guard added for #71, failed on the
+defect it was written for. The
 pictures cannot be compared on a real phone, where only a person can
 see whether the colours sit on the caret's text.
 

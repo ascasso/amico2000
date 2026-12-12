@@ -98,7 +98,7 @@ test('every title is given in both languages, none twice, in the menu\'s order',
         ['sum.amico', 'squares.amico', 'word.amico', 'slide.amico', 'matches.amico', 'clock.amico', 'leds.amico',
             'lander.amico', 'tictactoe.amico', 'battleship.amico', 'asteroids.amico', 'slot.amico',
             'sevens.amico', 'hunt.amico', 'maze.amico', 'blackjack.amico', 'tombola.amico', 'matchsticks.amico',
-            'mastermind.amico']);
+            'mastermind.amico', 'horses.amico', 'target.amico', 'calculator.amico', 'drill.amico']);
 });
 
 test('the generated file is plain ASCII with no tab, no trailing space and one final newline', () => {
@@ -149,7 +149,11 @@ test('the titles are the ones the page shows', () => {
         ['Twenty-one', 'Il gioco del 21'],
         ['The electronic tombola', 'La tombola elettronica'],
         ['21 matchsticks', '21 fiammiferi'],
-        ['Master Mind', 'Il master mind']
+        ['Master Mind', 'Il master mind'],
+        ['The horse race', 'La corsa dei cavalli'],
+        ['Target shooting', 'Il tiro al bersaglio'],
+        ['The electronic calculator', 'La calcolatrice elettronica'],
+        ['Arithmetic and logic', 'Operazioni aritmetico-logiche']
     ]);
 });
 

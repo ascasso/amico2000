@@ -155,8 +155,14 @@ easier than it was.
   - **What an old hand would recognise.** Appendix 2 has thirteen programs
     a reader of the supplement may have keyed in, among them Asteroidi,
     Atterraggio lunare, Labirinto and Slot machine
-    (`docs/manual-extraction/catalog.md`). Ten of them are now verified
-    and run, 21 fiammiferi the last, on 2026-12-09 (the listings' README).
+    (`docs/manual-extraction/catalog.md`). Twelve of them have been verified
+    and run (the listings' README). The Calcolatrice elettronica and
+    Operazioni aritmetico-logiche were written again in Amico on
+    2026-12-11.
+    Of the games in the chapters, La tombola elettronica, the master mind
+    of Capitolo VI, La corsa dei cavalli of Capitolo VII and the tiro al
+    bersaglio of Capitolo IX are read and run too, and written again in
+    Amico, the last two on 2026-12-10.
     One of them early may matter more to that visitor than a program
     written for this site. The cost is the checking: those listings are
     the worst of the scan, and each byte has to be read off the page.

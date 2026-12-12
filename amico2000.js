@@ -331,8 +331,10 @@ class Amico2000 {
                 return this._portBLines();
             case 2:  // Port C
                 return this.pia.portC;
-            case 3:  // Control register
-                return this.pia.control;
+            case 3:  // Write-only control register (#75)
+                // The 8255A leaves the bus undriven. Use $FF until the board
+                // models open bus behavior (#99).
+                return 0xFF;
         }
         return 0xFF;
     }
@@ -369,15 +371,19 @@ class Amico2000 {
                 //
                 // Port B's direction is bit 1, and Port C's is two halves,
                 // bit 0 for lines 0-3 and bit 3 for lines 4-7 (the data
-                // sheet's Mode Definition Format). Neither ROM sets Port B or
-                // Port C to output: both words have bit 1 clear and bits 0
-                // and 3 set. The supplement's Caccia al numero writes $92,
+                // sheet's Mode Definition Format). Both ROMs set Port B to
+                // output and Port C to input: bit 1 clear, bits 0 and 3 set.
+                // The supplement's Caccia al numero writes $92,
                 // Port C an output for its loudspeaker and Ports A and B
                 // inputs, which leaves the displays dark while it sounds.
                 if (value & 0x80) {
                     this.pia.portAInput = (value & 0x10) !== 0;
                     this.pia.portBInput = (value & 0x02) !== 0;
                     this.pia.portCInputs = (value & 0x01 ? 0x0F : 0) | (value & 0x08 ? 0xF0 : 0);
+                    // The 8255A clears its output latches on a mode set (#75).
+                    this.pia.portA = 0;
+                    this.pia.portB = 0;
+                    this.pia.portC = 0;
                     this._driveDisplay();
                     this._driveTapeOut();
                     this._driveSpeaker();

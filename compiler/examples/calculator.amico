@@ -1,0 +1,567 @@
+# The electronic calculator, after "Calcolatrice elettronica", the first
+# program of Appendice 2 of the Sperimentare supplement (pages 97 to 99).
+# That one is machine code; this one was written anew in Amico in 2026.
+#
+# AD 0200 RUN, then CL and SM, and a 0 shows on the right-hand digit. The
+# hex keys are the digits 0 to 9, A is =, B is CL, C D E F are + - x and
+# :, AD is +/-, DA is SM, + is RM, RUN is AM and REG is MM, as the page's
+# table has them. A number is five decimal digits, keyed from the right,
+# with the sign on the digit at the left. An operation key does the one
+# keyed before it and shows the result, so 8 + 9 : 2 x 10 = gives 80; a
+# quotient is rounded towards 0. OVR is a result over 99999, Error a
+# division by 0, and CL clears either. SM puts the display in the memory,
+# RM brings the memory back, AM adds the display to the memory and MM
+# multiplies the memory by it, both leaving the display as it was; CL
+# keeps the memory, and CL SM clears it.
+#
+# It shows what the original shows, key for key, after every key, from
+# the same keys. The original keeps a number as six decimal digits, the
+# sign in bit 0 of a byte of its own, and makes it binary in 24 bits for
+# each operation; this one keeps the digits one to a byte and reckons in
+# decimal, seven digits at a time, and works out where the original's
+# binary goes wrong. So it keeps the original's faults, as part of the
+# calculator:
+# - A negative number whose size is a multiple of 256 is 256 out in a
+#   sum, and a negative sum of such a size comes out 256 smaller:
+#   256 +/- + 1 = gives -511, and 1 - 257 = gives -0. The original's
+#   negation loses a carry.
+# - A sum from 131072 to 1048575 shows its last five digits and no OVR,
+#   and keeps its sixth behind the sign: 99999 + 99999 = shows 99998.
+# - Digits keyed after =, AM or MM go after the result, 4 x 2 = 43 shows
+#   843 where the page says 438, and a sixth takes the sign's place.
+# - The RUN that starts it is still down, and is AM; so is the RUN after
+#   HLT, which does any pending operation into the memory, unless a key
+#   was still down at HLT: then the RUN is passed over as that key.
+# - AM and MM do a pending operation into the memory: 5 + 3 AM shows 3
+#   and adds 8 to the memory.
+# - +/- counts up the sign's byte, and every operation halves it, so +/-
+#   pressed twice can come back: 5 +/- +/- + = gives 0.
+# And some things are as there that the words above might hide: 00 AM
+# and 00 MM show 0, the display drawn again; = with nothing pending
+# leaves the count of digits, so 12345 = 6 stays 12345; an AM or MM that
+# would pass 99999 keeps the memory's digits but halves its sign's byte,
+# so a negative memory comes back positive; and Error shows no sign, its
+# byte left unhalved, so : +/- = +/- shows Error with no minus, and
+# : +/- +/- = +/- with one.
+# What is not as there:
+# - A quotient over 99999 is divided again only where nothing was left
+#   over. The original's check for one sends the division round again,
+#   where the instruction just before would show OVR, and what it divides
+#   then is the quotient, with what was left over in front of it as so
+#   many times 16777216. Where nothing was left, that is the quotient
+#   divided again, and this one does the same: by 1 it divides for ever,
+#   the digits dark until RES, and 2 x 1 = 00000 : 2 = gives 50000 after
+#   a second round. Where something was, this one shows OVR, and the
+#   original goes on for ever, as for 2 x 1 = 00003 : 2 =, or ends after
+#   some rounds with a number that is no quotient, -38469 for
+#   1 x 1 = 739061 +/- : 3 =. AM and MM with such a division pending do
+#   as after any OVR, here and there: they add the number keyed last to
+#   the memory, or multiply the memory by it, where the original goes on
+#   for ever or takes the number it ends with. Only a number over 99999
+#   can be divided so, which only the faults above give.
+# - It starts at 0200, where the original starts at 04DC.
+# - The time. To look at the keys the original asks the monitor's quick
+#   test, which answers in a register; Amico takes nothing back from a
+#   call, so here the key routine is asked, with the mode word 99 where
+#   the original writes 98. A look with no key down is 4,312 cycles,
+#   against the original's 4,217, and a key is taken at the third look in
+#   a row; one let go sooner is lost in both, at nearly the same moments.
+#   A key that goes down as a look begins is read 12.7 to 13.0 ms after,
+#   by the key, 12.9 for a 7, where the original reads any at 12.6, and
+#   its digit shows at 40.5 to 40.9 ms, 40.8 for a 7, where the
+#   original's shows at 40.7 to 40.8, the digits dark between; one that
+#   goes down later in a look is read up to a look sooner, in both, and
+#   the two programs' looks fall at different moments, so either may read
+#   a key first, by up to some 2 ms; HLT between the two reads leaves the
+#   key to the one that read it, the other passing over the RUN. Those
+#   times hold for the code as it lies: were the pause's loop to cross a
+#   page, a digit would show 2 ms later. An operation adds its own time,
+#   from the key to the result: a sum up to some 4 ms less than the
+#   original's and AM up to 17 ms less, but a sum that is OVR up to 4 ms
+#   more, the original showing OVR sooner; a product up to 0.10 s
+#   (1 x 1 = 999999 SM MM), a quotient up to 0.11 s (99999 : 1 =) and AM
+#   or MM with an operation pending up to 0.17 s (1 x 1 = 999999 SM CL
+#   99999 : 1 MM), where the original's take up to 0.07, 0.06 and 0.09.
+#   A quotient over 99999 divided again (above) takes 0.02 to 0.06 s more
+#   for each round, by its digits, where the original takes 4 ms: four
+#   rounds, 9 x 1 = 99936 : 2 =, take 0.25 s, and 0.31 s under MM.
+# - It never sets decimal mode. The original sets it while it makes a
+#   result decimal digits, and HLT there leaves it set for the monitor to
+#   hand on to whatever is RUN next (the monitor review, bug 1).
+# - Its numbers are not at the original's places, $20-$28, where Amico
+#   keeps its own variables: the display's number is at $AE-$B4, the
+#   sixth digit first and the sign's byte last, the memory the same at
+#   $B5-$BB. The flag for a key still down is at $1D, as there.
+# - Its image sets the IRQ vector at 03FE to FE30, where the listing's
+#   row 03F0 sets F56F. Nothing in either raises IRQ.
+# 1,443 bytes, where the original is 1,120: it needs the RAM expansion,
+# as the original does, and goes on over the vectors at 03FC.
+
+# 1 while the key acted on is still down, at the original's $1D.
+byte held at $1d
+
+# The numbers, seven decimal digits each, one to a byte, the highest
+# first, at fixed places in one row; a number is named by the place of
+# its last digit, and its digits are added from there down. They are:
+#   0-6    zero, which is never written
+#   3-9    256, over the end of zero
+#   10-16  1048576 and 17-23 131072, where the original's sums show OVR
+#   24-30  the display's number, 24 always 0; 31 the sign's byte
+#   32-38  the memory, its six digits and its sign's byte
+#   39-45  the display put aside by AM and MM, the same
+#   46-52  the number keyed before the operation, 46 always 0; 53 gets
+#          a copy of the display's sign's byte, and is not read
+#   54-60  the sum, the product, or what is left of a division
+#   61-67  a number to be compared, thrown away
+#   68-74  the quotient, 68 always 0
+byte n[75] at $95
+const zero = 6
+const k256 = 9
+const k1048576 = 16
+const k131072 = 23
+const shown = 30
+const first = 52
+const sum = 60
+const scratch = 67
+# The first digit of three of them, the millions.
+const first_top = 46
+const sum_top = 54
+const quotient_top = 68
+# The first byte of the display's number, of the memory, of the display
+# put aside and of the number keyed first, for copying.
+const display_at = 25
+const memory_at = 32
+const aside_at = 39
+const first_at = 47
+
+# The display's number: its six digits and the sign's byte, whose bit 0
+# is the sign and which +/- counts up.
+byte number[7] at $ae
+byte digits[6] at $ae
+byte sign at $b4
+# The same five digits and five segment patterns one place on.
+byte next_digit[5] at $af
+byte next_segment[5] at $90
+# The display's number, the number keyed first and the quotient, from
+# the digit before the six, so that [1] to [6] are the six digits.
+byte shown_7[7] at $ad
+byte first_7[7] at $c3
+byte quotient_7[7] at $d9
+# The monitor's own patterns for the hex digits.
+byte hex[16] at $ffea
+
+# The signs of the two numbers and of the result, 1 for minus.
+byte first_minus at $80
+byte shown_minus at $81
+byte minus at $82
+byte minuses[3] at $80
+
+const constants = table byte = 0, 0, 0, 0, 0, 0, 0, 2, 5, 6, 1, 0, 4, 8, 5, 7, 6, 0, 1, 3, 1, 0, 7, 2, 0
+# What 1, 10, 100 and so on up to a million leave over 256.
+const over_256 = table byte = 1, 10, 100, 232, 16, 160, 64
+# OVR, the V as a u, and Error.
+const words = table byte = $dc, $9c, $50, 0, 0, 0, 0, $f9, $50, $50, $dc, $50
+const sign_pattern = table byte = 0, $40
+
+# What a key does is a list of steps, ended by 0:
+#   1 a digit                    2 forget the count and the operation
+#   3 +/-                        4 the operation pending, if any
+#   5 the operation keyed        6 SM: the display to the memory
+#   7 RM: the memory to the display, and show it
+#   8 the display put aside      9 the display back, and show it
+# and two more are taken on the way: 10 shows the number, 11 OVR or Error.
+# CL is 2, a 0 keyed, and 2 again: the number and the displays cleared
+# and a 0 on the right, as the original's CL leaves them. AM and MM are
+# the original's: put the display aside, do the pending operation and
+# take + or x as the next, bring the memory to the display and do that,
+# put the result in the memory and the display back.
+const steps = table byte = 1, 0, 2, 1, 2, 0, 4, 0, 4, 5, 0, 3, 0, 6, 0, 7, 0, 8, 4, 5, 7, 4, 6, 9, 0
+# Where each key's steps begin, by its code: the digits, then = CL + - x
+# : +/- SM RM AM MM.
+const steps_of = table byte = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 2, 8, 8, 8, 8, 11, 13, 15, 17, 17
+# Steps 5 to 9 copy a number of seven bytes: from where, to where.
+const copy_from = table byte = display_at, display_at, memory_at, display_at, aside_at
+const copy_to = table byte = first_at, memory_at, display_at, aside_at, display_at
+
+# A sum is eight passes of the adder, each with what it adds, and the
+# sign the pass looks at.
+# 0 the first number, or less it      1 256 less, for the lost carry
+# 2 the display, or less it           3 256 less, for the lost carry
+# 4 the sum made positive             5 256 less, for the lost carry
+# 6 and 7 the sum against 1048576 and against 131072
+const sum_left = table byte = zero, sum, sum, sum, zero, sum, sum, sum
+const sum_right = table byte = first, k256, shown, k256, sum, k256, k1048576, k131072
+const sum_sign = table byte = 0, 0, 1, 1, 2, 2, 2, 2
+
+for i in 0..24
+    n[i] = constants[i]
+end
+n[first_top] = 0
+n[quotient_top] = 0
+# It starts as the original does, as if CL had been pressed.
+key = $0b
+count = 0
+pending = 0
+op = 0
+w = 0
+loop
+    at = steps_of[key]
+    # AM takes + as its operation, and MM x.
+    if key >= keypad.run
+        key = key + key
+        key = key - $1a
+    end
+    loop
+        step = steps[at]
+        at = at + 1
+        if step == 0
+            break
+        end
+        if step == 2
+            pending = 0
+            count = 0
+            key = 0
+        end
+        # A digit: none after five, but after a result the count is 6.
+        # The first clears the number and the displays, and each moves
+        # the digits and their patterns one place to the left.
+        if step == 1
+            if count == 5
+                next
+            end
+            if count == 0
+                for i in 0..6
+                    number[i] = 0
+                    display.segment[i] = 0
+                end
+            end
+            count = count + 1
+            for i in 0..4
+                digits[i] = next_digit[i]
+                display.segment[i] = next_segment[i]
+            end
+            digits[5] = key
+            display.segment[5] = hex[key]
+        end
+        if step == 3
+            sign = sign + 1
+        end
+        if step == 4
+            if pending == 0
+                next
+            end
+            op = pending
+            pending = 0
+            count = 6
+            # A division by a display of six zeros, whatever its sign.
+            if op == $0f
+                p = 0
+                for i in 0..5
+                    t = digits[i]
+                    p = p | t
+                end
+                if p == 0
+                    w = 6
+                    step = 11
+                end
+            end
+            # Less is the display's sign counted up, as +/- counts it.
+            if op == $0d
+                sign = sign + 1
+            end
+        end
+        # The display taken as a number: the sign is bit 0 of its byte,
+        # and the byte is halved, as the original's shift leaves it.
+        if step == 4 or step == 5
+            shown_minus = sign & 1
+            h = 0
+            loop
+                if sign < 2
+                    break
+                end
+                sign = sign - 2
+                h = h + 1
+            end
+            sign = h
+        end
+        if step == 5
+            first_minus = shown_minus
+            pending = key
+            count = 0
+        end
+        if step >= 5 and step <= 9
+            i = step - 5
+            from = copy_from[i]
+            to = copy_to[i]
+            for i in 0..6
+                t = n[from]
+                n[to] = t
+                from = from + 1
+                to = to + 1
+            end
+            if step == 7 or step == 9
+                step = 10
+            end
+        end
+        # The operation, as passes of one adder of seven digits. A sum is
+        # passes 0 to 7, above, in tens' complement. A product or a
+        # quotient starts at 8 and goes round 9 to 12 for each of the six
+        # digits, from the highest:
+        # 8  the sum less itself: 0
+        # 9  the sum ten times, and for a quotient the first number's
+        #    digit after it; no adding
+        # 10 a product adds the first number as many times as the
+        #    display's digit says; a quotient takes the display away as
+        #    long as it can, counting
+        # 11 a quotient adds back the display it took away once too many
+        # 12 the quotient's digit kept; over 99999 is OVR
+        if step == 4
+            over = 0
+            k = 1
+            times = 0
+            q = 0
+            carry = 0
+            result = sum_top
+            pass = 0
+            if op >= $0e
+                minus = first_minus ^ shown_minus
+                pass = 8
+                if op == $0f
+                    result = quotient_top
+                end
+            end
+            loop
+                left = sum
+                right = sum
+                out = sum
+                less = 1
+                go = 1
+                if pass < 8
+                    left = sum_left[pass]
+                    right = sum_right[pass]
+                    i = sum_sign[pass]
+                    f = minuses[i]
+                    if pass == 0 or pass == 2
+                        less = f
+                    end
+                    # Negative is a sum from 5000000 in tens' complement.
+                    if pass == 4
+                        f = 0
+                        if n[sum_top] >= 5
+                            f = 1
+                        end
+                        minus = f
+                        go = f
+                    end
+                    # A negative number whose size leaves nothing over 256.
+                    if pass == 1 or pass == 3 or pass == 5
+                        i = pass - 1
+                        m = sum_right[i]
+                        p = 0
+                        for i in 0..6
+                            d = n[m]
+                            add = over_256[i]
+                            loop
+                                if d == 0
+                                    break
+                                end
+                                p = p + add
+                                d = d - 1
+                            end
+                            m = m - 1
+                        end
+                        go = 0
+                        if f != 0 and p == 0
+                            go = 1
+                        end
+                    end
+                    if pass >= 6
+                        out = scratch
+                    end
+                end
+                if pass == 9 or pass == 12
+                    go = 0
+                end
+                if pass == 9
+                    for i in 55..60
+                        t = n[i]
+                        j = i - 1
+                        n[j] = t
+                    end
+                    q = 0
+                    times = shown_7[k]
+                    t = 0
+                    if op == $0f
+                        t = first_7[k]
+                    end
+                    n[sum] = t
+                end
+                if pass == 10
+                    if op == $0e
+                        right = first
+                        less = 0
+                        if times == 0
+                            go = 0
+                        end
+                        times = times - 1
+                    else
+                        right = shown
+                    end
+                end
+                if pass == 11
+                    right = shown
+                    less = 0
+                end
+                # The adder: left + right, or left - right as left plus
+                # nine less each digit plus 1, into out, from the last
+                # digit. A carry out of a subtraction means no borrow.
+                if go != 0
+                    carry = less
+                    for i in 0..6
+                        t = n[left]
+                        u = n[right]
+                        if less != 0
+                            u = 9 - u
+                        end
+                        t = t + u
+                        t = t + carry
+                        carry = 0
+                        if t >= 10
+                            t = t - 10
+                            carry = 1
+                        end
+                        n[out] = t
+                        left = left - 1
+                        right = right - 1
+                        out = out - 1
+                    end
+                end
+                if pass == 12 and op == $0f
+                    quotient_7[k] = q
+                end
+                # Over 99999.
+                big = n[result]
+                j = result + 1
+                t = n[j]
+                big = big | t
+                then = pass + 1
+                if pass == 6 and carry != 0
+                    over = 1
+                end
+                if pass == 7
+                    if carry == 0 and big != 0
+                        over = 1
+                    end
+                    break
+                end
+                if pass == 10
+                    then = 10
+                    if op == $0e
+                        if go == 0
+                            then = 12
+                        end
+                    else
+                        if carry != 0
+                            q = q + 1
+                        else
+                            then = 11
+                        end
+                    end
+                end
+                if pass == 12
+                    if big != 0
+                        over = 1
+                    end
+                    then = 9
+                    k = k + 1
+                    if k == 7
+                        # A quotient over 99999 is divided again, as the
+                        # original's check does, where nothing was left
+                        # over; where something was, it is OVR (top).
+                        if over == 0 or op != $0f or n[sum] != 0
+                            break
+                        end
+                        for i in 1..6
+                            first_7[i] = quotient_7[i]
+                        end
+                        over = 0
+                        k = 1
+                    end
+                end
+                pass = then
+            end
+            # OVR, or the result on the display, its sign into the byte
+            # the halving left.
+            w = 0
+            step = 11
+            if over == 0
+                j = result + 1
+                for i in 0..5
+                    digits[i] = n[j]
+                    j = j + 1
+                end
+                sign = sign + sign
+                sign = sign + minus
+                step = 10
+            end
+        end
+        # The number on the displays, no zero before the first digit that
+        # is not one but the last, and the sign over the sixth digit.
+        if step == 10
+            for i in 0..5
+                t = digits[i]
+                display.segment[i] = hex[t]
+            end
+            for i in 0..4
+                if digits[i] != 0
+                    break
+                end
+                display.segment[i] = 0
+            end
+        end
+        if step == 10 or step == 3
+            p = sign & 1
+            display.segment[0] = sign_pattern[p]
+        end
+        if step == 11
+            for i in 0..5
+                display.segment[i] = words[w]
+                w = w + 1
+            end
+        end
+    end
+    # The next key: seen at three looks in a row, each after a showing of
+    # the displays, and read; a key still down from before is passed
+    # over until a look sees none.
+    looks = 0
+    loop
+        display.show()
+        key = keypad.read()
+        if key == keypad.none
+            if looks == 0
+                held = 0
+            end
+            looks = 0
+            next
+        end
+        if looks == 0
+            if held != 0
+                next
+            end
+            held = 1
+        end
+        looks = looks + 1
+        if looks == 3
+            key = keypad.read()
+            if key != keypad.none
+                break
+            end
+            looks = 0
+        end
+    end
+    # The original's pause, the displays dark: 27 ms.
+    for i in 0..20
+        for j in 0..97
+        end
+    end
+end
