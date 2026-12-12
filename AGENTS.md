@@ -243,8 +243,10 @@ python3 -m http.server 8000
 
 The project consists of seven modular JavaScript files, and `index.html`, which
 besides loading them draws the board; see Board Artwork under Important
-Implementation Notes. The guide is two more pages with no script,
-`guide.html` in English and `guida.html` in Italian. `compiler/` is a tool
+Implementation Notes. The guide is two more pages,
+`guide.html` in English and `guida.html` in Italian, whose one script is
+`back.js`: their links back to the emulator, and the Amico page's, find its
+window and bring it forward without loading it again. `compiler/` is a tool
 beside the emulator's page and no part of it, with its reference and its
 specification beside the code; see Amico under Important Implementation
 Notes. A fourth page, `amico.html`, is where Amico is
@@ -1694,7 +1696,8 @@ loads in the guide's window and takes the same name; a program sent from
 the Amico page goes to the first one in Chrome, and no window opens. The
 emulator puts the
 bytes at `$0200` and starts nothing (`main.js`, above). The link back to
-the emulator at the top of the page finds the same window by name and
+the emulator at the top of the page (`back.js`, which the guides share) finds
+the same window by name and
 brings it forward without loading it; only where there is none does it
 open the emulator, in a new window of that name.
 

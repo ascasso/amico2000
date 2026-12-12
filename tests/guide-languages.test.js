@@ -25,6 +25,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { loadAsPage } = require('./helpers/page-scripts');
+
 const ROOT = path.join(__dirname, '..');
 const SITE = 'https://ascasso.github.io/amico2000/';
 
@@ -112,6 +114,30 @@ test('the Italian guide sends its reader back to the emulator in Italian', () =>
         assert.equal(address, 'index.html?lang=it');
     }
     assert.equal(all(english, /href="(index\.html[^"]*)"/g).length, 2);
+});
+
+test('every link back to the emulator looks for its window before opening one', () => {
+    // back.js wires the links marked data-back; the target is the name the
+    // emulator gives its window (main.js), and what opens without a script.
+    for (const [name, page] of [['guide.html', english], ['guida.html', italian]]) {
+        const links = [...page.matchAll(/<a [^>]*href="index\.html[^"]*"[^>]*>/g)].map(([tag]) => tag);
+        assert.equal(links.length, 2, name);
+        for (const link of links) {
+            assert.match(link, / target="amico2000-emulator" data-back>$/, name);
+        }
+        // After the last link, so that both are there when it runs.
+        assert.ok(page.indexOf('<script src="back.js"></script>') > page.lastIndexOf('data-back>'), name);
+    }
+});
+
+test('the script wires the links a page marks', () => {
+    const wired = [];
+    const link = { addEventListener: (type) => wired.push(type) };
+    const asked = [];
+    const document = { querySelectorAll: (selector) => { asked.push(selector); return [link]; } };
+    loadAsPage(['back.js'], { document });
+    assert.deepEqual(asked, ['a[data-back]']);
+    assert.deepEqual(wired, ['click']);
 });
 
 test('both guides carry the same Content-Security-Policy', () => {

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- "Back to the emulator" in the two guides now brings forward the
+  emulator already open in another tab, as the Amico page's link does,
+  without reloading it, so the machine keeps its memory. It used to load
+  a new emulator in the guide's tab. Where no emulator is found, one now
+  opens in a new tab and the guide stays. The three pages share the new
+  `back.js`.
+
 ## [2.2.0] - 2026-12-11
 
 ### Added

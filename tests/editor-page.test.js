@@ -110,6 +110,7 @@ function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open
     // attribute as amico.html writes it and the page's own address.
     const back = elements.get('back');
     back.setAttribute('href', 'index.html');
+    back.setAttribute('target', 'amico2000-emulator');
     Object.defineProperty(back, 'href', { get: () => new URL(back.getAttribute('href'), page.globals.location.href).href });
     elements.get('examples').appendChild(element('option'));
     const body = element('body');

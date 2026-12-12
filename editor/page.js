@@ -314,43 +314,8 @@ const AmicoPage = (() => {
             // been opened, moved or closed since.
             link.href = program.link(built.origin, built.binary, emulatorAddress());
         });
-        // ---- Back to the emulator -----------------------------------------
-        // The emulator names its window as the link above names its target
-        // (main.js). If this page can find that window, the link at the top
-        // brings it forward as it is: loading the emulator again would clear
-        // its memory. If not, the emulator opens in a new window of that
-        // name, so that the programs sent from here reach it, and this page
-        // stays open. A browser finds a window by name only among those
-        // related to this one, as the link above does: an emulator opened
-        // on its own is not found, and another opens.
-        const back = $('back');
-        back.addEventListener('click', (event) => {
-            // A click that asks for a new tab or window is the browser's.
-            if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            // No address finds the window without loading anything in it,
-            // and where there is none opens one, blank.
-            const emulator = window.open('', link.target);
-            // Refused: the link opens the emulator in a window of that
-            // name, its own target, and this page stays.
-            if (!emulator) return;
-            event.preventDefault();
-            if (notTheEmulator(emulator)) emulator.location.href = back.href;
-            emulator.focus();
-        });
-        // A window that is blank, or that the emulator's window has since
-        // left for another page. The emulator is the folder's page, whether
-        // its address ends in /, /index or /index.html. A window this page
-        // cannot read has gone to another site, unless the pages are files:
-        // a browser keeps every page from file:// apart, the emulator too.
-        function notTheEmulator(win) {
-            const page = (address) => address.origin + address.pathname.replace(/\/index(\.html)?$/, '/');
-            try {
-                // about:blank is a page of its own, with no origin.
-                return page(new URL(win.location.href)) !== page(new URL(back.href));
-            } catch (err) {
-                return location.protocol !== 'file:';
-            }
-        }
+        // The link at the top, which the guides share (back.js).
+        AmicoBack.wire($('back'));
 
         function showOutputs() {
             document.body.classList.toggle('refused', !built.ok);
