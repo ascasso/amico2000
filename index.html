@@ -1694,12 +1694,17 @@
                  sections have the same ids as guide.html's. The Amico page
                  is opened with its opener, so that the programs it sends
                  come back to this window: main.js gives it the name they are
-                 sent to. The guides are opened with it too (#69): each has a
-                 plain link to the Amico page, which loads in the guide's own
-                 window, and a window opened without its opener would then
-                 hold an Amico page that cannot find this one by name, and a
-                 second emulator would open. The guides are this site's own
-                 pages and run no script, so they do nothing with the opener. -->
+                 sent to, and back.js finds it by that name, which a browser
+                 does only among windows related to the page. The guides are
+                 opened with it too (#69): each has a plain link to the Amico
+                 page, which loads in the guide's own window, and a window
+                 opened without its opener would then hold an Amico page that
+                 cannot find this one by name, and a second emulator would
+                 open. The guides' one script, back.js, finds this window the
+                 same way: their links back bring it forward without loading
+                 it again, and where they find none, as from a guide opened
+                 on its own, an emulator opens in a new tab and the guide
+                 stays. -->
             <p class="load-help" id="load-help">
                 <span data-lang="en">Raw binary ROMs/programs (<code>.bin</code>, <code>.rom</code>,
                 <code>.ic9</code>, <code>.ic10</code>), <code>.amtape</code> tape images,

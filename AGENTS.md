@@ -1681,25 +1681,51 @@ the order the page loads them after `lang.js`: `cpu6502.js`,
   `tests/editor-page.test.js` starts it on a stand-in for the page, with
   the plain box, and holds what it promises the visitor: the link and
   the files taken away from a refused program, the program kept, the
-  link to the emulator that opened the page, a change of language, and
+  program sent to the emulator's window, found by its name, at that
+  window's own address, the link back to it, a change of language, and
   each file what its name says.
 
-**The hand-off** is the link `index.html#program=0200.<base64url>`, opened
-in the window named `amico2000-emulator`, which `main.js` names its own.
-The home page opens the Amico page with `rel="opener"`, so that the name
-can be found; a page opened without its opener cannot find a window by
-name, and the program would open a second emulator. It opens the two
-guides with `rel="opener"` too (#69): each links to the Amico page in its
-own window, which would otherwise be a window without its opener. If the
-guide's own link back to the emulator is then followed, a second emulator
-loads in the guide's window and takes the same name; a program sent from
-the Amico page goes to the first one in Chrome, and no window opens. The
-emulator puts the
-bytes at `$0200` and starts nothing (`main.js`, above). The link back to
-the emulator at the top of the page (`back.js`, which the guides share) finds
-the same window by name and
-brings it forward without loading it; only where there is none does it
-open the emulator, in a new window of that name.
+**The hand-off** is the link `index.html#program=0200.<base64url>`, whose
+target is the window named `amico2000-emulator`, which `main.js` names its
+own. The emulator puts the bytes at `$0200` and starts nothing (`main.js`,
+above). The link back to the emulator at the top of the page and the two
+guides' links back have the same target, and all three links go through
+`back.js`, the one place that finds and recognises the emulator's window:
+
+- **Finding it.** `window.open('', 'amico2000-emulator')` finds the
+  window without loading anything in it, and where there is none opens
+  one, blank. A browser finds a window by name only among the windows
+  related to the page: the one that opened it, the ones it opened, and
+  theirs. So the home page opens the Amico page and the two guides with
+  `rel="opener"` (#69); each guide links to the Amico page in its own
+  window, which would otherwise hold an Amico page that cannot find the
+  emulator.
+- **Back to the emulator.** A window that shows the emulator, at any
+  address of its page, is brought forward as it is, its memory kept; a
+  blank window, or one that has gone to another page, is sent to the
+  link's address. A guide or an Amico page that the emulator opened brings
+  that emulator forward without loading it again. One opened on its own,
+  from a search or a bookmark, opens the emulator in a new tab and stays
+  open.
+- **Sending a program** (#111). The emulator's window, found the same
+  way, is sent to its own address with only what follows the `#` new. The
+  browser takes that as the same document, so `main.js` takes the program
+  where the emulator stands and its RAM is kept, whatever its address:
+  `index.html`, `index.html?lang=it` or the folder's `/`. This holds
+  whether or not the emulator opened the Amico page. An Amico page loaded
+  in the tab of a guide opened on its own has no opener, and finds the
+  emulator that guide opened. A blank window, or one showing another page,
+  gets the link's own address, `index.html#program=...`.
+- **Left to the browser.** A click for a new tab or window, and a
+  browser that refuses `window.open()`: the link then goes by its target
+  to its own address.
+- **From `file://`.** Chrome keeps every page from `file://` apart, so
+  the emulator's address cannot be read. The link back brings the window
+  of that name forward as the emulator. A program goes to the link's own
+  address, so an emulator there at `index.html?lang=it` is loaded afresh
+  and loses its memory. A limit, not mended.
+- **Two windows of the name.** Where two related windows both hold it,
+  which one a link finds is the browser's choice; see #107.
 
 **The sounds are untried.** No real board has heard them; the page says
 so and asks for an issue on GitHub from whoever tries one. The steps for
@@ -2029,7 +2055,9 @@ reproduced every finding before passing any on.
    language link has been tried in Chrome only. See Two Languages
 9. **The Amico page**: its sounds have never been played into a real
    board, and it has been tried in headless Chrome only, on no real phone
-   or tablet. See The Amico Page
+   or tablet. From pages opened as files, a program sent to an emulator
+   at `index.html?lang=it` loads that emulator afresh, its memory lost,
+   since its address cannot be read. See The Amico Page
 10. **The loudspeaker on Port C** has been heard by no person: headless
    Chrome was seen to play the buffers, which says nothing of how they
    sound. Nothing compares it with a real board and loudspeaker. See The

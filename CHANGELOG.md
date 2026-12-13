@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guide has, the header's and the footer's, and holds each to its click
   handler (#112). With one, a loop that stopped after the first link
   passed, and the footer's link would have loaded the emulator again.
+- What `AGENTS.md` and a comment in `index.html` say of the links between
+  the pages (#113). They still said that a guide's own link back loads a
+  second emulator in the guide's window, and that the guides run no
+  script. `AGENTS.md`'s account of the hand-off now says what `back.js`
+  does for each link, the program sent to the emulator's own address
+  (#111) among them, and names the limit from `file://` under Known
+  Limitations.
 
 ## [2.2.0] - 2026-12-11
 
