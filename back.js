@@ -43,8 +43,10 @@ const AmicoBack = {
 };
 
 // The guides have no script of their own: their links are marked, and wired
-// here. The script is at the end of the page, after both of them.
-if (typeof document.querySelectorAll === 'function') {
+// here. The script is at the end of the page, after both of them. Under
+// Node there is no document, and the module is only AmicoBack (#114): the
+// guard asks whether there is one before it reads anything from it.
+if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
     for (const link of document.querySelectorAll('a[data-back]')) AmicoBack.wire(link);
 }
 

@@ -140,6 +140,14 @@ test('the script wires the links a page marks', () => {
     assert.deepEqual(wired, ['click']);
 });
 
+test('the script loads under Node, where there is no document, and gives AmicoBack (#114)', () => {
+    // It once read document.querySelectorAll before asking whether there
+    // was a document, and threw a ReferenceError before its export.
+    assert.equal(typeof document, 'undefined');
+    const { AmicoBack } = require(path.join(ROOT, 'back.js'));
+    assert.equal(typeof AmicoBack.wire, 'function');
+});
+
 test('both guides carry the same Content-Security-Policy', () => {
     const policy = (page) => page.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
     assert.ok(policy(english), 'guide.html has its policy');

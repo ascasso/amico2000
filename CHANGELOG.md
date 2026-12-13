@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a new emulator in the guide's tab. Where no emulator is found, one now
   opens in a new tab and the guide stays. The three pages share the new
   `back.js`.
+- `back.js` loads under Node (#114). It read `document.querySelectorAll`
+  before asking whether there was a document, so `require('./back.js')`
+  threw a ReferenceError before its export; the pages were not affected.
+  A test in `tests/guide-languages.test.js` now requires it in Node.
 
 ## [2.2.0] - 2026-12-11
 
