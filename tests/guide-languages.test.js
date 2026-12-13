@@ -138,9 +138,13 @@ test('the script wires every link a page marks, the header\'s and the footer\'s'
     const link = (where) => ({ addEventListener: (type) => wired.set(where, [...(wired.get(where) || []), type]) });
     const asked = [];
     const document = { querySelectorAll: (selector) => { asked.push(selector); return [link('header'), link('footer')]; } };
-    loadAsPage(['back.js'], { document });
+    const page = loadAsPage(['back.js'], { document });
     assert.deepEqual(asked, ['a[data-back]']);
     assert.deepEqual(Object.fromEntries(wired), { header: ['click'], footer: ['click'] });
+    // Its one name is a const, which is no property of the page's global
+    // object; its helpers are inside it, beside the Amico page's scripts.
+    assert.deepEqual(page.names(), loadAsPage([], { document }).names());
+    assert.equal(page.evaluate('typeof AmicoBack.follow'), 'function');
 });
 
 test('the script loads under Node, where there is no document, and gives AmicoBack (#114)', () => {

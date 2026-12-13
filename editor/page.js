@@ -290,29 +290,23 @@ const AmicoPage = (() => {
         const link = $('to-emulator');
         const dump = $('dump');
 
-        // The address of the emulator this program will go to, if it is the
-        // window that opened this page: the link's target names that window,
-        // and the emulator takes that name. Null for any other: the browser
-        // then finds or opens the window by name, at the link's own address.
-        function emulatorAddress() {
-            try {
-                const opener = window.opener;
-                if (!opener || opener.closed || opener.name !== link.target) return null;
-                return opener.location.href;
-            } catch (err) {
-                // Another origin, or a browser that keeps file:// pages apart.
-                return null;
-            }
-        }
+        // The link's target names the emulator's window, as the link at the
+        // top does, and the emulator takes that name (main.js). back.js finds
+        // that window when the link is followed, whether or not it opened
+        // this page, and sends it to its own address with the program after
+        // the #, so that it takes the program without loading again (#111).
+        // A window that is blank or shows another page, an emulator whose
+        // address this page cannot read (from file://), a click for a new
+        // tab, and a browser that refuses window.open() all go to the link's
+        // own address, made here.
         link.addEventListener('click', (event) => {
             settle();
             if (!built.ok) {
                 event.preventDefault();
                 return;
             }
-            // Read now, not when the link was made: the emulator may have
-            // been opened, moved or closed since.
-            link.href = program.link(built.origin, built.binary, emulatorAddress());
+            link.href = program.link(built.origin, built.binary);
+            AmicoBack.follow(event, link, (at) => program.link(built.origin, built.binary, at));
         });
         // The link at the top, which the guides share (back.js).
         AmicoBack.wire($('back'));

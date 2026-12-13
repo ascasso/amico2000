@@ -1706,13 +1706,16 @@ so and asks for an issue on GitHub from whoever tries one. The steps for
 loading are the manual's, pages 44 to 46.
 
 **Checking it.** The Node tests above, and in headless Chrome, as for the
-board (Testing the Emulator). Eight scripts are kept with the other
+board (Testing the Emulator). Nine scripts are kept with the other
 browser checks outside the repository: `amico-page-look.mjs`,
 `amico-page-use.mjs`, `amico-page-handoff.mjs`, `amico-page-tavola.mjs`,
 `amico-page-links.mjs`, `amico-page-review.mjs`, for what the reviews of
 2026-12-07 found, `amico-page-italian.mjs`, which reads the page's
-text as a visitor sees it, and `amico-page-back.mjs`, the link back to
-the emulator's window. Two things they had to allow for: a page in
+text as a visitor sees it, `amico-page-back.mjs`, the link back to
+the emulator's window, and `amico-page-standalone.mjs`, a program sent
+from an Amico page that a guide opened on its own loaded in its tab,
+to an emulator at `index.html?lang=it` or `/`, its memory kept (#111).
+Two things they had to allow for: a page in
 the background has its timers slowed to once a second, so wait more than
 that after changing the program of a page that is not in front; and a
 window the page opens has to be attached with `Target.setAutoAttach` on

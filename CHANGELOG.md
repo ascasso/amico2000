@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- A program sent from the Amico page reaches an emulator open in another
+  tab without loading it again, whether or not that emulator opened the
+  page (#111). The page used to read the emulator's address only from the
+  window that opened it, and sent the program to plain `index.html`
+  otherwise. An Amico page reached from a guide opened on its own has no
+  such window, so an emulator at `index.html?lang=it`, as the Italian
+  guide opens it, or at the site's bare address was loaded afresh and lost
+  its memory. The page now finds the emulator's window by name, as the
+  link back to it does (`back.js`), and changes only the part of that
+  window's own address after the `#`. A blank window, or one that shows
+  another page, still gets the link's own address. From pages opened as
+  files the emulator's address cannot be read, and an emulator there at
+  `index.html?lang=it` is still loaded afresh.
 - "Back to the emulator" in the two guides now brings forward the
   emulator already open in another tab, as the Amico page's link does,
   without reloading it, so the machine keeps its memory. It used to load
