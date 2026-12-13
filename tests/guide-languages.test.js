@@ -25,6 +25,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { loadAsPage } = require('./helpers/page-scripts');
+
 const ROOT = path.join(__dirname, '..');
 const SITE = 'https://ascasso.github.io/amico2000/';
 
@@ -112,6 +114,45 @@ test('the Italian guide sends its reader back to the emulator in Italian', () =>
         assert.equal(address, 'index.html?lang=it');
     }
     assert.equal(all(english, /href="(index\.html[^"]*)"/g).length, 2);
+});
+
+test('every link back to the emulator looks for its window before opening one', () => {
+    // back.js wires the links marked data-back; the target is the name the
+    // emulator gives its window (main.js), and what opens without a script.
+    for (const [name, page] of [['guide.html', english], ['guida.html', italian]]) {
+        const links = [...page.matchAll(/<a [^>]*href="index\.html[^"]*"[^>]*>/g)].map(([tag]) => tag);
+        assert.equal(links.length, 2, name);
+        for (const link of links) {
+            assert.match(link, / target="amico2000-emulator" data-back>$/, name);
+        }
+        // After the last link, so that both are there when it runs.
+        assert.ok(page.indexOf('<script src="back.js"></script>') > page.lastIndexOf('data-back>'), name);
+    }
+});
+
+test('the script wires every link a page marks, the header\'s and the footer\'s', () => {
+    // Two links, as each guide has (#112). One alone let a loop that stopped
+    // after the first pass, and the footer's link would then reload the
+    // emulator by its target.
+    const wired = new Map();
+    const link = (where) => ({ addEventListener: (type) => wired.set(where, [...(wired.get(where) || []), type]) });
+    const asked = [];
+    const document = { querySelectorAll: (selector) => { asked.push(selector); return [link('header'), link('footer')]; } };
+    const page = loadAsPage(['back.js'], { document });
+    assert.deepEqual(asked, ['a[data-back]']);
+    assert.deepEqual(Object.fromEntries(wired), { header: ['click'], footer: ['click'] });
+    // Its one name is a const, which is no property of the page's global
+    // object; its helpers are inside it, beside the Amico page's scripts.
+    assert.deepEqual(page.names(), loadAsPage([], { document }).names());
+    assert.equal(page.evaluate('typeof AmicoBack.follow'), 'function');
+});
+
+test('the script loads under Node, where there is no document, and gives AmicoBack (#114)', () => {
+    // It once read document.querySelectorAll before asking whether there
+    // was a document, and threw a ReferenceError before its export.
+    assert.equal(typeof document, 'undefined');
+    const { AmicoBack } = require(path.join(ROOT, 'back.js'));
+    assert.equal(typeof AmicoBack.wire, 'function');
 });
 
 test('both guides carry the same Content-Security-Policy', () => {

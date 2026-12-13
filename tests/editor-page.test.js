@@ -12,7 +12,8 @@
 //   moment later, and compiled at once when something is sent or saved in
 //   that moment;
 // - a refused program takes the link and the files away;
-// - the link goes to the emulator that opened the page, at its address;
+// - the link goes to the emulator's window, found by its name, at that
+//   window's own address;
 // - a change of language rewords what stands, reloading nothing;
 // - each file is what its name says;
 // - the plain text box goes to a line as the compiler counts lines.
@@ -99,18 +100,26 @@ const NEEDS_PROGRAM = ['save-asm', 'save-amtape', 'save-bin', 'save-wav'];
 
 /**
  * amico.html, started. `kept` is a program kept from an earlier visit;
- * `opener` is what window.opener is, and `open` stands for window.open().
+ * `open` stands for window.open(), and `at` is the page's own address.
  */
-function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open = () => null, at = 'https://example.test/amico2000/amico.html' } = {}) {
+function openAmicoPage({ kept = null, languages = ['en-US'], open = () => null, at = 'https://example.test/amico2000/amico.html' } = {}) {
     const page = pageStandIn({ languages, page: at });
     if (kept !== null) page.storage.set('amico2000.source', kept);
     const elements = new Map(IDS.map((id) => [id, element(id === 'examples' ? 'select' : 'div')]));
-    elements.get('to-emulator').setAttribute('target', 'amico2000-emulator');
     // A link's href, read in a browser, is the whole address, made from its
-    // attribute as amico.html writes it and the page's own address.
+    // attribute as amico.html or the script writes it and the page's own
+    // address; set, it is the attribute.
+    const whole = (el) => Object.defineProperty(el, 'href', {
+        get: () => new URL(el.getAttribute('href'), page.globals.location.href).href,
+        set: (value) => el.setAttribute('href', value)
+    });
+    const toEmulator = elements.get('to-emulator');
+    toEmulator.setAttribute('target', 'amico2000-emulator');
+    whole(toEmulator);
     const back = elements.get('back');
     back.setAttribute('href', 'index.html');
-    Object.defineProperty(back, 'href', { get: () => new URL(back.getAttribute('href'), page.globals.location.href).href });
+    back.setAttribute('target', 'amico2000-emulator');
+    whole(back);
     elements.get('examples').appendChild(element('option'));
     const body = element('body');
     const downloads = [];
@@ -126,7 +135,7 @@ function openAmicoPage({ kept = null, languages = ['en-US'], opener = null, open
                 ? NEEDS_PROGRAM.map((id) => elements.get(id)) : page.globals.document.querySelectorAll(selector)),
             execCommand: () => false
         },
-        window: { ...page.globals.window, opener, open },
+        window: { ...page.globals.window, open },
         setTimeout: (callback) => { timers.push(callback); return timers.length; },
         clearTimeout: () => {},
         getComputedStyle: () => ({ lineHeight: '20px' }),
@@ -221,38 +230,83 @@ test('a click between a change and its compiling acts on the program on screen',
     assert.equal($('to-emulator').fire('click').defaultPrevented, true);
 });
 
-test('the link goes to the emulator that opened the page, at that emulator\'s own address', () => {
+// A window as window.open() gives it, whose address is `href`; or, when
+// `href` is null, one on another site, or any page from file://, whose
+// address this page may set and may not read.
+function windowAt(href) {
+    const win = { focused: false, focus() { this.focused = true; } };
+    let set = null;
+    win.location = href === null
+        ? { get href() { if (set === null) throw new Error('SecurityError'); return set; }, set href(v) { set = v; } }
+        : { href };
+    return win;
+}
+
+test('the link sends the program to the emulator\'s window, found by its name, at that window\'s own address (#111)', () => {
     const built = AmicoProgram.build(AmicoExamples[0].source);
     const fragment = AmicoProgram.link(built.origin, built.binary).slice('index.html'.length);
-    const emulator = (href, name = 'amico2000-emulator', closed = false) => ({ name, closed, location: { href } });
-    const blocked = { name: 'amico2000-emulator', closed: false, get location() { throw new Error('SecurityError'); } };
-    for (const [opener, wanted] of [
-        [emulator('https://example.test/amico2000/?lang=it'), 'https://example.test/amico2000/?lang=it'],
-        [emulator('https://example.test/index.html#program=0200.qg'), 'https://example.test/index.html'],
-        [emulator('https://example.test/index.html', 'something-else'), 'index.html'],
-        [emulator('https://example.test/index.html', 'amico2000-emulator', true), 'index.html'],
-        [blocked, 'index.html'],
-        [null, 'index.html']
+    const home = 'https://example.test/amico2000/index.html';
+    // Where the window is, where the program is sent, and the page's own
+    // address where it is not the usual one. The window is found by name
+    // whether or not it opened this page: an Amico page loaded in a
+    // guide's tab has no opener, and its emulator was opened by the guide.
+    for (const [at, sent, page] of [
+        // The emulator, at its own address with only the fragment new: the
+        // browser keeps the document and its memory.
+        ['https://example.test/amico2000/index.html', home],
+        ['https://example.test/amico2000/index.html?lang=it', 'https://example.test/amico2000/index.html?lang=it'],
+        ['https://example.test/amico2000/', 'https://example.test/amico2000/'],
+        ['https://example.test/amico2000/?lang=it', 'https://example.test/amico2000/?lang=it'],
+        ['https://example.test/amico2000/index', 'https://example.test/amico2000/index'],
+        ['https://example.test/amico2000/index.html?lang=it#program=0200.qg', 'https://example.test/amico2000/index.html?lang=it'],
+        // Blank, just opened, or gone to another page or site: the link's
+        // own address.
+        ['about:blank', home],
+        ['https://example.test/amico2000/guida.html?lang=it', home],
+        ['https://example.test/amico2000/indexes.html', home],
+        [null, home],
+        // From file:// the emulator's address cannot be read, so its query
+        // is not known: the link's own address, which loads an emulator at
+        // index.html?lang=it afresh. A limit that stays.
+        [null, 'file:///Users/someone/amico2000/index.html', 'file:///Users/someone/amico2000/amico.html']
     ]) {
-        const { $ } = openAmicoPage({ opener });
-        $('to-emulator').fire('click');
-        assert.equal($('to-emulator').getAttribute('href'), wanted + fragment, JSON.stringify(opener && opener.name));
+        const win = windowAt(at);
+        const asked = [];
+        const { $ } = openAmicoPage({ open: (...args) => { asked.push(args); return win; }, at: page });
+        const click = $('to-emulator').fire('click', { button: 0 });
+        assert.deepEqual(asked, [['', 'amico2000-emulator']], at);
+        assert.equal(click.defaultPrevented, true, at);
+        assert.equal(win.location.href, sent + fragment, at);
+        assert.equal(win.focused, true, at);
     }
+
+    // Refused, as a popup can be: the link goes where it would, by its
+    // target, to its own address.
+    const refused = openAmicoPage({ open: () => null });
+    assert.equal(refused.$('to-emulator').fire('click', { button: 0 }).defaultPrevented, false);
+    assert.equal(refused.$('to-emulator').getAttribute('href'), 'index.html' + fragment);
+
+    // A click for a new tab or window is left to the browser, at the link's
+    // own address: a new emulator, as a new tab asked for has to be.
+    for (const keys of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }, { button: 0, altKey: true }]) {
+        let opened = false;
+        const { $ } = openAmicoPage({ open: () => { opened = true; return windowAt(home); } });
+        assert.equal($('to-emulator').fire('click', keys).defaultPrevented, false, JSON.stringify(keys));
+        assert.equal(opened, false, JSON.stringify(keys));
+        assert.equal($('to-emulator').getAttribute('href'), 'index.html' + fragment, JSON.stringify(keys));
+    }
+
+    // The program sent is the one on screen at the click, each time.
+    const win = windowAt('https://example.test/amico2000/?lang=it');
+    const { $, type } = openAmicoPage({ open: () => win });
+    type('display.data = 9');
+    $('to-emulator').fire('click', { button: 0 });
+    const nine = AmicoProgram.build('display.data = 9');
+    assert.equal(win.location.href, AmicoProgram.link(nine.origin, nine.binary, 'https://example.test/amico2000/?lang=it'));
 });
 
 test('back to the emulator brings its window forward as it is, and opens one only where there is none', () => {
     const home = 'https://example.test/amico2000/index.html';
-    // A window as window.open() gives it, whose address is `href`; or, when
-    // `href` is null, one on another site, whose address this page may set
-    // and may not read.
-    const windowAt = (href) => {
-        const win = { focused: false, focus() { this.focused = true; } };
-        let set = null;
-        win.location = href === null
-            ? { get href() { if (set === null) throw new Error('SecurityError'); return set; }, set href(v) { set = v; } }
-            : { href };
-        return win;
-    };
     for (const [at, goes, page] of [
         ['https://example.test/amico2000/index.html', false],
         ['https://example.test/amico2000/', false],
