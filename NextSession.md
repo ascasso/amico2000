@@ -15,4 +15,7 @@ work (`gh issue list`); the North Star and the rules are in `AGENTS.md`.
 - The loudspeaker on Port C, heard by no person: Caccia al numero with the
   bench's Speaker On.
 - #99: reads at `$EAEA` and `$FD03` (plan in the log of 2026-12-09).
+- #76 and #77: the `.amtape` reader's checks, and whether Instant SAVE
+  loses the byte the PROM loses.
+- #83: a table's length as a constant in Amico, not yet put to the owner.
 - What is on `develop` goes live through the next pull request, when asked.
