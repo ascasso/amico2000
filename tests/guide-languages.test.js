@@ -130,14 +130,17 @@ test('every link back to the emulator looks for its window before opening one', 
     }
 });
 
-test('the script wires the links a page marks', () => {
-    const wired = [];
-    const link = { addEventListener: (type) => wired.push(type) };
+test('the script wires every link a page marks, the header\'s and the footer\'s', () => {
+    // Two links, as each guide has (#112). One alone let a loop that stopped
+    // after the first pass, and the footer's link would then reload the
+    // emulator by its target.
+    const wired = new Map();
+    const link = (where) => ({ addEventListener: (type) => wired.set(where, [...(wired.get(where) || []), type]) });
     const asked = [];
-    const document = { querySelectorAll: (selector) => { asked.push(selector); return [link]; } };
+    const document = { querySelectorAll: (selector) => { asked.push(selector); return [link('header'), link('footer')]; } };
     loadAsPage(['back.js'], { document });
     assert.deepEqual(asked, ['a[data-back]']);
-    assert.deepEqual(wired, ['click']);
+    assert.deepEqual(Object.fromEntries(wired), { header: ['click'], footer: ['click'] });
 });
 
 test('the script loads under Node, where there is no document, and gives AmicoBack (#114)', () => {

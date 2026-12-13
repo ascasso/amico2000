@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before asking whether there was a document, so `require('./back.js')`
   threw a ReferenceError before its export; the pages were not affected.
   A test in `tests/guide-languages.test.js` now requires it in Node.
+- The test that `back.js` wires the guides' links gives it two, as each
+  guide has, the header's and the footer's, and holds each to its click
+  handler (#112). With one, a loop that stopped after the first link
+  passed, and the footer's link would have loaded the emulator again.
 
 ## [2.2.0] - 2026-12-11
 
