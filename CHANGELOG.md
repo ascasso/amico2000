@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-12
+
 ### Fixed
 - A program sent from the Amico page reaches an emulator open in another
   tab without loading it again, whether or not that emulator opened the
